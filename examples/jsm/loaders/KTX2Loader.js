@@ -322,11 +322,8 @@ class KTX2Loader extends Loader {
 
 			}
 
-			const transcoderPending = this.transcoderPending = Promise.all( [ jsContent, binaryContent ] )
+			this.transcoderPending = Promise.all( [ jsContent, binaryContent ] )
 				.then( ( [ jsContent, binaryContent ] ) => {
-
-					// the loader was disposed while the transcoder was loading
-					if ( this.transcoderPending !== transcoderPending ) throw new Error( 'THREE.KTX2Loader: Loader disposed.' );
 
 					const fn = KTX2Loader.BasisWorker.toString();
 
@@ -525,21 +522,14 @@ class KTX2Loader extends Loader {
 
 	/**
 	 * Frees internal resources. This method should be called
-	 * when the loader is no longer required. The textures that are pending
-	 * are rejected. The transcoder is initialized again when the loader is
-	 * used again.
+	 * when the loader is no longer required.
 	 */
 	dispose() {
 
 		this.workerPool.dispose();
 		if ( this.workerSourceURL ) URL.revokeObjectURL( this.workerSourceURL );
 
-		// only a loader that was initialized is counted as active
-
-		if ( this.transcoderPending !== null ) _activeLoaders --;
-
-		this.workerSourceURL = '';
-		this.transcoderPending = null;
+		_activeLoaders --;
 
 	}
 
