@@ -100,38 +100,25 @@ class CurvePath extends Curve {
 
 		const d = t * this.getLength();
 		const curveLengths = this.getCurveLengths();
+		let i = 0;
 
 		// To think about boundaries points.
 
-		// binary search for the first curve whose cumulative length reaches d
+		while ( i < curveLengths.length ) {
 
-		let i = 0, high = curveLengths.length;
+			if ( curveLengths[ i ] >= d ) {
 
-		while ( i < high ) {
+				const diff = curveLengths[ i ] - d;
+				const curve = this.curves[ i ];
 
-			const mid = ( i + high ) >>> 1;
+				const segmentLength = curve.getLength();
+				const u = segmentLength === 0 ? 0 : 1 - diff / segmentLength;
 
-			if ( curveLengths[ mid ] >= d ) {
-
-				high = mid;
-
-			} else {
-
-				i = mid + 1;
+				return curve.getPointAt( u, optionalTarget );
 
 			}
 
-		}
-
-		if ( i < curveLengths.length ) {
-
-			const diff = curveLengths[ i ] - d;
-			const curve = this.curves[ i ];
-
-			const segmentLength = curve.getLength();
-			const u = segmentLength === 0 ? 0 : 1 - diff / segmentLength;
-
-			return curve.getPointAt( u, optionalTarget );
+			i ++;
 
 		}
 
