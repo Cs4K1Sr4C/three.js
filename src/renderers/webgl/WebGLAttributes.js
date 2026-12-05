@@ -168,6 +168,10 @@ function WebGLAttributes( gl ) {
 
 			gl.deleteBuffer( data.buffer );
 
+			// the binding states recognize the deleted buffer of a record they hold
+
+			data.buffer = null;
+
 			buffers.delete( attribute );
 
 			if ( data.ref ) {
