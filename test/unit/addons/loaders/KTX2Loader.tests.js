@@ -7,6 +7,7 @@ import { createDefaultContainer, write } from '../../../../examples/jsm/libs/ktx
 //
 // HOLD_TRANSCODER - never answers, so the textures stay pending in the worker
 // STUB_TRANSCODER - answers with a texture of 1x1 pixels
+// ERROR_TRANSCODER - answers like the worker does when the transcoding fails: a message without data
 
 const HOLD_TRANSCODER = `
 self.addEventListener( 'message', ( e ) => {
@@ -37,6 +38,25 @@ self.addEventListener( 'message', ( e ) => {
 		id: e.data.id,
 		data: { faces: [ { mipmaps } ], width: 1, height: 1, hasAlpha: false, format: _EngineFormat.RGBAFormat, type: _EngineType.UnsignedByteType, dfdFlags: 0 }
 	} );
+
+} );
+
+function BASIS( module ) {
+
+	module.initializeBasis = () => {};
+	module.onRuntimeInitialized();
+
+}
+`;
+
+const ERROR_TRANSCODER = `
+self.addEventListener( 'message', ( e ) => {
+
+	if ( e.data.type !== 'transcode' ) return;
+
+	e.stopImmediatePropagation();
+
+	self.postMessage( { type: 'error', id: e.data.id, error: 'stub failed' } );
 
 } );
 
@@ -124,7 +144,7 @@ function parse( loader ) {
 		const data = write( container );
 		const buffer = data.buffer.slice( data.byteOffset, data.byteOffset + data.byteLength );
 
-		loader.parse( buffer, resolve, ( error ) => resolve( error.message ) );
+		loader.parse( buffer, resolve, ( error ) => resolve( error.message || error ) );
 
 	} );
 
@@ -156,6 +176,26 @@ export default QUnit.module( 'Addons', () => {
 					loader.dispose();
 
 					assert.deepEqual( await pending, [ POOL_DISPOSED, POOL_DISPOSED ], 'Both textures are rejected.' );
+
+				} finally {
+
+					loader.dispose();
+
+					urls.forEach( ( url ) => URL.revokeObjectURL( url ) );
+
+				}
+
+			} );
+
+			QUnit.test( 'rejects with the error of the transcoder', async ( assert ) => {
+
+				assert.timeout( 10000 );
+
+				const { loader, urls } = createLoader( ERROR_TRANSCODER );
+
+				try {
+
+					assert.strictEqual( await parse( loader ), 'stub failed', 'The texture is rejected with the message of the transcoder.' );
 
 				} finally {
 
