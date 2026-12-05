@@ -245,6 +245,7 @@ import './src/renderers/shaders/UniformsUtils.tests.js';
 
 //src/renderers/webgl
 import './src/renderers/webgl/WebGLExtensions.tests.js';
+import './src/renderers/webgl/WebGLEnvironments.tests.js';
 import './src/renderers/webgl/WebGLRenderLists.tests.js';
 
 //src/renderers/webgpu
@@ -279,6 +280,9 @@ import './src/nodes/display/ViewportDepthTextureNode.tests.js';
 
 //src/nodes/lighting
 import './src/nodes/lighting/EnvironmentNode.tests.js';
+
+//src/nodes/pmrem
+import './src/nodes/pmrem/PMREMNode.tests.js';
 
 //src/nodes/tsl
 import './src/nodes/tsl/TSLCore.tests.js';
