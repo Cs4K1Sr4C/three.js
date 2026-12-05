@@ -1178,6 +1178,8 @@ class WebGLRenderer {
 			const shadowMapAutoUpdate = shadowMap.autoUpdate;
 			const shadowMapNeedsUpdate = shadowMap.needsUpdate;
 			const shadowMapType = shadowMap.type;
+			const clearColor = background.getClearColor();
+			const clearAlpha = background.getClearAlpha();
 
 			// release the listeners of the objects that were set up while the context was lost (e.g. by setRenderTarget())
 
@@ -1190,6 +1192,12 @@ class WebGLRenderer {
 			shadowMap.autoUpdate = shadowMapAutoUpdate;
 			shadowMap.needsUpdate = shadowMapNeedsUpdate;
 			shadowMap.type = shadowMapType;
+
+			// the new context starts with its default state: apply the clear color, the render target, the viewport and the scissor again
+
+			background.setClearColor( clearColor, clearAlpha );
+
+			_this.setRenderTarget( _currentRenderTarget, _currentActiveCubeFace, _currentActiveMipmapLevel );
 
 		}
 
