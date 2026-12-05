@@ -222,10 +222,6 @@ async function checkContextLoss( assert, setUpWhileLost ) {
 
 		await loseAndRestoreContext( renderer, extension, setUpWhileLost ? render : () => {} );
 
-		// the objects that were set up while the context was lost are released with invalid handles
-
-		if ( setUpWhileLost ) context.getError();
-
 		render();
 
 		errors.push( context.getError() );
@@ -234,11 +230,7 @@ async function checkContextLoss( assert, setUpWhileLost ) {
 
 	assert.deepEqual( objects.map( countDisposeListeners ), initial, 'The listeners of the renderer do not accumulate.' );
 
-	if ( ! setUpWhileLost ) {
-
-		assert.deepEqual( errors, [ context.NO_ERROR, context.NO_ERROR, context.NO_ERROR ], 'Restoring the context does not delete the objects of the lost context.' );
-
-	}
+	assert.deepEqual( errors, [ context.NO_ERROR, context.NO_ERROR, context.NO_ERROR ], 'Restoring the context does not delete the objects of the lost context.' );
 
 	texture.dispose();
 	geometry.dispose();
@@ -919,6 +911,69 @@ export default QUnit.module( 'Renderers', () => {
 		QUnit.test( 'does not accumulate listeners of the objects that are set up while the context is lost', async ( assert ) => {
 
 			await checkContextLoss( assert, true );
+
+		} );
+
+		QUnit.test( 'does not set up a render target while the context is lost', async ( assert ) => {
+
+			assert.timeout( 10000 );
+
+			const renderer = createRenderer();
+			const extension = renderer !== null ? renderer.getContext().getExtension( 'WEBGL_lose_context' ) : null;
+
+			if ( extension === null ) {
+
+				assert.ok( true, 'SKIPPED: WEBGL_lose_context is not available in this environment.' );
+				return;
+
+			}
+
+			const context = renderer.getContext();
+			const framebuffers = countFramebuffers( renderer );
+
+			const target = new WebGLRenderTarget( 4, 4 );
+			const cubeTarget = new WebGLCubeRenderTarget( 4 );
+
+			const scene = new Scene();
+			const camera = new PerspectiveCamera();
+
+			let created = 0;
+
+			await loseAndRestoreContext( renderer, extension, () => {
+
+				const before = framebuffers.created;
+
+				renderer.setRenderTarget( target );
+				renderer.render( scene, camera );
+
+				assert.strictEqual( renderer.getRenderTarget(), target, 'The render target is remembered while the context is lost.' );
+
+				renderer.setRenderTarget( cubeTarget, 2 );
+				renderer.render( scene, camera );
+
+				assert.strictEqual( renderer.getActiveCubeFace(), 2, 'The cube face is remembered while the context is lost.' );
+
+				renderer.setRenderTarget( null );
+
+				created = framebuffers.created - before;
+
+			} );
+
+			assert.strictEqual( created, 0, 'No framebuffer is created while the context is lost.' );
+			assert.strictEqual( context.getError(), context.NO_ERROR, 'Restoring the context does not delete the objects of the lost context.' );
+
+			renderer.setClearColor( 0xff0000, 1 );
+
+			assert.deepEqual( Array.from( renderPixels( renderer, target, scene, camera ).subarray( 0, 4 ) ), [ 255, 0, 0, 255 ], 'The render target is set up and rendered to after the context was restored.' );
+			assert.deepEqual( Array.from( renderPixels( renderer, cubeTarget, scene, camera ).subarray( 0, 4 ) ), [ 255, 0, 0, 255 ], 'The cube render target is set up and rendered to after the context was restored.' );
+
+			target.dispose();
+			cubeTarget.dispose();
+
+			assert.strictEqual( context.getError(), context.NO_ERROR, 'Disposing the render targets does not delete the objects of the lost context.' );
+
+			renderer.dispose();
+			renderer.forceContextLoss();
 
 		} );
 
