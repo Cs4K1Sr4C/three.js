@@ -216,16 +216,14 @@ class WebGPUAttributeUtils {
 					bufferAttribute.itemSize = paddedItemSize;
 					bufferAttribute.array = paddedArray;
 
-				} else {
-
-					// save the original and padded item size so buffer updates can apply the same padding
-
-					bufferData._itemSize = itemSize;
-					bufferData._paddedItemSize = paddedItemSize;
-
 				}
 
 				array = paddedArray;
+
+				// save the original and padded item size so buffer updates can apply the same padding
+
+				bufferData._itemSize = itemSize;
+				bufferData._paddedItemSize = paddedItemSize;
 
 			}
 
@@ -278,6 +276,14 @@ class WebGPUAttributeUtils {
 			array = new array.constructor( bufferAttribute.count * paddedItemSize );
 
 			copyPaddedItems( bufferAttribute.array, array, bufferAttribute.count, itemSize, paddedItemSize );
+
+			if ( bufferAttribute.isStorageBufferAttribute || bufferAttribute.isStorageInstancedBufferAttribute ) {
+
+				// keep the storage attribute in sync with the padded layout
+
+				bufferAttribute.array = array;
+
+			}
 
 		}
 
