@@ -146,16 +146,6 @@ class WebGLRenderer {
 
 		let output = null;
 
-		// the materials the renderer listens to for their disposal
-
-		const _materials = {};
-		const _registry = new FinalizationRegistry( ( id ) => delete _materials[ id ] );
-
-		// the render targets of the transmission passes, see acquireTransmissionRenderTarget()
-
-		const _transmissionRenderTargets = [];
-		const _transmissionIdleLimit = 256;
-
 		// public properties
 
 		/**
@@ -1104,7 +1094,17 @@ class WebGLRenderer {
 			canvas.removeEventListener( 'webglcontextrestored', onContextRestore, false );
 			canvas.removeEventListener( 'webglcontextcreationerror', onContextCreationError, false );
 
-			disposeResources();
+			background.dispose();
+			renderLists.dispose();
+			renderStates.dispose();
+			textures.dispose();
+			properties.dispose();
+			environments.dispose();
+			objects.dispose();
+			geometries.dispose();
+			bindingStates.dispose();
+			uniformsGroups.dispose();
+			programCache.dispose();
 
 			xr.dispose();
 
@@ -1115,40 +1115,6 @@ class WebGLRenderer {
 
 		};
 
-		function disposeResources() {
-
-			background.dispose();
-			renderLists.dispose();
-			renderStates.dispose();
-			_transmissionRenderTargets.length = 0;
-			shadowMap.dispose();
-			morphtargets.dispose();
-			textures.dispose();
-			properties.dispose();
-			environments.dispose();
-			objects.dispose();
-			geometries.dispose();
-			bindingStates.dispose();
-			uniformsGroups.dispose();
-			programCache.dispose();
-
-			for ( const id in _materials ) {
-
-				const material = _materials[ id ].deref();
-
-				if ( material !== undefined ) {
-
-					material.removeEventListener( 'dispose', onMaterialDispose );
-					_registry.unregister( material );
-
-				}
-
-				delete _materials[ id ];
-
-			}
-
-		}
-
 		// Events
 
 		function onContextLost( event ) {
@@ -1158,11 +1124,6 @@ class WebGLRenderer {
 			log( 'WebGLRenderer: Context Lost.' );
 
 			_isContextLost = true;
-
-			// the modules are replaced when the context is restored, release their listeners of the app objects now,
-			// while the calls to the lost context are ignored
-
-			disposeResources();
 
 		}
 
@@ -1177,10 +1138,6 @@ class WebGLRenderer {
 			const shadowMapAutoUpdate = shadowMap.autoUpdate;
 			const shadowMapNeedsUpdate = shadowMap.needsUpdate;
 			const shadowMapType = shadowMap.type;
-
-			// release the listeners of the objects that were set up while the context was lost (e.g. by setRenderTarget())
-
-			disposeResources();
 
 			initGLContext();
 
@@ -1203,9 +1160,6 @@ class WebGLRenderer {
 			const material = event.target;
 
 			material.removeEventListener( 'dispose', onMaterialDispose );
-
-			delete _materials[ material.id ];
-			_registry.unregister( material );
 
 			deallocateMaterial( material );
 
@@ -1883,8 +1837,6 @@ class WebGLRenderer {
 			_currentMaterialId = - 1;
 			_currentCamera = null;
 
-			releaseTransmissionRenderTargets();
-
 			renderStateStack.pop();
 
 			if ( renderStateStack.length > 0 ) {
@@ -2063,34 +2015,21 @@ class WebGLRenderer {
 
 		}
 
-		function acquireTransmissionRenderTarget( camera, width, height ) {
+		function renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera ) {
 
-			// Every transmission pass renders its render target again and only the render call that did so uses
-			// the content, so the cameras and scenes that are rendered one after another can share a render target.
-			// It is not shared with the render calls that are nested in this one, nor between the cameras of an
-			// array camera, because these render calls still have to use the content when the others start.
+			const overrideMaterial = scene.isScene === true ? scene.overrideMaterial : null;
 
-			const renderTargets = currentRenderState.state.transmissionRenderTarget;
-			const previousRenderTarget = renderTargets.get( camera );
+			if ( overrideMaterial !== null ) {
 
-			let previous = null;
-			let entry = null;
-
-			for ( let i = 0, l = _transmissionRenderTargets.length; i < l; i ++ ) {
-
-				const candidate = _transmissionRenderTargets[ i ];
-
-				if ( candidate.renderTarget === previousRenderTarget ) previous = candidate;
-
-				if ( entry === null && candidate.owner === null && candidate.renderTarget.width === width && candidate.renderTarget.height === height ) entry = candidate;
+				return;
 
 			}
 
-			if ( entry === null ) {
+			if ( currentRenderState.state.transmissionRenderTarget[ camera.id ] === undefined ) {
 
 				const hasHalfFloatSupport = extensions.has( 'EXT_color_buffer_half_float' ) || extensions.has( 'EXT_color_buffer_float' );
 
-				const renderTarget = new WebGLRenderTarget( width, height, {
+				currentRenderState.state.transmissionRenderTarget[ camera.id ] = new WebGLRenderTarget( 1, 1, {
 					generateMipmaps: true,
 					type: hasHalfFloatSupport ? HalfFloatType : UnsignedByteType,
 					minFilter: LinearMipmapLinearFilter,
@@ -2102,10 +2041,6 @@ class WebGLRenderer {
 					storeMultisampledStencilBuffer: false,
 					colorSpace: ColorManagement.workingColorSpace,
 				} );
-
-				entry = { renderTarget: renderTarget, users: 0, owner: null, idle: 0 };
-
-				_transmissionRenderTargets.push( entry );
 
 				// debug
 
@@ -2119,65 +2054,10 @@ class WebGLRenderer {
 
 			}
 
-			if ( entry !== previous ) {
-
-				// a render target that no camera and scene uses anymore is freed right away
-
-				if ( previous !== null && -- previous.users === 0 && previous.owner === null ) {
-
-					previous.renderTarget.dispose();
-					_transmissionRenderTargets.splice( _transmissionRenderTargets.indexOf( previous ), 1 );
-
-				}
-
-				entry.users ++;
-
-				renderTargets.set( camera, entry.renderTarget );
-
-			}
-
-			entry.owner = currentRenderState;
-			entry.idle = 0;
-
-			return entry.renderTarget;
-
-		}
-
-		function releaseTransmissionRenderTargets() {
-
-			// the render call is done with its render targets, those that no render call used for a while are freed
-
-			for ( let i = _transmissionRenderTargets.length - 1; i >= 0; i -- ) {
-
-				const entry = _transmissionRenderTargets[ i ];
-
-				if ( entry.owner === currentRenderState ) {
-
-					entry.owner = null;
-
-				} else if ( entry.owner === null && ++ entry.idle > _transmissionIdleLimit ) {
-
-					entry.renderTarget.dispose();
-					_transmissionRenderTargets.splice( i, 1 );
-
-				}
-
-			}
-
-		}
-
-		function renderTransmissionPass( opaqueObjects, transmissiveObjects, scene, camera ) {
-
-			const overrideMaterial = scene.isScene === true ? scene.overrideMaterial : null;
-
-			if ( overrideMaterial !== null ) {
-
-				return;
-
-			}
+			const transmissionRenderTarget = currentRenderState.state.transmissionRenderTarget[ camera.id ];
 
 			const activeViewport = camera.viewport || _currentViewport;
-			const transmissionRenderTarget = acquireTransmissionRenderTarget( camera, activeViewport.z * _this.transmissionResolutionScale, activeViewport.w * _this.transmissionResolutionScale );
+			transmissionRenderTarget.setSize( activeViewport.z * _this.transmissionResolutionScale, activeViewport.w * _this.transmissionResolutionScale );
 
 			//
 
@@ -2360,9 +2240,6 @@ class WebGLRenderer {
 				// new material
 
 				material.addEventListener( 'dispose', onMaterialDispose );
-
-				_materials[ material.id ] = new WeakRef( material );
-				_registry.register( material, material.id, material );
 
 				programs = new Map();
 				materialProperties.programs = programs;
@@ -2909,7 +2786,7 @@ class WebGLRenderer {
 
 				}
 
-				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget.get( camera ) );
+				materials.refreshMaterialUniforms( m_uniforms, material, _pixelRatio, _height, currentRenderState.state.transmissionRenderTarget[ camera.id ] );
 
 				// light probe volume
 
@@ -3395,44 +3272,36 @@ class WebGLRenderer {
 
 					state.bindFramebuffer( _gl.READ_FRAMEBUFFER, framebuffer );
 
-					let glBuffer;
+					const texture = renderTarget.textures[ textureIndex ];
+					const textureFormat = texture.format;
+					const textureType = texture.type;
 
-					try {
+					// when using MRT, select the correct color buffer for the subsequent read command
 
-						const texture = renderTarget.textures[ textureIndex ];
-						const textureFormat = texture.format;
-						const textureType = texture.type;
+					if ( renderTarget.textures.length > 1 ) _gl.readBuffer( _gl.COLOR_ATTACHMENT0 + textureIndex );
 
-						// when using MRT, select the correct color buffer for the subsequent read command
+					const readableState = getReadableState( texture );
 
-						if ( renderTarget.textures.length > 1 ) _gl.readBuffer( _gl.COLOR_ATTACHMENT0 + textureIndex );
+					if ( readableState.__formatReadable === false ) {
 
-						const readableState = getReadableState( texture );
-
-						if ( readableState.__formatReadable === false ) {
-
-							throw new Error( 'THREE.WebGLRenderer.readRenderTargetPixelsAsync: renderTarget is not in RGBA or implementation defined format.' );
-
-						}
-
-						if ( readableState.__typeReadable === false ) {
-
-							throw new Error( 'THREE.WebGLRenderer.readRenderTargetPixelsAsync: renderTarget is not in UnsignedByteType or implementation defined type.' );
-
-						}
-
-						glBuffer = _gl.createBuffer();
-						_gl.bindBuffer( _gl.PIXEL_PACK_BUFFER, glBuffer );
-						_gl.bufferData( _gl.PIXEL_PACK_BUFFER, buffer.byteLength, _gl.STREAM_READ );
-
-						_gl.readPixels( x, y, width, height, utils.convert( textureFormat ), utils.convert( textureType ), 0 );
-						_gl.bindBuffer( _gl.PIXEL_PACK_BUFFER, null );
-
-					} finally {
-
-						state.bindFramebuffer( _gl.READ_FRAMEBUFFER, currentFramebuffer );
+						throw new Error( 'THREE.WebGLRenderer.readRenderTargetPixelsAsync: renderTarget is not in RGBA or implementation defined format.' );
 
 					}
+
+					if ( readableState.__typeReadable === false ) {
+
+						throw new Error( 'THREE.WebGLRenderer.readRenderTargetPixelsAsync: renderTarget is not in UnsignedByteType or implementation defined type.' );
+
+					}
+
+					const glBuffer = _gl.createBuffer();
+					_gl.bindBuffer( _gl.PIXEL_PACK_BUFFER, glBuffer );
+					_gl.bufferData( _gl.PIXEL_PACK_BUFFER, buffer.byteLength, _gl.STREAM_READ );
+
+					_gl.readPixels( x, y, width, height, utils.convert( textureFormat ), utils.convert( textureType ), 0 );
+					_gl.bindBuffer( _gl.PIXEL_PACK_BUFFER, null );
+
+					state.bindFramebuffer( _gl.READ_FRAMEBUFFER, currentFramebuffer );
 
 					// check if the commands have finished every 8 ms
 					const sync = _gl.fenceSync( _gl.SYNC_GPU_COMMANDS_COMPLETE, 0 );

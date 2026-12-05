@@ -8,9 +8,6 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 	const morphTextures = new WeakMap();
 	const morph = new Vector4();
 
-	const geometries = {};
-	const registry = new FinalizationRegistry( ( id ) => delete geometries[ id ] );
-
 	function update( object, geometry, program ) {
 
 		const objectInfluences = object.morphTargetInfluences;
@@ -24,7 +21,7 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 		if ( entry === undefined || entry.count !== morphTargetsCount ) {
 
-			if ( entry !== undefined ) entry.dispose();
+			if ( entry !== undefined ) entry.texture.dispose();
 
 			const hasMorphPosition = geometry.morphAttributes.position !== undefined;
 			const hasMorphNormals = geometry.morphAttributes.normal !== undefined;
@@ -112,8 +109,7 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 			entry = {
 				count: morphTargetsCount,
 				texture: texture,
-				size: new Vector2( width, height ),
-				dispose: disposeTexture
+				size: new Vector2( width, height )
 			};
 
 			morphTextures.set( geometry, entry );
@@ -126,15 +122,9 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 				geometry.removeEventListener( 'dispose', disposeTexture );
 
-				delete geometries[ geometry.id ];
-				registry.unregister( geometry );
-
 			}
 
 			geometry.addEventListener( 'dispose', disposeTexture );
-
-			geometries[ geometry.id ] = new WeakRef( geometry );
-			registry.register( geometry, geometry.id, geometry );
 
 		}
 
@@ -166,22 +156,9 @@ function WebGLMorphtargets( gl, capabilities, textures ) {
 
 	}
 
-	function dispose() {
-
-		for ( const id in geometries ) {
-
-			const geometry = geometries[ id ].deref();
-
-			if ( geometry !== undefined ) morphTextures.get( geometry ).dispose();
-
-		}
-
-	}
-
 	return {
 
-		update: update,
-		dispose: dispose
+		update: update
 
 	};
 

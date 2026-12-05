@@ -684,15 +684,6 @@ function WebGLPrograms( renderer, environments, extensions, capabilities, bindin
 
 	function dispose() {
 
-		for ( const program of programs ) {
-
-			program.destroy();
-
-		}
-
-		programs.length = 0;
-		programsMap.clear();
-
 		_customShaders.dispose();
 
 	}
