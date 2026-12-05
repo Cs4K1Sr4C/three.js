@@ -1111,6 +1111,7 @@ class WebGLRenderer {
 			renderLists.dispose();
 			renderStates.dispose();
 			shadowMap.dispose();
+			morphtargets.dispose();
 			textures.dispose();
 			properties.dispose();
 			environments.dispose();
