@@ -521,10 +521,6 @@ class Textures extends DataMap {
 			this._tracked.add( textureData.ref );
 			this._registry.register( texture, textureData.ref, textureData.ref );
 
-			// a video texture that is used again after dispose() has to receive new video frames
-
-			if ( texture.isVideoTexture ) texture.update();
-
 		}
 
 		//
