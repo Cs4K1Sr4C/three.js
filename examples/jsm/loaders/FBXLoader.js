@@ -493,11 +493,7 @@ class FBXTreeParser {
 
 		}
 
-		// the object URL of an embedded image (see parseImage()) is only needed until the image is loaded
-
-		const revoke = fileName.indexOf( 'blob:' ) === 0 ? () => URL.revokeObjectURL( fileName ) : undefined;
-
-		const texture = loader.load( fileName, revoke, undefined, revoke );
+		const texture = loader.load( fileName );
 
 		// revert to initial path
 		loader.setPath( loaderPath );
