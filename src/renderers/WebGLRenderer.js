@@ -1179,7 +1179,7 @@ class WebGLRenderer {
 			const shadowMapNeedsUpdate = shadowMap.needsUpdate;
 			const shadowMapType = shadowMap.type;
 
-			// release the listeners of the objects that were set up while the context was lost (e.g. by setRenderTarget())
+			// release the listeners of the objects that were set up while the context was lost (e.g. by initTexture())
 
 			disposeResources();
 
@@ -3173,6 +3173,10 @@ class WebGLRenderer {
 			_currentRenderTarget = renderTarget;
 			_currentActiveCubeFace = activeCubeFace;
 			_currentActiveMipmapLevel = activeMipmapLevel;
+
+			// the render target is set up when it is used after the context was restored
+
+			if ( _isContextLost === true ) return;
 
 			let framebuffer = null;
 			let isCube = false;
