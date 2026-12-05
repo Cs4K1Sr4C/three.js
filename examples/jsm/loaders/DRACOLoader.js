@@ -249,6 +249,9 @@ class DRACOLoader extends Loader {
 		const geometryPending = this._getWorker( taskID, taskCost )
 			.then( ( _worker ) => {
 
+				// the loader was disposed after the worker was chosen, and a terminated worker never answers
+				if ( this.workerPool.indexOf( _worker ) === - 1 ) throw new Error( 'THREE.DRACOLoader: Loader disposed.' );
+
 				worker = _worker;
 
 				return new Promise( ( resolve, reject ) => {
