@@ -448,9 +448,12 @@ class KTX2Loader extends Loader {
 
 	_createTextureFrom( transcodeResult, container ) {
 
-		const { type: messageType, error, data: { faces, width, height, format, type, dfdFlags } } = transcodeResult;
+		const { type: messageType, error } = transcodeResult;
 
+		// the message of a failed transcoding has no data
 		if ( messageType === 'error' ) return Promise.reject( error );
+
+		const { faces, width, height, format, type, dfdFlags } = transcodeResult.data;
 
 		let texture;
 
@@ -510,7 +513,11 @@ class KTX2Loader extends Loader {
 
 		//
 		const taskConfig = config;
-		const texturePending = this.init().then( () => {
+		const transcoderPending = this.init();
+		const texturePending = transcoderPending.then( () => {
+
+			// the loader was disposed before the texture was posted to a worker
+			if ( this.transcoderPending !== transcoderPending ) throw new Error( 'THREE.KTX2Loader: Loader disposed.' );
 
 			return this.workerPool.postMessage( { type: 'transcode', buffer, taskConfig: taskConfig }, [ buffer ] );
 

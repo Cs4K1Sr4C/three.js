@@ -7,6 +7,7 @@ import { createDefaultContainer, write } from '../../../../examples/jsm/libs/ktx
 //
 // HOLD_TRANSCODER - never answers, so the textures stay pending in the worker
 // STUB_TRANSCODER - answers with a texture of 1x1 pixels
+// ERROR_TRANSCODER - answers like the worker does when the transcoding fails: a message without data
 
 const HOLD_TRANSCODER = `
 self.addEventListener( 'message', ( e ) => {
@@ -37,6 +38,25 @@ self.addEventListener( 'message', ( e ) => {
 		id: e.data.id,
 		data: { faces: [ { mipmaps } ], width: 1, height: 1, hasAlpha: false, format: _EngineFormat.RGBAFormat, type: _EngineType.UnsignedByteType, dfdFlags: 0 }
 	} );
+
+} );
+
+function BASIS( module ) {
+
+	module.initializeBasis = () => {};
+	module.onRuntimeInitialized();
+
+}
+`;
+
+const ERROR_TRANSCODER = `
+self.addEventListener( 'message', ( e ) => {
+
+	if ( e.data.type !== 'transcode' ) return;
+
+	e.stopImmediatePropagation();
+
+	self.postMessage( { type: 'error', id: e.data.id, error: 'stub failed' } );
 
 } );
 
@@ -124,7 +144,7 @@ function parse( loader ) {
 		const data = write( container );
 		const buffer = data.buffer.slice( data.byteOffset, data.byteOffset + data.byteLength );
 
-		loader.parse( buffer, resolve, ( error ) => resolve( error.message ) );
+		loader.parse( buffer, resolve, ( error ) => resolve( error.message || error ) );
 
 	} );
 
@@ -156,6 +176,26 @@ export default QUnit.module( 'Addons', () => {
 					loader.dispose();
 
 					assert.deepEqual( await pending, [ POOL_DISPOSED, POOL_DISPOSED ], 'Both textures are rejected.' );
+
+				} finally {
+
+					loader.dispose();
+
+					urls.forEach( ( url ) => URL.revokeObjectURL( url ) );
+
+				}
+
+			} );
+
+			QUnit.test( 'rejects with the error of the transcoder', async ( assert ) => {
+
+				assert.timeout( 10000 );
+
+				const { loader, urls } = createLoader( ERROR_TRANSCODER );
+
+				try {
+
+					assert.strictEqual( await parse( loader ), 'stub failed', 'The texture is rejected with the message of the transcoder.' );
 
 				} finally {
 
@@ -211,6 +251,37 @@ export default QUnit.module( 'Addons', () => {
 				} finally {
 
 					tracker.restore();
+
+					loader.dispose();
+
+					urls.forEach( ( url ) => URL.revokeObjectURL( url ) );
+
+				}
+
+			} );
+
+			QUnit.test( 'rejects a texture that is disposed before it is posted to a worker', async ( assert ) => {
+
+				assert.timeout( 10000 );
+
+				const { loader, urls } = createLoader( STUB_TRANSCODER );
+
+				try {
+
+					await loader.init();
+
+					// the transcoder is ready, so the texture is posted to a worker in the next microtask
+
+					const pending = parse( loader );
+
+					loader.dispose();
+
+					const result = await Promise.race( [ pending, new Promise( ( resolve ) => setTimeout( resolve, 2000, 'never settled' ) ) ] );
+
+					assert.strictEqual( result, LOADER_DISPOSED, 'The texture is rejected.' );
+					assert.strictEqual( loader.workerPool.workers.length, 0, 'No worker is created.' );
+
+				} finally {
 
 					loader.dispose();
 
