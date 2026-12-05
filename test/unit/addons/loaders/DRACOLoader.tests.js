@@ -295,6 +295,40 @@ export default QUnit.module( 'Addons', () => {
 
 			} );
 
+			QUnit.test( 'rejects a decoding whose worker is chosen right before the loader is disposed', async ( assert ) => {
+
+				assert.timeout( 10000 );
+
+				const { loader, urls } = createLoader( STUB_LIBRARY );
+
+				try {
+
+					loader.preload();
+
+					await loader.decoderPending;
+
+					// the decoder is ready, so the decoding chooses its worker in the next microtask and
+					// registers its callbacks in the one after that: dispose() runs in between
+
+					const pending = decode( loader, MESH );
+
+					queueMicrotask( () => loader.dispose() );
+
+					const result = await Promise.race( [ pending, new Promise( ( resolve ) => setTimeout( resolve, 2000, 'never settled' ) ) ] );
+
+					assert.strictEqual( result, DISPOSED, 'The decoding is rejected.' );
+					assert.strictEqual( loader.workerPool.length, 0, 'No worker is left.' );
+
+				} finally {
+
+					loader.dispose();
+
+					urls.forEach( ( url ) => URL.revokeObjectURL( url ) );
+
+				}
+
+			} );
+
 			QUnit.test( 'reuses an idle worker for the decodings that do not overlap', async ( assert ) => {
 
 				assert.timeout( 10000 );
