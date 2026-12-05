@@ -1004,15 +1004,11 @@ class ThreeMFLoader extends Loader {
 				const blob = new Blob( [ data ], { type: type } );
 				const sourceURI = URL.createObjectURL( blob );
 
-				const revoke = function () {
+				const texture = textureLoader.load( sourceURI, function () {
 
 					URL.revokeObjectURL( sourceURI );
 
-				};
-
-				// the URL is no longer needed once the image is loaded or failed to load
-
-				const texture = textureLoader.load( sourceURI, revoke, undefined, revoke );
+				} );
 
 				texture.colorSpace = COLOR_SPACE_3MF;
 
