@@ -513,7 +513,11 @@ class KTX2Loader extends Loader {
 
 		//
 		const taskConfig = config;
-		const texturePending = this.init().then( () => {
+		const transcoderPending = this.init();
+		const texturePending = transcoderPending.then( () => {
+
+			// the loader was disposed before the texture was posted to a worker
+			if ( this.transcoderPending !== transcoderPending ) throw new Error( 'THREE.KTX2Loader: Loader disposed.' );
 
 			return this.workerPool.postMessage( { type: 'transcode', buffer, taskConfig: taskConfig }, [ buffer ] );
 
