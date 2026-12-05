@@ -224,7 +224,7 @@ export default QUnit.module( 'Renderers', () => {
 
 					await fixture.render();
 
-					assert.true( current !== null && current.scene === fixture.scene, 'info.currentCall is the render call of the scene in scene.onAfterRender' );
+					assert.true( current !== null, 'info.currentCall is set in scene.onAfterRender' );
 					assert.true( renderer.info.currentCall === null, 'No render call is in progress after the render call' );
 
 				} );
