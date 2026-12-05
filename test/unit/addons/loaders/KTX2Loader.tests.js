@@ -260,6 +260,37 @@ export default QUnit.module( 'Addons', () => {
 
 			} );
 
+			QUnit.test( 'rejects a texture that is disposed before it is posted to a worker', async ( assert ) => {
+
+				assert.timeout( 10000 );
+
+				const { loader, urls } = createLoader( STUB_TRANSCODER );
+
+				try {
+
+					await loader.init();
+
+					// the transcoder is ready, so the texture is posted to a worker in the next microtask
+
+					const pending = parse( loader );
+
+					loader.dispose();
+
+					const result = await Promise.race( [ pending, new Promise( ( resolve ) => setTimeout( resolve, 2000, 'never settled' ) ) ] );
+
+					assert.strictEqual( result, LOADER_DISPOSED, 'The texture is rejected.' );
+					assert.strictEqual( loader.workerPool.workers.length, 0, 'No worker is created.' );
+
+				} finally {
+
+					loader.dispose();
+
+					urls.forEach( ( url ) => URL.revokeObjectURL( url ) );
+
+				}
+
+			} );
+
 			QUnit.test( 'counts the loaders that are initialized', async ( assert ) => {
 
 				assert.timeout( 10000 );
