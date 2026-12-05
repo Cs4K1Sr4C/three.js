@@ -1381,6 +1381,136 @@ export default QUnit.module( 'Renderers', () => {
 
 		} );
 
+		QUnit.test( 'applies the clear color, the viewport and the scissor again when the context is restored', async ( assert ) => {
+
+			assert.timeout( 10000 );
+
+			const renderer = createRenderer();
+			const extension = renderer !== null ? renderer.getContext().getExtension( 'WEBGL_lose_context' ) : null;
+
+			if ( extension === null ) {
+
+				assert.ok( true, 'SKIPPED: WEBGL_lose_context is not available in this environment.' );
+				return;
+
+			}
+
+			const context = renderer.getContext();
+
+			// a triangle that covers the viewport
+
+			const geometry = new BufferGeometry();
+			geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( [ - 1, - 1, 0, 3, - 1, 0, - 1, 3, 0 ] ), 3 ) );
+
+			const mesh = new Mesh( geometry, new MeshBasicMaterial( { color: 0x0000ff } ) );
+			mesh.frustumCulled = false;
+
+			const scene = new Scene();
+			scene.add( mesh );
+
+			const camera = new OrthographicCamera( - 1, 1, 1, - 1, - 1, 1 );
+
+			// the triangle is drawn where the viewport and the scissor box overlap, the scissor box is cleared
+
+			renderer.setSize( 8, 4, false );
+			renderer.setClearColor( 0xff0000, 1 );
+			renderer.setViewport( 1, 1, 4, 2 );
+			renderer.setScissor( 0, 0, 6, 4 );
+			renderer.setScissorTest( true );
+
+			await loseAndRestoreContext( renderer, extension, () => {} );
+
+			renderer.render( scene, camera );
+
+			const pixels = new Uint8Array( 8 * 4 * 4 );
+			context.readPixels( 0, 0, 8, 4, context.RGBA, context.UNSIGNED_BYTE, pixels );
+
+			const pixel = ( x, y ) => Array.from( pixels.subarray( ( y * 8 + x ) * 4, ( y * 8 + x ) * 4 + 4 ) );
+
+			assert.deepEqual( Array.from( context.getParameter( context.COLOR_CLEAR_VALUE ) ), [ 1, 0, 0, 1 ], 'The clear color and the clear alpha are applied.' );
+			assert.deepEqual( pixel( 2, 1 ), [ 0, 0, 255, 255 ], 'The triangle is drawn inside the viewport.' );
+			assert.deepEqual( pixel( 0, 0 ), [ 255, 0, 0, 255 ], 'The scissor box is cleared outside the viewport.' );
+			assert.deepEqual( pixel( 7, 1 ), [ 0, 0, 0, 0 ], 'Nothing is drawn or cleared outside the scissor box.' );
+			assert.strictEqual( context.getError(), context.NO_ERROR, 'The context has no error.' );
+
+			geometry.dispose();
+			mesh.material.dispose();
+
+			renderer.dispose();
+			renderer.forceContextLoss();
+
+		} );
+
+		QUnit.test( 'keeps rendering to the render target that was set before the context was lost', async ( assert ) => {
+
+			assert.timeout( 10000 );
+
+			const renderer = createRenderer();
+			const extension = renderer !== null ? renderer.getContext().getExtension( 'WEBGL_lose_context' ) : null;
+
+			if ( extension === null ) {
+
+				assert.ok( true, 'SKIPPED: WEBGL_lose_context is not available in this environment.' );
+				return;
+
+			}
+
+			const context = renderer.getContext();
+
+			const target = new WebGLRenderTarget( 4, 4 );
+			const cubeTarget = new WebGLCubeRenderTarget( 4 );
+
+			const scene = new Scene();
+			const camera = new PerspectiveCamera();
+
+			const render = ( renderTarget, face = 0 ) => {
+
+				renderer.setClearColor( 0xff0000, 1 );
+				renderer.setRenderTarget( renderTarget, face );
+				renderer.render( scene, camera );
+
+			};
+
+			const read = ( renderTarget, face ) => {
+
+				const pixels = new Uint8Array( 4 * 4 * 4 );
+				renderer.readRenderTargetPixels( renderTarget, 0, 0, 4, 4, pixels, face );
+
+				return Array.from( pixels.subarray( 0, 4 ) );
+
+			};
+
+			// the target is rendered to before the context is lost, and again afterwards without setting it
+
+			for ( const [ renderTarget, face ] of [[ target, undefined ], [ cubeTarget, 3 ]] ) {
+
+				render( renderTarget, face );
+
+				await loseAndRestoreContext( renderer, extension, () => {} );
+
+				assert.strictEqual( renderer.getRenderTarget(), renderTarget, 'The render target stays the current one.' );
+
+				renderer.setClearColor( 0x00ff00, 1 );
+				renderer.render( scene, camera );
+
+				assert.deepEqual( read( renderTarget, face ), [ 0, 255, 0, 255 ], 'The render target is rendered to after the context was restored.' );
+
+			}
+
+			assert.strictEqual( context.getError(), context.NO_ERROR, 'The context has no error.' );
+
+			renderer.setRenderTarget( null );
+
+			target.dispose();
+			cubeTarget.dispose();
+
+			assert.strictEqual( context.getError(), context.NO_ERROR, 'Disposing the render targets does not delete the objects of the lost context.' );
+
+			renderer.dispose();
+			renderer.forceContextLoss();
+
+		} );
+
 	} );
 
 } );
