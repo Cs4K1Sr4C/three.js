@@ -60,15 +60,9 @@ class ImageLoader extends Loader {
 
 				setTimeout( function () {
 
-					try {
+					if ( onLoad ) onLoad( cached );
 
-						if ( onLoad ) onLoad( cached );
-
-					} finally {
-
-						scope.manager.itemEnd( url );
-
-					}
+					scope.manager.itemEnd( url );
 
 				}, 0 );
 
@@ -97,28 +91,22 @@ class ImageLoader extends Loader {
 
 			removeEventListeners();
 
-			try {
+			if ( onLoad ) onLoad( this );
 
-				if ( onLoad ) onLoad( this );
+			//
 
-				//
+			const callbacks = _loading.get( this ) || [];
 
-				const callbacks = _loading.get( this ) || [];
+			for ( let i = 0; i < callbacks.length; i ++ ) {
 
-				for ( let i = 0; i < callbacks.length; i ++ ) {
-
-					const callback = callbacks[ i ];
-					if ( callback.onLoad ) callback.onLoad( this );
-
-				}
-
-			} finally {
-
-				_loading.delete( this );
-
-				scope.manager.itemEnd( url );
+				const callback = callbacks[ i ];
+				if ( callback.onLoad ) callback.onLoad( this );
 
 			}
+
+			_loading.delete( this );
+
+			scope.manager.itemEnd( url );
 
 		}
 
@@ -126,38 +114,26 @@ class ImageLoader extends Loader {
 
 			removeEventListeners();
 
-			try {
+			if ( onError ) onError( event );
 
-				try {
+			Cache.remove( `image:${url}` );
 
-					if ( onError ) onError( event );
+			//
 
-				} finally {
+			const callbacks = _loading.get( this ) || [];
 
-					Cache.remove( `image:${url}` );
+			for ( let i = 0; i < callbacks.length; i ++ ) {
 
-				}
-
-				//
-
-				const callbacks = _loading.get( this ) || [];
-
-				for ( let i = 0; i < callbacks.length; i ++ ) {
-
-					const callback = callbacks[ i ];
-					if ( callback.onError ) callback.onError( event );
-
-				}
-
-			} finally {
-
-				_loading.delete( this );
-
-
-				scope.manager.itemError( url );
-				scope.manager.itemEnd( url );
+				const callback = callbacks[ i ];
+				if ( callback.onError ) callback.onError( event );
 
 			}
+
+			_loading.delete( this );
+
+
+			scope.manager.itemError( url );
+			scope.manager.itemEnd( url );
 
 		}
 

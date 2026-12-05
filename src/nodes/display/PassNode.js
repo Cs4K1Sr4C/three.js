@@ -1135,8 +1135,6 @@ class PassNode extends Node {
 
 		this.renderTarget.dispose();
 
-		if ( this._mrt !== null ) this._mrt.dispose();
-
 	}
 
 

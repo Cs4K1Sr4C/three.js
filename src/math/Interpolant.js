@@ -92,10 +92,9 @@ class Interpolant {
 	evaluate( t ) {
 
 		const pp = this.parameterPositions;
-		const n = pp.length;
 		let i1 = this._cachedIndex,
-			t1 = i1 < n ? pp[ i1 ] : NaN,
-			t0 = i1 > 0 ? pp[ i1 - 1 ] : NaN;
+			t1 = pp[ i1 ],
+			t0 = pp[ i1 - 1 ];
 
 		validate_interval: {
 
@@ -113,21 +112,22 @@ class Interpolant {
 
 						for ( let giveUpAt = i1 + 2; ; ) {
 
-							if ( i1 >= n ) {
+							if ( t1 === undefined ) {
 
 								if ( t < t0 ) break forward_scan;
 
 								// after end
 
-								this._cachedIndex = n;
-								return this.copySampleValue_( n - 1 );
+								i1 = pp.length;
+								this._cachedIndex = i1;
+								return this.copySampleValue_( i1 - 1 );
 
 							}
 
 							if ( i1 === giveUpAt ) break; // this loop
 
 							t0 = t1;
-							t1 = ++ i1 < n ? pp[ i1 ] : NaN;
+							t1 = pp[ ++ i1 ];
 
 							if ( t < t1 ) {
 
@@ -139,7 +139,7 @@ class Interpolant {
 						}
 
 						// prepare binary search on the right side of the index
-						right = n;
+						right = pp.length;
 						break linear_scan;
 
 					}
@@ -150,10 +150,12 @@ class Interpolant {
 
 						// looping?
 
-						if ( n > 1 && t < pp[ 1 ] ) {
+						const t1global = pp[ 1 ];
+
+						if ( t < t1global ) {
 
 							i1 = 2; // + 1, using the scan for the details
-							t0 = pp[ 1 ];
+							t0 = t1global;
 
 						}
 
@@ -161,7 +163,7 @@ class Interpolant {
 
 						for ( let giveUpAt = i1 - 2; ; ) {
 
-							if ( i1 < 1 ) {
+							if ( t0 === undefined ) {
 
 								// before start
 
@@ -173,7 +175,7 @@ class Interpolant {
 							if ( i1 === giveUpAt ) break; // this loop
 
 							t1 = t0;
-							t0 = -- i1 > 0 ? pp[ i1 - 1 ] : NaN;
+							t0 = pp[ -- i1 - 1 ];
 
 							if ( t >= t0 ) {
 
@@ -215,24 +217,25 @@ class Interpolant {
 
 				}
 
+				t1 = pp[ i1 ];
+				t0 = pp[ i1 - 1 ];
+
 				// check boundary cases, again
 
-				if ( i1 < 1 ) {
+				if ( t0 === undefined ) {
 
 					this._cachedIndex = 0;
 					return this.copySampleValue_( 0 );
 
 				}
 
-				if ( i1 >= n ) {
+				if ( t1 === undefined ) {
 
-					this._cachedIndex = n;
-					return this.copySampleValue_( n - 1 );
+					i1 = pp.length;
+					this._cachedIndex = i1;
+					return this.copySampleValue_( i1 - 1 );
 
 				}
-
-				t1 = pp[ i1 ];
-				t0 = pp[ i1 - 1 ];
 
 			} // seek
 

@@ -42,13 +42,6 @@ export class WorkerPool {
 		this.workersResolve = [];
 
 		/**
-		 * An array with reject functions for messages.
-		 *
-		 * @type {Array<Function>}
-		 */
-		this.workersReject = [];
-
-		/**
 		 * The current worker status.
 		 *
 		 * @type {number}
@@ -92,9 +85,8 @@ export class WorkerPool {
 
 		if ( this.queue.length ) {
 
-			const { resolve, reject, msg, transfer } = this.queue.shift();
+			const { resolve, msg, transfer } = this.queue.shift();
 			this.workersResolve[ workerId ] = resolve;
-			this.workersReject[ workerId ] = reject;
 			this.workers[ workerId ].postMessage( msg, transfer );
 
 		} else {
@@ -134,11 +126,10 @@ export class WorkerPool {
 	 * @param {Object} msg - The message.
 	 * @param {Array<ArrayBuffer>} transfer - An array with array buffers for data transfer.
 	 * @return {Promise} A Promise that resolves when the message has been processed.
-	 * It is rejected when the pool is disposed before that.
 	 */
 	postMessage( msg, transfer ) {
 
-		return new Promise( ( resolve, reject ) => {
+		return new Promise( ( resolve ) => {
 
 			const workerId = this._getIdleWorker();
 
@@ -147,12 +138,11 @@ export class WorkerPool {
 				this._initWorker( workerId );
 				this.workerStatus |= 1 << workerId;
 				this.workersResolve[ workerId ] = resolve;
-				this.workersReject[ workerId ] = reject;
 				this.workers[ workerId ].postMessage( msg, transfer );
 
 			} else {
 
-				this.queue.push( { resolve, reject, msg, transfer } );
+				this.queue.push( { resolve, msg, transfer } );
 
 			}
 
@@ -162,21 +152,12 @@ export class WorkerPool {
 
 	/**
 	 * Terminates all Workers of this pool. Call this  method whenever this
-	 * Worker pool is no longer used in your app. The messages that are pending
-	 * are rejected.
+	 * Worker pool is no longer used in your app.
 	 */
 	dispose() {
 
-		// terminated workers never answer, so the pending messages are rejected
-
-		const error = new Error( 'THREE.WorkerPool: Pool disposed.' );
-
-		this.workersReject.forEach( ( reject ) => reject( error ) );
-		this.queue.forEach( ( { reject } ) => reject( error ) );
-
 		this.workers.forEach( ( worker ) => worker.terminate() );
 		this.workersResolve.length = 0;
-		this.workersReject.length = 0;
 		this.workers.length = 0;
 		this.queue.length = 0;
 		this.workerStatus = 0;

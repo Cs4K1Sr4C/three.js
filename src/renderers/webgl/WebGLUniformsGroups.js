@@ -5,9 +5,6 @@ function WebGLUniformsGroups( gl, info, capabilities, state ) {
 	let buffers = {};
 	let updateList = {};
 
-	const uniformsGroups = {};
-	const registry = new FinalizationRegistry( ( id ) => delete uniformsGroups[ id ] );
-
 	function bind( uniformsGroup, program ) {
 
 		const webglProgram = program.program;
@@ -27,9 +24,6 @@ function WebGLUniformsGroups( gl, info, capabilities, state ) {
 			buffers[ uniformsGroup.id ] = buffer;
 
 			uniformsGroup.addEventListener( 'dispose', onUniformsGroupsDispose );
-
-			uniformsGroups[ uniformsGroup.id ] = new WeakRef( uniformsGroup );
-			registry.register( uniformsGroup, uniformsGroup.id, uniformsGroup );
 
 		}
 
@@ -423,9 +417,6 @@ function WebGLUniformsGroups( gl, info, capabilities, state ) {
 		delete buffers[ uniformsGroup.id ];
 		delete updateList[ uniformsGroup.id ];
 
-		delete uniformsGroups[ uniformsGroup.id ];
-		registry.unregister( uniformsGroup );
-
 	}
 
 	function dispose() {
@@ -433,21 +424,6 @@ function WebGLUniformsGroups( gl, info, capabilities, state ) {
 		for ( const id in buffers ) {
 
 			gl.deleteBuffer( buffers[ id ] );
-
-		}
-
-		for ( const id in uniformsGroups ) {
-
-			const uniformsGroup = uniformsGroups[ id ].deref();
-
-			if ( uniformsGroup !== undefined ) {
-
-				uniformsGroup.removeEventListener( 'dispose', onUniformsGroupsDispose );
-				registry.unregister( uniformsGroup );
-
-			}
-
-			delete uniformsGroups[ id ];
 
 		}
 

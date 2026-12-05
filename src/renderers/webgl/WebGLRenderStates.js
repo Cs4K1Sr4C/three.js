@@ -61,7 +61,7 @@ function WebGLRenderState( extensions ) {
 
 		lights: lights,
 
-		transmissionRenderTarget: new WeakMap(),
+		transmissionRenderTarget: {},
 		textureUnits: 0
 	};
 
