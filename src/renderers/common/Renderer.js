@@ -52,6 +52,30 @@ const _compileYieldInterval = 8;
 const _maxCompilingPipelines = 16;
 
 /**
+ * Creates the listener that frees what a renderer holds for a compute node when the node is disposed.
+ * The listener stays on the compute node of the application after the renderer is disposed, so it
+ * holds the renderer through a weak reference. It is created outside of the constructor of the renderer:
+ * the functions of a scope share one context, and the context of the constructor holds the renderer.
+ *
+ * @private
+ * @param {Renderer} renderer - The renderer.
+ * @return {Function} The listener.
+ */
+function createComputeNodeDisposeListener( renderer ) {
+
+	const rendererRef = new WeakRef( renderer );
+
+	return function onComputeNodeDispose( event ) {
+
+		event.target.removeEventListener( 'dispose', onComputeNodeDispose );
+
+		rendererRef.deref()?._releaseComputeNode( event.target );
+
+	};
+
+}
+
+/**
  * Yields to the main thread during an async compilation, but only after a time
  * budget, so the compilation does not wait for a new task or frame after every
  * small piece of work.
@@ -382,6 +406,14 @@ class Renderer {
 		 * @type {Function}
 		 */
 		this._onCanvasTargetDispose = this._onCanvasTargetDispose.bind( this );
+
+		/**
+		 * OnComputeNodeDispose callback function.
+		 *
+		 * @private
+		 * @type {Function}
+		 */
+		this._onComputeNodeDispose = createComputeNodeDisposeListener( this );
 
 		/**
 		 * The canvas target for rendering.
@@ -1462,17 +1494,7 @@ class Renderer {
 
 			if ( pipelines.has( computeNode ) === false ) {
 
-				const dispose = () => {
-
-					computeNode.removeEventListener( 'dispose', dispose );
-
-					pipelines.delete( computeNode );
-					bindings.deleteForCompute( computeNode );
-					nodes.delete( computeNode );
-
-				};
-
-				computeNode.addEventListener( 'dispose', dispose );
+				computeNode.addEventListener( 'dispose', this._onComputeNodeDispose );
 
 				const onInitFn = computeNode.onInitFunction;
 
@@ -3368,61 +3390,60 @@ class Renderer {
 
 		backend.beginCompute( computeNodes );
 
-		for ( const computeNode of computeList ) {
+		try {
 
-			// onInit
+			for ( const computeNode of computeList ) {
 
-			if ( pipelines.has( computeNode ) === false ) {
+				// onInit
 
-				const dispose = () => {
+				if ( pipelines.has( computeNode ) === false ) {
 
-					computeNode.removeEventListener( 'dispose', dispose );
+					computeNode.addEventListener( 'dispose', this._onComputeNodeDispose );
 
-					pipelines.delete( computeNode );
-					bindings.deleteForCompute( computeNode );
-					nodes.delete( computeNode );
+					//
 
-				};
+					const onInitFn = computeNode.onInitFunction;
 
-				computeNode.addEventListener( 'dispose', dispose );
+					if ( onInitFn !== null ) {
 
-				//
+						onInitFn.call( computeNode, { renderer: this } );
 
-				const onInitFn = computeNode.onInitFunction;
-
-				if ( onInitFn !== null ) {
-
-					onInitFn.call( computeNode, { renderer: this } );
+					}
 
 				}
 
+				nodes.updateBeforeForCompute( computeNode );
+				nodes.updateForCompute( computeNode );
+				bindings.updateForCompute( computeNode );
+
+				const computeBindings = bindings.getForCompute( computeNode );
+				const computePipeline = pipelines.getForCompute( computeNode, computeBindings );
+
+				this._updateDispatchSize( computeNode, dispatchSize );
+
+				backend.compute( computeNodes, computeNode, computeBindings, computePipeline, dispatchSize );
+
+				nodes.updateAfterForCompute( computeNode );
+
 			}
 
-			nodes.updateBeforeForCompute( computeNode );
-			nodes.updateForCompute( computeNode );
-			bindings.updateForCompute( computeNode );
+		} finally {
 
-			const computeBindings = bindings.getForCompute( computeNode );
-			const computePipeline = pipelines.getForCompute( computeNode, computeBindings );
+			// an exception must not leave the compute call unfinished: the WebGL backend discards
+			// all draw calls until it is finished and info keeps the call on its stack
 
-			this._updateDispatchSize( computeNode, dispatchSize );
+			backend.finishCompute( computeNodes );
 
-			backend.compute( computeNodes, computeNode, computeBindings, computePipeline, dispatchSize );
+			//
 
-			nodes.updateAfterForCompute( computeNode );
+			nodeFrame.renderId = previousRenderId;
+
+			//
+
+			this.inspector.finishCompute( this.backend.getTimestampUID( computeNodes ) );
+			this.info.finishCompute();
 
 		}
-
-		backend.finishCompute( computeNodes );
-
-		//
-
-		nodeFrame.renderId = previousRenderId;
-
-		//
-
-		this.inspector.finishCompute( this.backend.getTimestampUID( computeNodes ) );
-		this.info.finishCompute();
 
 	}
 
@@ -4279,6 +4300,20 @@ class Renderer {
 	_onCanvasTargetDispose( event ) {
 
 		this._destroyCanvasTarget( event.target );
+
+	}
+
+	/**
+	 * Frees what the renderer holds for a compute node that has been disposed.
+	 *
+	 * @private
+	 * @param {ComputeNode} computeNode - The compute node.
+	 */
+	_releaseComputeNode( computeNode ) {
+
+		this._pipelines.delete( computeNode );
+		this._bindings.deleteForCompute( computeNode );
+		this._nodes.delete( computeNode );
 
 	}
 
