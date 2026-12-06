@@ -52,6 +52,30 @@ const _compileYieldInterval = 8;
 const _maxCompilingPipelines = 16;
 
 /**
+ * Creates a listener for the events of a canvas target that calls a handler of the renderer.
+ * A canvas target belongs to the application and can outlive the renderer, so the listener
+ * only holds the renderer weakly.
+ *
+ * @private
+ * @param {Renderer} renderer - The renderer.
+ * @param {Function} handler - The method of the renderer that handles the event.
+ * @return {Function} The listener.
+ */
+function createCanvasTargetListener( renderer, handler ) {
+
+	const rendererRef = new WeakRef( renderer );
+
+	return function ( event ) {
+
+		const target = rendererRef.deref();
+
+		if ( target !== undefined ) handler.call( target, event );
+
+	};
+
+}
+
+/**
  * Yields to the main thread during an async compilation, but only after a time
  * budget, so the compilation does not wait for a new task or frame after every
  * small piece of work.
@@ -373,7 +397,7 @@ class Renderer {
 		 * @private
 		 * @type {Function}
 		 */
-		this._onCanvasTargetResize = this._onCanvasTargetResize.bind( this );
+		this._onCanvasTargetResize = createCanvasTargetListener( this, this._onCanvasTargetResize );
 
 		/**
 		 * OnCanvasTargetDispose callback function.
@@ -381,7 +405,7 @@ class Renderer {
 		 * @private
 		 * @type {Function}
 		 */
-		this._onCanvasTargetDispose = this._onCanvasTargetDispose.bind( this );
+		this._onCanvasTargetDispose = createCanvasTargetListener( this, this._onCanvasTargetDispose );
 
 		/**
 		 * The canvas target for rendering.
@@ -3136,6 +3160,8 @@ class Renderer {
 				canvasTarget.dispose();
 
 			}
+
+			this._canvasTarget.removeEventListener( 'resize', this._onCanvasTargetResize );
 
 			this._destroyCanvasTarget( this._canvasTarget );
 
