@@ -23,6 +23,7 @@ import './addons/exporters/EXRExporter.tests.js';
 import './addons/exporters/OBJExporter.tests.js';
 import './addons/exporters/USDZExporter.tests.js';
 import './addons/tsl/WebGLNodesHandler.tests.js';
+import './addons/tsl/RetroPassNode.tests.js';
 import './addons/tsl/ClusteredLightsNode.tests.js';
 import './addons/tsl/DenoiseNode.tests.js';
 import './addons/postprocessing/GTAOPass.tests.js';
