@@ -259,6 +259,9 @@ import './src/renderers/webgl/WebGLExtensions.tests.js';
 import './src/renderers/webgl/WebGLRenderLists.tests.js';
 import './src/renderers/webgl/WebGLShadowMap.tests.js';
 
+//src/renderers/webgl-fallback
+import './src/renderers/webgl-fallback/WebGLBackend.tests.js';
+
 //src/renderers/webgpu
 import './src/renderers/webgpu/WebGPUBackend.tests.js';
 
