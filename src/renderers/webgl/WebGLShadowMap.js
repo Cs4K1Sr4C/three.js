@@ -45,6 +45,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		_distanceMaterial = new MeshDistanceMaterial(),
 
 		_materialCache = {},
+		_shadowMaterials = [ _depthMaterial, _distanceMaterial ],
 
 		_maxTextureSize = capabilities.maxTextureSize;
 
@@ -377,6 +378,12 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 		scope.needsUpdate = false;
 
+		for ( let i = 0, l = _shadowMaterials.length; i < l; i ++ ) {
+
+			releaseMaterial( _shadowMaterials[ i ] );
+
+		}
+
 		renderer.setRenderTarget( currentRenderTarget, activeCubeFace, activeMipmapLevel );
 
 	};
@@ -468,6 +475,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 					cachedMaterial = result.clone();
 					materialsForVariant[ keyB ] = cachedMaterial;
+					_shadowMaterials.push( cachedMaterial );
 					material.addEventListener( 'dispose', onMaterialDispose );
 
 				}
@@ -514,6 +522,33 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		}
 
 		return result;
+
+	}
+
+	// The materials keep what they have been set up with for the last caster. They belong to the renderer,
+	// so release the textures, the clipping planes and the light, which holds the whole scene.
+
+	function releaseMaterial( material ) {
+
+		material.map = null;
+		material.alphaMap = null;
+		material.displacementMap = null;
+		material.clippingPlanes = null;
+
+		if ( renderer.properties.has( material ) === false ) return;
+
+		const materialProperties = renderer.properties.get( material );
+		const uniforms = materialProperties.uniforms;
+
+		if ( uniforms !== undefined ) {
+
+			uniforms.map.value = null;
+			uniforms.alphaMap.value = null;
+			uniforms.displacementMap.value = null;
+
+		}
+
+		if ( material.isMeshDistanceMaterial === true ) materialProperties.light = null;
 
 	}
 
@@ -600,6 +635,8 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 				const shadowMaterial = cache[ uuid ];
 				shadowMaterial.dispose();
 				delete cache[ uuid ];
+
+				_shadowMaterials.splice( _shadowMaterials.indexOf( shadowMaterial ), 1 );
 
 			}
 
