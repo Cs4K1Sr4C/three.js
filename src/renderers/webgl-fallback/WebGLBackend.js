@@ -2325,7 +2325,10 @@ class WebGLBackend extends Backend {
 
 					renderTargetContextData.cubeFramebuffers[ cacheKey ] = fb;
 
-					const { textureGPU } = this.get( textures[ 0 ] );
+					const textureData = this.get( textures[ 0 ] );
+					textureData.renderTarget = descriptor.renderTarget; // required for destroyTexture()
+
+					const { textureGPU } = textureData;
 
 					const cubeFace = descriptor.activeCubeFace;
 					const mipLevel = descriptor.activeMipmapLevel;
@@ -2340,6 +2343,7 @@ class WebGLBackend extends Backend {
 
 						const texture = textures[ i ];
 						const textureData = this.get( texture );
+						textureData.renderTarget = descriptor.renderTarget; // required for destroyTexture()
 
 						const attachment = gl.COLOR_ATTACHMENT0 + i;
 
@@ -2394,6 +2398,7 @@ class WebGLBackend extends Backend {
 						depthInvalidationArray.push( stencilBuffer ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT );
 
 						const textureData = this.get( descriptor.depthTexture );
+						textureData.renderTarget = descriptor.renderTarget; // required for destroyTexture()
 
 						if ( renderTarget.multiview ) {
 
