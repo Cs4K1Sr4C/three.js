@@ -41,7 +41,7 @@ class USDNode {
 
 	}
 
-	toString( indent = 0 ) {
+	appendLines( list, indent = 0 ) {
 
 		const pad = '\t'.repeat( indent );
 
@@ -85,30 +85,34 @@ class USDNode {
 			return `${pad}\t${property}${metadata}`;
 
 		} );
-		const children = this.children.map( ( c ) => c.toString( indent + 1 ) );
 
-		const bodyLines = [];
+		const type = this.type ? this.type + ' ' : '';
 
-		if ( properties.length > 0 ) {
+		list.push( `${pad}def ${type}"${this.name}"${meta}\n${pad}{` );
 
-			bodyLines.push( ...properties );
+		const bodyStart = list.length;
+
+		for ( let i = 0; i < properties.length; i ++ ) {
+
+			list.push( properties[ i ] );
 
 		}
 
-		if ( children.length > 0 ) {
+		if ( this.children.length > 0 ) {
 
 			if ( properties.length > 0 ) {
 
-				bodyLines.push( '' );
+				list.push( '' );
 
 			}
 
-			for ( let i = 0; i < children.length; i ++ ) {
+			for ( let i = 0; i < this.children.length; i ++ ) {
 
-				bodyLines.push( children[ i ] );
-				if ( i < children.length - 1 ) {
+				this.children[ i ].appendLines( list, indent + 1 );
 
-					bodyLines.push( '' );
+				if ( i < this.children.length - 1 ) {
+
+					list.push( '' );
 
 				}
 
@@ -116,11 +120,15 @@ class USDNode {
 
 		}
 
-		const bodyContent = bodyLines.join( '\n' );
+		// the Materials of a scene without a mesh have an empty line between their braces
 
-		const type = this.type ? this.type + ' ' : '';
+		if ( list.length === bodyStart ) {
 
-		return `${pad}def ${type}"${this.name}"${meta}\n${pad}{\n${bodyContent}\n${pad}}`;
+			list.push( '' );
+
+		}
+
+		list.push( `${pad}}` );
 
 	}
 
@@ -268,12 +276,7 @@ class USDZExporter {
 			? { fps: options.animationFrameRate, endTimeCode: getMaxClipDuration( options.animations ) * options.animationFrameRate }
 			: null;
 
-		output =
-			buildHeader( timeRange ) +
-			'\n' +
-			root.toString() +
-			'\n\n' +
-			materialsNode.toString();
+		output = buildFile( buildHeader( timeRange ), [ root, materialsNode ] );
 
 		files[ modelFileName ] = strToU8( output );
 		output = null;
@@ -462,6 +465,24 @@ function buildHeader( timeRange = null ) {
 
 }
 
+function buildFile( header, nodes ) {
+
+	// the text of a file is joined once, a node does not copy the text of its children
+
+	const lines = [ header ];
+
+	for ( let i = 0; i < nodes.length; i ++ ) {
+
+		if ( i > 0 ) lines.push( '' );
+
+		nodes[ i ].appendLines( lines );
+
+	}
+
+	return lines.join( '\n' );
+
+}
+
 function buildAnimationTracks( scene, clips ) {
 
 	// Map<Object3D, { position?: KeyframeTrack, quaternion?: KeyframeTrack, scale?: KeyframeTrack }>
@@ -602,7 +623,7 @@ function buildNode( object, parentNode, materials, usedNames, files, options ) {
 
 				const meshObject = buildMeshObject( geometry, flatShading );
 				files[ geometryFileName ] = strToU8(
-					buildHeader() + '\n' + meshObject.toString()
+					buildFile( buildHeader(), [ meshObject ] )
 				);
 
 			}
