@@ -327,6 +327,7 @@ import './src/nodes/pmrem/PMREMNode.tests.js';
 //src/nodes/pmrem
 import './src/nodes/pmrem/PMREMNode.renderers.tests.js';
 import './src/nodes/lighting/SceneEnvironment.tests.js';
+import './src/nodes/lighting/PointShadowNode.tests.js';
 
 //src/nodes/tsl
 import './src/nodes/tsl/TSLCore.tests.js';
