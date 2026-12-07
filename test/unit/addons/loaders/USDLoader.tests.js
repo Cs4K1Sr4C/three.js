@@ -329,6 +329,74 @@ def Xform "Root"
 
 			} );
 
+			QUnit.test( 'reads arrays of tuples like JSON does', ( assert ) => {
+
+				const parser = new USDAParser();
+
+				// The numbers the way exporters write them, with the sign of zero, the exponents and more than 15 digits
+				const numbers = [
+					'0', '-0', '1', '-1', '10', '0.5', '-0.25', '0.000001', '123456.789012', '1e5', '1E-5', '1.5e+3', '-2.5E-3',
+					'3.4028235e38', '1.17549435e-38', '0.033104766565152086', '123456789012345', '1234567890123456789', '9007199254740993',
+					'1e22', '1e23', '1e-23', '1e308', '1e309', '5e-324', '0.30000000000000004', '4.656612875245797e-10', '100000000000000000000'
+				];
+
+				// and 3000 more, from 1 to 17 digits, with exponents from -30 to 30
+				let seed = 1;
+				const random = () => ( seed = seed * 16807 % 2147483647 ) / 2147483647;
+
+				for ( let i = 0; i < 3000; i ++ ) {
+
+					numbers.push( ( ( random() - 0.5 ) * Math.pow( 10, Math.floor( random() * 60 ) - 30 ) ).toPrecision( 1 + Math.floor( random() * 17 ) ) );
+
+				}
+
+				const tuples = [];
+
+				for ( let i = 0; i < numbers.length; i += 3 ) {
+
+					tuples.push( '(' + [ numbers[ i ], numbers[ i + 1 ] || '0', numbers[ i + 2 ] || '0' ].join( ', ' ) + ')' );
+
+				}
+
+				for ( const separator of [ ', ', ',', ' , ', ',\n\t' ] ) {
+
+					const text = '[' + tuples.join( separator ) + ']';
+					const expected = JSON.parse( text.replace( /\(/g, '[' ).replace( /\)/g, ']' ) ).flat();
+					const values = parser._parseAttributeValue( 'point3f[]', text );
+
+					assert.strictEqual( values.length, expected.length, 'One number is read for every number of the tuples.' );
+					assert.deepEqual( values.filter( ( value, i ) => ! Object.is( value, expected[ i ] ) ), [], 'Every number is the one JSON gives, -0 included.' );
+
+				}
+
+				assert.deepEqual( parser._parseAttributeValue( 'point3f[]', '[ ( 1 , 2 , 3 ) ]' ), [ 1, 2, 3 ], 'Spaces in a tuple are allowed.' );
+				assert.deepEqual( parser._parseAttributeValue( 'point3f[]', '[(1, 2, 3), (4, 5, 6)],' ), [ 1, 2, 3, 4, 5, 6 ], 'A comma behind the array is ignored.' );
+				assert.deepEqual( parser._parseAttributeValue( 'point3f[]', '[]' ), [], 'An empty array is read.' );
+
+			} );
+
+			QUnit.test( 'reads quaternions, matrices and time samples of arrays of tuples', ( assert ) => {
+
+				const usda = `#usda 1.0
+
+def Xform "Root"
+{
+	quatf[] orientations = [(1, 0, 0, 0), (0.5, 0.25, 0.125, 0.0625)]
+	matrix4d[] xforms = [( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (5, 6, 7, 1) )]
+	point3f[] points.timeSamples = {
+		0: [(0, 0, 0), (1, 1, 1)],
+		2.5: [(0, 0, 1), (1, 1, 2)],
+	}
+}`;
+
+				const { specsByPath } = new USDAParser().parseData( usda );
+
+				assert.deepEqual( specsByPath[ '/Root.orientations' ].fields.default, [ 0, 0, 0, 1, 0.25, 0.125, 0.0625, 0.5 ], 'Quaternions are reordered from (w, x, y, z) to (x, y, z, w).' );
+				assert.deepEqual( specsByPath[ '/Root.xforms' ].fields.default, [[ 1, 0, 0, 0 ], [ 0, 1, 0, 0 ], [ 0, 0, 1, 0 ], [ 5, 6, 7, 1 ]], 'A matrix is an array of its rows, as before.' );
+				assert.deepEqual( specsByPath[ '/Root.points' ].fields.timeSamples.values, [[ 0, 0, 0, 1, 1, 1 ], [ 0, 0, 1, 1, 1, 2 ]], 'Every time sample is a flat array.' );
+
+			} );
+
 			QUnit.test( 'uses timeCodesPerSecond for USDA animation timing', ( assert ) => {
 
 				const usda = `#usda 1.0
