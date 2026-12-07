@@ -306,6 +306,7 @@ import './src/nodes/accessors/MaterialNode.tests.js';
 import './src/nodes/accessors/MaterialNode.iridescence.tests.js';
 
 //src/nodes/display
+import './src/nodes/display/BumpMapNode.tests.js';
 import './src/nodes/display/PassNode.tests.js';
 import './src/nodes/display/ViewportTextureNode.tests.js';
 import './src/nodes/display/ViewportDepthTextureNode.tests.js';
