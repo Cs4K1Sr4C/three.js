@@ -379,6 +379,216 @@ def Xform "Root"
 
 			} );
 
+			QUnit.test( 'expands attributes into a typed array without an intermediate array', ( assert ) => {
+
+				const composer = new USDComposer();
+
+				// three items of two values, the item 3 does not exist
+				const data = [ 0.1, - 0, NaN, Infinity, 1e40, 7 ];
+				const indices = [ 2, 0, 1, 3 ];
+				const expected = [ Infinity, 7, Math.fround( 0.1 ), - 0, NaN, Infinity, NaN, NaN ];
+
+				const same = ( a, b ) => a.length === b.length && Array.from( a ).every( ( value, i ) => Object.is( value, b[ i ] ) );
+
+				const plain = composer._expandAttribute( data, indices, 2 );
+				const typed = composer._expandAttribute( data, indices, 2, Float32Array );
+
+				assert.ok( Array.isArray( plain ), 'The expansion is an array by default.' );
+				assert.ok( typed instanceof Float32Array, 'The expansion is written into the requested typed array.' );
+				assert.ok( same( typed, expected ), 'The typed expansion is rounded to float32 and reads a missing item as NaN.' );
+				assert.ok( same( typed, new Float32Array( plain ) ), 'The typed expansion equals the Float32Array of the plain expansion.' );
+				assert.ok( same( composer._expandAttribute( new Float64Array( data ), new Int32Array( indices ), 2, Float32Array ), expected ), 'Typed arrays are read like arrays.' );
+
+				assert.deepEqual( composer._applyTriangulationPattern( [ 10, 20, 30 ], [ 2, 0, 0, 1 ] ), [ 30, 10, 10, 20 ], 'The triangulation pattern selects the indices of the corners.' );
+
+			} );
+
+			QUnit.test( 'triangulates triangles and quads without holes in place', ( assert ) => {
+
+				const composer = new USDComposer();
+
+				// a triangle, a quad, a triangle and a quad
+				const corners = [ 10, 11, 12, 20, 21, 22, 23, 30, 31, 32, 40, 41, 42, 43 ];
+				const counts = [ 3, 4, 3, 4 ];
+				const triangulated = composer._triangulateIndicesWithPattern( corners, counts );
+
+				assert.deepEqual( triangulated.indices, [ 10, 11, 12, 20, 21, 22, 20, 22, 23, 30, 31, 32, 40, 41, 42, 40, 42, 43 ], 'A quad is split along the diagonal from its first corner.' );
+				assert.deepEqual( triangulated.pattern, [ 0, 1, 2, 3, 4, 5, 3, 5, 6, 7, 8, 9, 10, 11, 12, 10, 12, 13 ], 'The pattern holds the corner of every triangulated vertex.' );
+
+				// a hole on a face that does not exist selects the general triangulation without changing the faces
+				const holeMap = { holeFaces: new Set( [ 99 ] ), parentToHoles: new Map() };
+				assert.deepEqual( composer._triangulateIndicesWithPattern( corners, counts, null, holeMap ), triangulated, 'The general triangulation gives the same result.' );
+
+				assert.deepEqual( composer._triangulateIndicesWithPattern( [], [] ), { indices: [], pattern: [] }, 'A mesh without faces has no triangles.' );
+
+				// a face with a hole is triangulated together with the hole: a square with a square hole has 8 triangles
+				const square = [ 0, 0, 0, 4, 0, 0, 4, 4, 0, 0, 4, 0, 1, 1, 0, 1, 3, 0, 3, 3, 0, 3, 1, 0 ];
+				const withHole = composer._triangulateIndicesWithPattern( [ 0, 1, 2, 3, 4, 5, 6, 7 ], [ 4, 4 ], square, composer._buildHoleMap( [ 1, 0 ] ) );
+				assert.strictEqual( withHole.pattern.length, 24, 'A face with a hole is not triangulated in place.' );
+
+				// other polygons keep the general triangulation: a face of fewer than three corners has no triangle but owns its corners
+				const identity = Array.from( { length: 10 }, ( _, i ) => i );
+
+				for ( const count of [ 0, 1, 2 ] ) {
+
+					const o = 3 + count;
+					assert.deepEqual( composer._triangulateIndicesWithPattern( identity, [ 3, count, 4 ] ).pattern, [ 0, 1, 2, o, o + 1, o + 2, o, o + 2, o + 3 ], `A face of ${ count } corners is skipped.` );
+
+				}
+
+				assert.deepEqual( composer._triangulateIndicesWithPattern( identity, [ 3, 5 ] ).pattern, [ 0, 1, 2, 3, 4, 5, 3, 5, 6, 3, 6, 7 ], 'A polygon of five corners is a fan without positions.' );
+
+			} );
+
+			QUnit.test( 'gives every triangulated corner the attributes of its own corner', ( assert ) => {
+
+				// a quad, a quad, a pentagon and a triangle: 16 corners, 8 triangles
+				const counts = [ 4, 4, 5, 3 ];
+				const corners = [ 0, 1, 2, 3, 1, 4, 5, 2, 3, 2, 5, 6, 7, 5, 4, 8 ];
+				const faceOfCorner = [ 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3 ];
+				const points = [[ 0, 0, 0 ], [ 1, 0, 0 ], [ 1, 1, 0 ], [ 0, 1, 0 ], [ 2, 0, 0 ], [ 2, 1.25, 0 ], [ 1.5, 2, 0 ], [ 0.5, 2, 0 ], [ 3, 0.5, 0 ]];
+
+				const repeat = ( value, count ) => Array.from( { length: count }, () => value );
+				const tuples = ( list ) => list.map( ( tuple ) => `(${ tuple.join( ', ' ) })` ).join( ', ' );
+				const primvar = ( type, name, values, interpolation, indices = null ) =>
+					`\t${ type }[] ${ name } = [${ tuples( values ) }] (\n\t\tinterpolation = "${ interpolation }"\n\t)\n` +
+					( indices ? `\tint[] ${ name }:indices = [${ indices.join( ', ' ) }]\n` : '' );
+				const subset = ( name, faces ) => `\tdef GeomSubset "${ name }"\n\t{\n\t\tuniform token elementType = "face"\n\t\tint[] indices = [${ faces.join( ', ' ) }]\n\t}\n`;
+
+				// a value for every corner: the first component of the uv is the number of the corner
+				const cornerUv = corners.map( ( _, c ) => [ c, 100 + c ] );
+				const cornerNormal = corners.map( ( _, c ) => [ c, 2 * c, 1 ] );
+
+				// a table of values and the entry that every corner takes
+				const table = [[ 0.5, 0.25 ], [ 1.5, 0.75 ], [ 2.5, 1.25 ], [ 3.5, 1.75 ], [ 4.5, 2.25 ]];
+				const tableNormal = [[ 0, 0, 1 ], [ 0, 1, 0 ], [ 1, 0, 0 ], [ 0, 0.5, 0.5 ]];
+				const uvIndices = corners.map( ( _, c ) => ( c * 3 + 1 ) % table.length );
+				const normalIndices = corners.map( ( _, c ) => ( c * 5 + 2 ) % tableNormal.length );
+
+				// a value for every vertex
+				const vertexUv = points.map( ( _, v ) => [ v + 0.5, 50 + v ] );
+				const vertexUv1 = points.map( ( _, v ) => [ 10 - v, v * v ] );
+				const vertexNormal = points.map( ( _, v ) => [ v, 2 * v, 3 ] );
+
+				const configs = [ {
+					name: 'face-varying uv and normals, indexed uv1',
+					attributes: primvar( 'texCoord2f', 'primvars:st', cornerUv, 'faceVarying' ) + primvar( 'texCoord2f', 'primvars:st1', table, 'faceVarying', uvIndices ) + primvar( 'normal3f', 'normals', cornerNormal, 'faceVarying' ),
+					carrier: 'uv',
+					uv: ( c ) => cornerUv[ c ],
+					uv1: ( c ) => table[ uvIndices[ c ] ],
+					normal: ( c ) => cornerNormal[ c ]
+				}, {
+					name: 'indexed uv and normals, face-varying uv1',
+					attributes: primvar( 'texCoord2f', 'primvars:st', table, 'faceVarying', uvIndices ) + primvar( 'texCoord2f', 'primvars:st1', cornerUv, 'faceVarying' ) + primvar( 'normal3f', 'primvars:normals', tableNormal, 'faceVarying', normalIndices ),
+					carrier: 'uv1',
+					uv: ( c ) => table[ uvIndices[ c ] ],
+					uv1: ( c ) => cornerUv[ c ],
+					normal: ( c ) => tableNormal[ normalIndices[ c ] ]
+				}, {
+					name: 'uv, uv1 and normals per vertex',
+					attributes: primvar( 'texCoord2f', 'primvars:st', vertexUv, 'vertex' ) + primvar( 'texCoord2f', 'primvars:st1', vertexUv1, 'vertex' ) + primvar( 'normal3f', 'normals', vertexNormal, 'vertex' ),
+					carrier: null,
+					uv: ( c, v ) => vertexUv[ v ],
+					uv1: ( c, v ) => vertexUv1[ v ],
+					normal: ( c, v ) => vertexNormal[ v ]
+				} ];
+
+				const read = ( attributes, subsets = '' ) => {
+
+					const usda = `#usda 1.0
+
+def Mesh "Mesh"
+{
+	int[] faceVertexCounts = [${ counts.join( ', ' ) }]
+	int[] faceVertexIndices = [${ corners.join( ', ' ) }]
+	point3f[] points = [${ tuples( points ) }]
+${ attributes }${ subsets }}`;
+
+					const geometry = new USDLoader().parse( usda ).getObjectByName( 'Mesh' ).geometry;
+					const rows = ( name ) => {
+
+						const attribute = geometry.getAttribute( name );
+						if ( ! attribute ) return null;
+						return Array.from( { length: attribute.count }, ( _, i ) => Array.from( attribute.array.subarray( i * attribute.itemSize, ( i + 1 ) * attribute.itemSize ) ) );
+
+					};
+
+					return { geometry, position: rows( 'position' ), uv: rows( 'uv' ), uv1: rows( 'uv1' ), normal: rows( 'normal' ) };
+
+				};
+
+				const vertexOf = ( p ) => points.findIndex( ( q ) => q[ 0 ] === p[ 0 ] && q[ 1 ] === p[ 1 ] && q[ 2 ] === p[ 2 ] );
+
+				const verify = ( label, mesh, config, faces ) => {
+
+					const vertices = mesh.position.map( vertexOf );
+					const cornerOf = config.carrier ? mesh[ config.carrier ].map( ( uv ) => uv[ 0 ] ) : vertices.map( () => - 1 );
+
+					assert.strictEqual( mesh.position.length, 24, `${ label }: 8 triangles.` );
+					assert.deepEqual( mesh.uv, cornerOf.map( ( c, k ) => config.uv( c, vertices[ k ] ) ), `${ label }: uv.` );
+					assert.deepEqual( mesh.uv1, cornerOf.map( ( c, k ) => config.uv1( c, vertices[ k ] ) ), `${ label }: uv1.` );
+					assert.deepEqual( mesh.normal, cornerOf.map( ( c, k ) => config.normal( c, vertices[ k ] ) ), `${ label }: normal.` );
+
+					if ( config.carrier ) {
+
+						assert.deepEqual( cornerOf.map( ( c ) => corners[ c ] ), vertices, `${ label }: the position is the vertex of the corner.` );
+						assert.deepEqual( cornerOf.map( ( c ) => faceOfCorner[ c ] ), faces, `${ label }: the triangles of a face are together, in the order of the faces.` );
+						assert.strictEqual( new Set( cornerOf ).size, 16, `${ label }: every corner is used.` );
+
+					}
+
+				};
+
+				const scheme = '\tuniform token subdivisionScheme = "none"\n';
+				const inOrder = [ ...repeat( 0, 6 ), ...repeat( 1, 6 ), ...repeat( 2, 9 ), ...repeat( 3, 3 ) ];
+				const bySubset = [ ...repeat( 2, 9 ), ...repeat( 0, 6 ), ...repeat( 1, 6 ), ...repeat( 3, 3 ) ];
+
+				for ( const config of configs ) {
+
+					verify( config.name, read( config.attributes + scheme ), config, inOrder );
+
+					const mesh = read( config.attributes + scheme, subset( 'Pentagon', [ 2 ] ) + subset( 'Rest', [ 0, 1, 3 ] ) );
+					verify( `${ config.name } in subsets`, mesh, config, bySubset );
+					assert.deepEqual( mesh.geometry.groups.map( ( g ) => [ g.start, g.count, g.materialIndex ] ), [[ 0, 9, 0 ], [ 9, 15, 1 ]], `${ config.name } in subsets: the faces are grouped by subset.` );
+
+				}
+
+				// without normals the vertex normals of the mesh are computed
+				for ( const subsets of [ '', subset( 'Pentagon', [ 2 ] ) + subset( 'Rest', [ 0, 1, 3 ] ) ] ) {
+
+					const mesh = read( '', subsets );
+					assert.strictEqual( mesh.uv, null, 'Without a uv set there is no uv attribute.' );
+					assert.deepEqual( mesh.normal, repeat( [ 0, 0, 1 ], 24 ), 'The normals of a planar mesh are the normal of the plane.' );
+
+				}
+
+			} );
+
+			QUnit.test( 'does not share the arrays of a layer with the geometry', ( assert ) => {
+
+				const composer = new USDComposer();
+				const fields = {
+					points: new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 1, 0 ] ),
+					normals: new Float32Array( [ 0, 0, 1, 0, 0, 1, 0, 0, 1 ] ),
+					'primvars:st': new Float32Array( [ 0, 0, 1, 0, 0, 1 ] ),
+					'primvars:st1': new Float32Array( [ 1, 1, 0, 1, 1, 0 ] )
+				};
+
+				// without faces nothing is expanded: the attributes are copies of the data of the layer
+				const geometry = composer._buildGeometry( '/Mesh', fields );
+
+				for ( const [ attribute, field ] of [[ 'position', 'points' ], [ 'normal', 'normals' ], [ 'uv', 'primvars:st' ], [ 'uv1', 'primvars:st1' ]] ) {
+
+					const source = fields[ field ];
+					const array = geometry.getAttribute( attribute ).array;
+
+					assert.deepEqual( Array.from( array ), Array.from( source ), `The ${ attribute } attribute has the values of the layer.` );
+					assert.notStrictEqual( array.buffer, source.buffer, `The ${ attribute } attribute does not use the memory of the layer.` );
+
+				}
+
+			} );
+
 			QUnit.test( 'applies displayColor and displayOpacity to geometric primitives', ( assert ) => {
 
 				const usda = `#usda 1.0
