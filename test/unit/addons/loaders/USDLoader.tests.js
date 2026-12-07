@@ -409,6 +409,112 @@ def Xform "Root"
 
 			} );
 
+			QUnit.test( 'reads normals authored per vertex, per face-vertex, per face and per mesh', ( assert ) => {
+
+				// a triangle (face 0) and a quad (face 1), triangulated to 3 + 6 corners
+				const usda = ( normals, interpolation, subsets = '' ) => `#usda 1.0
+
+def Mesh "Mesh"
+{
+	int[] faceVertexCounts = [3, 4]
+	int[] faceVertexIndices = [0, 1, 2, 0, 2, 3, 4]
+	point3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0), (0, 2, 0)]
+	normal3f[] normals = [${ normals }] (
+		interpolation = "${ interpolation }"
+	)
+	uniform token subdivisionScheme = "none"
+${ subsets }
+}`;
+
+				const read = ( text ) => {
+
+					const mesh = new USDLoader().parse( text ).getObjectByName( 'Mesh' );
+					return { mesh, normals: Array.from( mesh.geometry.getAttribute( 'normal' ).array ) };
+
+				};
+
+				const repeat = ( n, count ) => Array.from( { length: count }, () => n ).flat();
+
+				const up = [ 0, 0, 1 ];
+				const right = [ 1, 0, 0 ];
+				const top = [ 0, 1, 0 ];
+
+				// per vertex: 5 normals, indexed by the vertices of the corners
+				let result = read( usda( '(0, 0, 1), (0, 1, 0), (1, 0, 0), (0, 0, -1), (0, -1, 0)', 'vertex' ) );
+				assert.deepEqual( result.normals, [ 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, - 1, 0, 0, 1, 0, 0, - 1, 0, - 1, 0 ], 'Vertex normals are indexed by the vertices.' );
+
+				// per face-vertex: 7 normals, one for every corner of the polygons
+				result = read( usda( '(0, 0, 1), (0, 0, 1), (0, 0, 1), (0, 1, 0), (0, 1, 0), (0, 1, 0), (0, 1, 0)', 'faceVarying' ) );
+				assert.deepEqual( result.normals, [ ...repeat( up, 3 ), ...repeat( top, 6 ) ], 'Face-vertex normals follow the triangulation.' );
+
+				// per face: 2 normals, shared by all triangles of a face
+				result = read( usda( '(0, 0, 1), (0, 1, 0)', 'uniform' ) );
+				assert.deepEqual( result.normals, [ ...repeat( up, 3 ), ...repeat( top, 6 ) ], 'A normal per face is used by all triangles of the face.' );
+				assert.notOk( result.mesh.material.flatShading, 'Authored normals are not replaced by flat shading.' );
+
+				// per mesh: 1 normal
+				result = read( usda( '(1, 0, 0)', 'constant' ) );
+				assert.deepEqual( result.normals, repeat( right, 9 ), 'A constant normal is used by all triangles.' );
+
+				// the triangles are sorted by subset, the normals follow them
+				const subsets = `
+	def GeomSubset "Quad"
+	{
+		uniform token elementType = "face"
+		int[] indices = [1]
+	}
+
+	def GeomSubset "Triangle"
+	{
+		uniform token elementType = "face"
+		int[] indices = [0]
+	}`;
+
+				result = read( usda( '(0, 0, 1), (0, 1, 0)', 'uniform', subsets ) );
+				assert.deepEqual( result.mesh.geometry.groups.map( ( g ) => [ g.start, g.count, g.materialIndex ] ), [[ 0, 6, 0 ], [ 6, 3, 1 ]], 'The faces are grouped by subset.' );
+				assert.deepEqual( result.normals, [ ...repeat( top, 6 ), ...repeat( up, 3 ) ], 'A normal per face is used by the triangles of the face in every subset.' );
+
+				result = read( usda( '(1, 0, 0)', 'constant', subsets ) );
+				assert.deepEqual( result.normals, repeat( right, 9 ), 'A constant normal is used in every subset.' );
+
+			} );
+
+			QUnit.test( 'gives the holes of a polygon the normal of the polygon', ( assert ) => {
+
+				// a square with a square hole, the hole is the second face
+				const usda = `#usda 1.0
+
+def Mesh "Mesh"
+{
+	int[] faceVertexCounts = [4, 4]
+	int[] faceVertexIndices = [0, 1, 2, 3, 4, 5, 6, 7]
+	point3f[] points = [(0, 0, 0), (4, 0, 0), (4, 4, 0), (0, 4, 0), (1, 1, 0), (1, 3, 0), (3, 3, 0), (3, 1, 0)]
+	int[] primvars:arnold:polygon_holes = [1, 0]
+	normal3f[] normals = [(0, 0, 1), (0, 1, 0)] (
+		interpolation = "uniform"
+	)
+	uniform token subdivisionScheme = "none"
+}`;
+
+				const normal = new USDLoader().parse( usda ).getObjectByName( 'Mesh' ).geometry.getAttribute( 'normal' );
+
+				assert.ok( normal.count > 0, 'The polygon is triangulated.' );
+
+				for ( let i = 0; i < normal.count; i ++ ) {
+
+					if ( normal.getX( i ) !== 0 || normal.getY( i ) !== 0 || normal.getZ( i ) !== 1 ) {
+
+						assert.ok( false, `The corner ${ i } does not have the normal of the polygon.` );
+						return;
+
+					}
+
+				}
+
+				assert.ok( true, 'Every corner has the normal of the polygon, not the one of its hole.' );
+
+			} );
+
 		} );
 
 	} );
