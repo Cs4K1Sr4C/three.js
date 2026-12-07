@@ -417,6 +417,10 @@ class SSGINode extends Node {
 		renderer.setRenderTarget( this._ssgiRenderTarget );
 		_quadMesh.render( renderer );
 
+		// the quad is shared, it must not keep the material of this pass
+
+		_quadMesh.material = null;
+
 		// restore
 
 		RendererUtils.restoreRendererState( renderer, _rendererState );
@@ -438,6 +442,8 @@ class SSGINode extends Node {
 			console.error( 'THREE.SSGINode: The device does not support the "rg11b10ufloat-renderable" feature which is required for SSGI.' );
 
 		}
+
+		const reversedDepthBuffer = renderer.reversedDepthBuffer === true; // read here, a closure of the shader must not hold the builder
 
 		const uvNode = uv();
 		const MAX_RAY = uint( 32 );
@@ -564,7 +570,7 @@ class SSGINode extends Node {
 				const g = this.depthNode.gather().sample( uvNode ).toConst();
 				const minD = min( min( g.x, g.y ), min( g.z, g.w ) ).toConst();
 				const maxD = max( max( g.x, g.y ), max( g.z, g.w ) ).toConst();
-				const d = builder.renderer.reversedDepthBuffer === true ? maxD : minD;
+				const d = reversedDepthBuffer ? maxD : minD;
 
 				depth.assign( projectionDepth( d, this._cameraNear, this._cameraFar ) );
 

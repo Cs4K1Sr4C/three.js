@@ -52,6 +52,54 @@ const _compileYieldInterval = 8;
 const _maxCompilingPipelines = 16;
 
 /**
+ * Creates the listener that frees what a renderer holds for a compute node when the node is disposed.
+ * The listener stays on the compute node of the application after the renderer is disposed, so it
+ * holds the renderer through a weak reference. It is created outside of the constructor of the renderer:
+ * the functions of a scope share one context, and the context of the constructor holds the renderer.
+ *
+ * @private
+ * @param {Renderer} renderer - The renderer.
+ * @return {Function} The listener.
+ */
+function createComputeNodeDisposeListener( renderer ) {
+
+	const rendererRef = new WeakRef( renderer );
+
+	return function onComputeNodeDispose( event ) {
+
+		event.target.removeEventListener( 'dispose', onComputeNodeDispose );
+
+		rendererRef.deref()?._releaseComputeNode( event.target );
+
+	};
+
+}
+
+/**
+ * Creates a listener for the events of a canvas target that calls a handler of the renderer.
+ * A canvas target belongs to the application and can outlive the renderer, so the listener
+ * only holds the renderer weakly.
+ *
+ * @private
+ * @param {Renderer} renderer - The renderer.
+ * @param {Function} handler - The method of the renderer that handles the event.
+ * @return {Function} The listener.
+ */
+function createCanvasTargetListener( renderer, handler ) {
+
+	const rendererRef = new WeakRef( renderer );
+
+	return function ( event ) {
+
+		const target = rendererRef.deref();
+
+		if ( target !== undefined ) handler.call( target, event );
+
+	};
+
+}
+
+/**
  * Yields to the main thread during an async compilation, but only after a time
  * budget, so the compilation does not wait for a new task or frame after every
  * small piece of work.
@@ -373,7 +421,7 @@ class Renderer {
 		 * @private
 		 * @type {Function}
 		 */
-		this._onCanvasTargetResize = this._onCanvasTargetResize.bind( this );
+		this._onCanvasTargetResize = createCanvasTargetListener( this, this._onCanvasTargetResize );
 
 		/**
 		 * OnCanvasTargetDispose callback function.
@@ -381,7 +429,15 @@ class Renderer {
 		 * @private
 		 * @type {Function}
 		 */
-		this._onCanvasTargetDispose = this._onCanvasTargetDispose.bind( this );
+		this._onCanvasTargetDispose = createCanvasTargetListener( this, this._onCanvasTargetDispose );
+
+		/**
+		 * OnComputeNodeDispose callback function.
+		 *
+		 * @private
+		 * @type {Function}
+		 */
+		this._onComputeNodeDispose = createComputeNodeDisposeListener( this );
 
 		/**
 		 * The canvas target for rendering.
@@ -744,6 +800,25 @@ class Renderer {
 		 * @default - 1
 		 */
 		this._callDepth = - 1;
+
+		/**
+		 * The render ID of the outermost render call in progress. The
+		 * render calls nested in it share this ID.
+		 *
+		 * @private
+		 * @type {number}
+		 * @default 0
+		 */
+		this._outermostRenderId = 0;
+
+		/**
+		 * The frame ID of the outermost render call in progress.
+		 *
+		 * @private
+		 * @type {number}
+		 * @default 0
+		 */
+		this._outermostFrameId = 0;
 
 		/**
 		 * A reference to the promise which initializes the renderer.
@@ -1462,17 +1537,7 @@ class Renderer {
 
 			if ( pipelines.has( computeNode ) === false ) {
 
-				const dispose = () => {
-
-					computeNode.removeEventListener( 'dispose', dispose );
-
-					pipelines.delete( computeNode );
-					bindings.deleteForCompute( computeNode );
-					nodes.delete( computeNode );
-
-				};
-
-				computeNode.addEventListener( 'dispose', dispose );
+				computeNode.addEventListener( 'dispose', this._onComputeNodeDispose );
 
 				const onInitFn = computeNode.onInitFunction;
 
@@ -2034,7 +2099,8 @@ class Renderer {
 	}
 
 	/**
-	 * Renders the scene or 3D object with the given camera.
+	 * Renders the scene or 3D object with the given camera. When the call is left by an exception,
+	 * the state of the renderer is the one before the call, like it is when the call returns.
 	 *
 	 * @private
 	 * @param {Object3D} scene - The scene or 3D object to render.
@@ -2141,6 +2207,15 @@ class Renderer {
 
 		nodeFrame.renderId = this.info.calls;
 
+		// a render call that has thrown leaves the call depth raised, the first render call of a frame is an outermost one in any case
+
+		if ( this._callDepth === 0 || nodeFrame.frameId !== this._outermostFrameId ) {
+
+			this._outermostRenderId = nodeFrame.renderId;
+			this._outermostFrameId = nodeFrame.frameId;
+
+		}
+
 		//
 
 		this.backend.updateTimeStampUID( renderContext );
@@ -2149,181 +2224,189 @@ class Renderer {
 
 		//
 
-		if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
+		// the render tree is restored when the call is left by an exception as well, e.g. of a callback or a node build
 
-		camera = this._updateCamera( camera, useXRCamera );
+		try {
 
-		//
+			try {
 
-		const canvasTarget = this._canvasTarget;
+				if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
 
-		let viewport = canvasTarget._viewport;
-		let scissor = canvasTarget._scissor;
-		let scissorTest = canvasTarget._scissorTest;
-		let pixelRatio = canvasTarget._pixelRatio;
+				camera = this._updateCamera( camera, useXRCamera );
 
-		if ( renderTarget !== null ) {
+				//
 
-			viewport = renderTarget.viewport;
-			scissor = renderTarget.scissor;
-			scissorTest = renderTarget.scissorTest;
-			pixelRatio = 1;
+				const canvasTarget = this._canvasTarget;
+
+				let viewport = canvasTarget._viewport;
+				let scissor = canvasTarget._scissor;
+				let scissorTest = canvasTarget._scissorTest;
+				let pixelRatio = canvasTarget._pixelRatio;
+
+				if ( renderTarget !== null ) {
+
+					viewport = renderTarget.viewport;
+					scissor = renderTarget.scissor;
+					scissorTest = renderTarget.scissorTest;
+					pixelRatio = 1;
+
+				}
+
+				const minDepth = ( viewport.minDepth === undefined ) ? 0 : viewport.minDepth;
+				const maxDepth = ( viewport.maxDepth === undefined ) ? 1 : viewport.maxDepth;
+
+				renderContext.viewportValue.copy( viewport ).multiplyScalar( pixelRatio ).floor();
+				renderContext.viewportValue.width >>= activeMipmapLevel;
+				renderContext.viewportValue.height >>= activeMipmapLevel;
+				renderContext.viewportValue.minDepth = minDepth;
+				renderContext.viewportValue.maxDepth = maxDepth;
+
+				renderContext.scissorValue.copy( scissor ).multiplyScalar( pixelRatio ).floor();
+				renderContext.scissorValue.width >>= activeMipmapLevel;
+				renderContext.scissorValue.height >>= activeMipmapLevel;
+
+				if ( ! renderContext.clippingContext ) renderContext.clippingContext = new ClippingContext();
+				renderContext.clippingContext.updateGlobal( sceneRef, camera );
+
+				//
+
+				sceneRef.onBeforeRender( this, scene, camera, renderTarget );
+
+				//
+
+				this.drawingPipeline.begin( camera, renderContext );
+
+				this._renderLists.update( nodeFrame.frameId );
+
+				const renderList = this._renderLists.get( scene, camera, this.lighting );
+				this.drawingPipeline.beginRenderList( renderList );
+
+				this.drawingPipeline.project( scene, camera, 0, renderList, renderContext.clippingContext );
+
+				this.drawingPipeline.finishRenderList( renderList );
+
+				if ( this.sortObjects === true ) {
+
+					renderList.sort( this._opaqueSort, this._transparentSort );
+
+				}
+
+				//
+
+				if ( renderTarget !== null ) {
+
+					this._textures.updateRenderTarget( renderTarget, activeMipmapLevel );
+
+					const renderTargetData = this._textures.get( renderTarget );
+
+					renderContext.textures = renderTargetData.textures;
+					renderContext.depthTexture = renderTargetData.depthTexture;
+					renderContext.width = renderTargetData.width;
+					renderContext.height = renderTargetData.height;
+					renderContext.renderTarget = renderTarget;
+					renderContext.depth = renderTarget.depthBuffer;
+					renderContext.stencil = renderTarget.stencilBuffer;
+
+				} else {
+
+					this.getDrawingBufferSize( _drawingBufferSize );
+
+					renderContext.textures = null;
+					renderContext.depthTexture = null;
+					renderContext.width = _drawingBufferSize.width;
+					renderContext.height = _drawingBufferSize.height;
+					renderContext.depth = this.depth;
+					renderContext.stencil = this.stencil;
+
+				}
+
+				renderContext.width >>= activeMipmapLevel;
+				renderContext.height >>= activeMipmapLevel;
+				renderContext.activeCubeFace = activeCubeFace;
+				renderContext.activeMipmapLevel = activeMipmapLevel;
+				renderContext.occlusionQueryCount = renderList.occlusionQueryCount;
+				renderContext.fullscreenPass = scene.isQuadMesh === true;
+
+				//
+
+				renderContext.scissorValue.max( _vector4.set( 0, 0, 0, 0 ) );
+
+				if ( renderContext.scissorValue.x + renderContext.scissorValue.width > renderContext.width ) {
+
+					renderContext.scissorValue.width = Math.max( renderContext.width - renderContext.scissorValue.x, 0 );
+
+				}
+
+				if ( renderContext.scissorValue.y + renderContext.scissorValue.height > renderContext.height ) {
+
+					renderContext.scissorValue.height = Math.max( renderContext.height - renderContext.scissorValue.y, 0 );
+
+				}
+
+				_screen.set( 0, 0, renderContext.width, renderContext.height );
+
+				renderContext.viewport = renderContext.viewportValue.equals( _screen ) === false;
+				renderContext.scissor = scissorTest && renderContext.scissorValue.equals( _screen ) === false;
+
+				//
+
+				this._background.update( sceneRef, renderList, renderContext );
+
+				//
+
+				renderContext.camera = camera;
+				this.backend.beginRender( renderContext );
+
+				// process render lists
+
+				const {
+					bundles,
+					lightsNode,
+					transparentDoublePass: transparentDoublePassObjects,
+					transparent: transparentObjects,
+					opaque: opaqueObjects
+				} = renderList;
+
+				if ( bundles.length > 0 ) this._renderBundles( bundles, sceneRef, lightsNode );
+				if ( this.opaque === true && opaqueObjects.length > 0 ) this._renderObjects( opaqueObjects, camera, sceneRef, lightsNode );
+				if ( this.transparent === true && transparentObjects.length > 0 ) this._renderTransparents( transparentObjects, transparentDoublePassObjects, camera, sceneRef, lightsNode );
+
+				// finish render pass
+
+				this.backend.finishRender( renderContext );
+
+			} finally {
+
+				// restore render tree
+
+				nodeFrame.renderId = previousRenderId;
+				this._currentRenderContext = previousRenderContext;
+				this._currentRenderObjectFunction = previousRenderObjectFunction;
+				this._handleObjectFunction = previousHandleObjectFunction;
+				this._currentRenderBundle = previousRenderBundle;
+
+				this.lighting.finishRender( scene );
+
+				//
+
+				this._callDepth --;
+
+				if ( frameBufferTarget !== null ) this.setRenderTarget( outputRenderTarget, activeCubeFace, activeMipmapLevel );
+
+			}
+
+			if ( frameBufferTarget !== null ) this._renderOutput( renderTarget );
+
+			//
+
+			sceneRef.onAfterRender( this, scene, camera, renderTarget );
+
+		} finally {
+
+			this.inspector.finishRender( this.backend.getTimestampUID( renderContext ) );
+			this.info.finishRender();
 
 		}
-
-		const minDepth = ( viewport.minDepth === undefined ) ? 0 : viewport.minDepth;
-		const maxDepth = ( viewport.maxDepth === undefined ) ? 1 : viewport.maxDepth;
-
-		renderContext.viewportValue.copy( viewport ).multiplyScalar( pixelRatio ).floor();
-		renderContext.viewportValue.width >>= activeMipmapLevel;
-		renderContext.viewportValue.height >>= activeMipmapLevel;
-		renderContext.viewportValue.minDepth = minDepth;
-		renderContext.viewportValue.maxDepth = maxDepth;
-
-		renderContext.scissorValue.copy( scissor ).multiplyScalar( pixelRatio ).floor();
-		renderContext.scissorValue.width >>= activeMipmapLevel;
-		renderContext.scissorValue.height >>= activeMipmapLevel;
-
-		if ( ! renderContext.clippingContext ) renderContext.clippingContext = new ClippingContext();
-		renderContext.clippingContext.updateGlobal( sceneRef, camera );
-
-		//
-
-		sceneRef.onBeforeRender( this, scene, camera, renderTarget );
-
-		//
-
-		this.drawingPipeline.begin( camera, renderContext );
-
-		this._renderLists.update( nodeFrame.frameId );
-
-		const renderList = this._renderLists.get( scene, camera, this.lighting );
-		this.drawingPipeline.beginRenderList( renderList );
-
-		this.drawingPipeline.project( scene, camera, 0, renderList, renderContext.clippingContext );
-
-		this.drawingPipeline.finishRenderList( renderList );
-
-		if ( this.sortObjects === true ) {
-
-			renderList.sort( this._opaqueSort, this._transparentSort );
-
-		}
-
-		//
-
-		if ( renderTarget !== null ) {
-
-			this._textures.updateRenderTarget( renderTarget, activeMipmapLevel );
-
-			const renderTargetData = this._textures.get( renderTarget );
-
-			renderContext.textures = renderTargetData.textures;
-			renderContext.depthTexture = renderTargetData.depthTexture;
-			renderContext.width = renderTargetData.width;
-			renderContext.height = renderTargetData.height;
-			renderContext.renderTarget = renderTarget;
-			renderContext.depth = renderTarget.depthBuffer;
-			renderContext.stencil = renderTarget.stencilBuffer;
-
-		} else {
-
-			this.getDrawingBufferSize( _drawingBufferSize );
-
-			renderContext.textures = null;
-			renderContext.depthTexture = null;
-			renderContext.width = _drawingBufferSize.width;
-			renderContext.height = _drawingBufferSize.height;
-			renderContext.depth = this.depth;
-			renderContext.stencil = this.stencil;
-
-		}
-
-		renderContext.width >>= activeMipmapLevel;
-		renderContext.height >>= activeMipmapLevel;
-		renderContext.activeCubeFace = activeCubeFace;
-		renderContext.activeMipmapLevel = activeMipmapLevel;
-		renderContext.occlusionQueryCount = renderList.occlusionQueryCount;
-		renderContext.fullscreenPass = scene.isQuadMesh === true;
-
-		//
-
-		renderContext.scissorValue.max( _vector4.set( 0, 0, 0, 0 ) );
-
-		if ( renderContext.scissorValue.x + renderContext.scissorValue.width > renderContext.width ) {
-
-			renderContext.scissorValue.width = Math.max( renderContext.width - renderContext.scissorValue.x, 0 );
-
-		}
-
-		if ( renderContext.scissorValue.y + renderContext.scissorValue.height > renderContext.height ) {
-
-			renderContext.scissorValue.height = Math.max( renderContext.height - renderContext.scissorValue.y, 0 );
-
-		}
-
-		_screen.set( 0, 0, renderContext.width, renderContext.height );
-
-		renderContext.viewport = renderContext.viewportValue.equals( _screen ) === false;
-		renderContext.scissor = scissorTest && renderContext.scissorValue.equals( _screen ) === false;
-
-		//
-
-		this._background.update( sceneRef, renderList, renderContext );
-
-		//
-
-		renderContext.camera = camera;
-		this.backend.beginRender( renderContext );
-
-		// process render lists
-
-		const {
-			bundles,
-			lightsNode,
-			transparentDoublePass: transparentDoublePassObjects,
-			transparent: transparentObjects,
-			opaque: opaqueObjects
-		} = renderList;
-
-		if ( bundles.length > 0 ) this._renderBundles( bundles, sceneRef, lightsNode );
-		if ( this.opaque === true && opaqueObjects.length > 0 ) this._renderObjects( opaqueObjects, camera, sceneRef, lightsNode );
-		if ( this.transparent === true && transparentObjects.length > 0 ) this._renderTransparents( transparentObjects, transparentDoublePassObjects, camera, sceneRef, lightsNode );
-
-		// finish render pass
-
-		this.backend.finishRender( renderContext );
-
-		// restore render tree
-
-		nodeFrame.renderId = previousRenderId;
-		this._currentRenderContext = previousRenderContext;
-		this._currentRenderObjectFunction = previousRenderObjectFunction;
-		this._handleObjectFunction = previousHandleObjectFunction;
-		this._currentRenderBundle = previousRenderBundle;
-
-		this.lighting.finishRender( scene );
-
-		//
-
-		this._callDepth --;
-
-		if ( frameBufferTarget !== null ) {
-
-			this.setRenderTarget( outputRenderTarget, activeCubeFace, activeMipmapLevel );
-
-			this._renderOutput( renderTarget );
-
-		}
-
-		//
-
-		sceneRef.onAfterRender( this, scene, camera, renderTarget );
-
-		//
-
-		this.inspector.finishRender( this.backend.getTimestampUID( renderContext ) );
-		this.info.finishRender();
 
 		//
 
@@ -3137,6 +3220,8 @@ class Renderer {
 
 			}
 
+			this._canvasTarget.removeEventListener( 'resize', this._onCanvasTargetResize );
+
 			this._destroyCanvasTarget( this._canvasTarget );
 
 			this._textures.dispose();
@@ -3368,61 +3453,60 @@ class Renderer {
 
 		backend.beginCompute( computeNodes );
 
-		for ( const computeNode of computeList ) {
+		try {
 
-			// onInit
+			for ( const computeNode of computeList ) {
 
-			if ( pipelines.has( computeNode ) === false ) {
+				// onInit
 
-				const dispose = () => {
+				if ( pipelines.has( computeNode ) === false ) {
 
-					computeNode.removeEventListener( 'dispose', dispose );
+					computeNode.addEventListener( 'dispose', this._onComputeNodeDispose );
 
-					pipelines.delete( computeNode );
-					bindings.deleteForCompute( computeNode );
-					nodes.delete( computeNode );
+					//
 
-				};
+					const onInitFn = computeNode.onInitFunction;
 
-				computeNode.addEventListener( 'dispose', dispose );
+					if ( onInitFn !== null ) {
 
-				//
+						onInitFn.call( computeNode, { renderer: this } );
 
-				const onInitFn = computeNode.onInitFunction;
-
-				if ( onInitFn !== null ) {
-
-					onInitFn.call( computeNode, { renderer: this } );
+					}
 
 				}
 
+				nodes.updateBeforeForCompute( computeNode );
+				nodes.updateForCompute( computeNode );
+				bindings.updateForCompute( computeNode );
+
+				const computeBindings = bindings.getForCompute( computeNode );
+				const computePipeline = pipelines.getForCompute( computeNode, computeBindings );
+
+				this._updateDispatchSize( computeNode, dispatchSize );
+
+				backend.compute( computeNodes, computeNode, computeBindings, computePipeline, dispatchSize );
+
+				nodes.updateAfterForCompute( computeNode );
+
 			}
 
-			nodes.updateBeforeForCompute( computeNode );
-			nodes.updateForCompute( computeNode );
-			bindings.updateForCompute( computeNode );
+		} finally {
 
-			const computeBindings = bindings.getForCompute( computeNode );
-			const computePipeline = pipelines.getForCompute( computeNode, computeBindings );
+			// an exception must not leave the compute call unfinished: the WebGL backend discards
+			// all draw calls until it is finished and info keeps the call on its stack
 
-			this._updateDispatchSize( computeNode, dispatchSize );
+			backend.finishCompute( computeNodes );
 
-			backend.compute( computeNodes, computeNode, computeBindings, computePipeline, dispatchSize );
+			//
 
-			nodes.updateAfterForCompute( computeNode );
+			nodeFrame.renderId = previousRenderId;
+
+			//
+
+			this.inspector.finishCompute( this.backend.getTimestampUID( computeNodes ) );
+			this.info.finishCompute();
 
 		}
-
-		backend.finishCompute( computeNodes );
-
-		//
-
-		nodeFrame.renderId = previousRenderId;
-
-		//
-
-		this.inspector.finishCompute( this.backend.getTimestampUID( computeNodes ) );
-		this.info.finishCompute();
 
 	}
 
@@ -4279,6 +4363,20 @@ class Renderer {
 	_onCanvasTargetDispose( event ) {
 
 		this._destroyCanvasTarget( event.target );
+
+	}
+
+	/**
+	 * Frees what the renderer holds for a compute node that has been disposed.
+	 *
+	 * @private
+	 * @param {ComputeNode} computeNode - The compute node.
+	 */
+	_releaseComputeNode( computeNode ) {
+
+		this._pipelines.delete( computeNode );
+		this._bindings.deleteForCompute( computeNode );
+		this._nodes.delete( computeNode );
 
 	}
 
