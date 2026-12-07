@@ -4,6 +4,8 @@ const VARIANT_STRING_REGEX = /^string\s+(\w+)$/;
 const ATTR_MATCH_REGEX = /^(?:uniform\s+)?(\w+(?:\[\])?)\s+(.+)$/;
 // Preserve metadata blocks without changing the legacy parseText value shape.
 const VALUE_METADATA = Symbol( 'valueMetadata' );
+// The powers of ten that are exact as doubles
+const POWERS_OF_TEN = [ 1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 ];
 
 // Spec types (must match USDCParser/USDComposer)
 const SpecType = {
@@ -769,10 +771,13 @@ class USDAParser {
 		// Array types
 		if ( valueType.endsWith( '[]' ) ) {
 
-			let result;
+			let result = null;
+
+			// JSON.parse reads a flat array faster than a loop in JavaScript, but it creates an array for every tuple
+			if ( str.indexOf( '(' ) !== - 1 ) result = this._parseNumberArray( str );
 
 			// Parse JSON-like arrays
-			try {
+			if ( result === null ) try {
 
 				// Handle arrays with parentheses like [(1,2,3), (4,5,6)]
 				// Remove trailing comma (valid in USDA but not JSON)
@@ -868,6 +873,199 @@ class USDAParser {
 
 		// Default: return as string with quotes removed
 		return this._parseString( str );
+
+	}
+
+	/**
+	 * Parses the numbers of an array, `[ 1, 2, 3 ]` or `[ ( 1, 2 ), ( 3, 4 ) ]`, to a flat array.
+	 * It reads the text once, without the strings and the nested arrays of the generic parser,
+	 * and gives the same numbers. Anything else in the text, like strings, inf, nan, matrices,
+	 * a number that JSON does not allow ( `.5`, `+1`, `007` ) or a comma before the closing
+	 * bracket, returns null and is left to the generic parser.
+	 *
+	 * @private
+	 * @param {string} str - The text of the array.
+	 * @return {?Array<number>} The numbers, or null.
+	 */
+	_parseNumberArray( str ) {
+
+		const length = str.length;
+		const result = [];
+
+		// 0: before the array, 1: expects an element, 2: after an element, 3: expects a number of
+		// a tuple, 4: after a number of a tuple, 5: after the array, 6: after the comma behind it
+		let state = 0;
+
+		// 1: the elements are numbers, 2: the elements are tuples
+		let kind = 0;
+
+		let i = 0;
+
+		while ( i < length ) {
+
+			const code = str.charCodeAt( i );
+
+			if ( code === 32 || code === 10 || code === 13 || code === 9 ) {
+
+				i ++;
+
+			} else if ( code === 44 ) {
+
+				if ( state === 2 ) state = 1;
+				else if ( state === 4 ) state = 3;
+				else if ( state === 5 ) state = 6;
+				else return null;
+
+				i ++;
+
+			} else if ( code === 45 || ( code >= 48 && code <= 57 ) ) {
+
+				if ( state === 1 ) {
+
+					if ( kind === 2 ) return null;
+
+					kind = 1;
+					state = 2;
+
+				} else if ( state === 3 ) {
+
+					state = 4;
+
+				} else {
+
+					return null;
+
+				}
+
+				// -?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?
+				let j = i;
+				let c = code;
+				let mantissa = 0;
+				let digits = 0;
+				let fraction = 0;
+				let exponent = 0;
+
+				if ( c === 45 ) c = str.charCodeAt( ++ j );
+
+				if ( c === 48 ) {
+
+					digits = 1;
+					c = str.charCodeAt( ++ j );
+
+					if ( c >= 48 && c <= 57 ) return null;
+
+				} else if ( c >= 49 && c <= 57 ) {
+
+					do {
+
+						mantissa = mantissa * 10 + ( c - 48 );
+						digits ++;
+						c = str.charCodeAt( ++ j );
+
+					} while ( c >= 48 && c <= 57 );
+
+				} else {
+
+					return null;
+
+				}
+
+				if ( c === 46 ) {
+
+					c = str.charCodeAt( ++ j );
+
+					if ( ! ( c >= 48 && c <= 57 ) ) return null;
+
+					do {
+
+						mantissa = mantissa * 10 + ( c - 48 );
+						digits ++;
+						fraction ++;
+						c = str.charCodeAt( ++ j );
+
+					} while ( c >= 48 && c <= 57 );
+
+				}
+
+				if ( c === 101 || c === 69 ) {
+
+					c = str.charCodeAt( ++ j );
+
+					const negative = c === 45;
+
+					if ( negative || c === 43 ) c = str.charCodeAt( ++ j );
+
+					if ( ! ( c >= 48 && c <= 57 ) ) return null;
+
+					do {
+
+						if ( exponent < 10000 ) exponent = exponent * 10 + ( c - 48 );
+						c = str.charCodeAt( ++ j );
+
+					} while ( c >= 48 && c <= 57 );
+
+					if ( negative ) exponent = - exponent;
+
+				}
+
+				// Up to 15 digits and a power of ten up to 22 are exact doubles, then one division
+				// or multiplication gives the number that the string converts to, as in JSON.parse.
+				// The sign is taken last, the number can be -0.
+				const power = exponent - fraction;
+				let value;
+
+				if ( digits <= 15 && power >= - 22 && power <= 22 ) {
+
+					value = power < 0 ? mantissa / POWERS_OF_TEN[ - power ] : mantissa * POWERS_OF_TEN[ power ];
+					if ( code === 45 ) value = - value;
+
+				} else {
+
+					value = Number( str.slice( i, j ) );
+
+				}
+
+				result.push( value );
+				i = j;
+
+			} else if ( code === 93 ) {
+
+				if ( state === 2 || ( state === 1 && result.length === 0 ) ) state = 5;
+				else return null;
+
+				i ++;
+
+			} else if ( code === 40 ) {
+
+				if ( state !== 1 || kind === 1 ) return null;
+
+				kind = 2;
+				state = 3;
+				i ++;
+
+			} else if ( code === 41 ) {
+
+				if ( state !== 4 ) return null;
+
+				state = 2;
+				i ++;
+
+			} else if ( code === 91 ) {
+
+				if ( state !== 0 ) return null;
+
+				state = 1;
+				i ++;
+
+			} else {
+
+				return null;
+
+			}
+
+		}
+
+		return ( state === 5 || state === 6 ) ? result : null;
 
 	}
 
