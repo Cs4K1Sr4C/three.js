@@ -2380,6 +2380,8 @@ class USDComposer {
 
 				const count = counts[ i ];
 
+				if ( faceTriangleOffset ) faceTriangleOffset[ i ] = t / 3;
+
 				triangulated[ t ] = indices[ offset ];
 				triangulated[ t + 1 ] = indices[ offset + 1 ];
 				triangulated[ t + 2 ] = indices[ offset + 2 ];
@@ -2403,6 +2405,8 @@ class USDComposer {
 				offset += count;
 
 			}
+
+			if ( faceTriangleOffset ) faceTriangleOffset[ counts.length ] = numTriangles;
 
 			return { indices: triangulated, pattern };
 
