@@ -240,6 +240,9 @@ import './src/renderers/common/nodes/NodeManager.tests.js';
 import './src/renderers/common/ClippingContext.tests.js';
 import './src/renderers/common/nodes/NodeBuilderState.tests.js';
 
+//src/renderers/common/extras
+import './src/renderers/common/extras/PMREMGenerator.tests.js';
+
 //src/renderers/shaders
 import './src/renderers/shaders/ShaderChunk.tests.js';
 import './src/renderers/shaders/ShaderLib.tests.js';
