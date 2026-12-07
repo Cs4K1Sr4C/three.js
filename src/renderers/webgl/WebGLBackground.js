@@ -24,9 +24,14 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 	let planeMesh;
 	let boxMesh;
 
-	let currentBackground = null;
+	let currentBackgroundId = - 1;
 	let currentBackgroundVersion = 0;
 	let currentTonemapping = null;
+
+	// ids of the scenes that put a texture into the background meshes, so that no scene is kept alive
+
+	let boxSceneId = - 1;
+	let planeSceneId = - 1;
 
 	function getBackground( scene ) {
 
@@ -89,6 +94,24 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 		const background = getBackground( scene );
 
+		// the scene that stops drawing its background releases the texture of the mesh, other roots do not:
+		// PMREMGenerator and CubeCamera render their own roots in the middle of a frame, before the mesh is drawn
+
+		if ( scene.id === boxSceneId && ! ( background && background.isCubeTexture ) ) {
+
+			boxMesh.material.uniforms.envMap.value = null;
+			renderer.properties.get( boxMesh.material ).envMap = null;
+			boxSceneId = - 1;
+
+		}
+
+		if ( scene.id === planeSceneId && ! ( background && background.isTexture && ! background.isCubeTexture ) ) {
+
+			planeMesh.material.uniforms.t2D.value = null;
+			planeSceneId = - 1;
+
+		}
+
 		if ( background && background.isCubeTexture ) {
 
 			if ( boxMesh === undefined ) {
@@ -134,6 +157,8 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 
 			boxMesh.material.uniforms.envMap.value = background;
+			renderer.properties.get( boxMesh.material ).envMap = background; // what getProgram() stores, so that the release above does not make it look for a program again
+			boxSceneId = scene.id;
 			boxMesh.material.uniforms.backgroundBlurriness.value = scene.backgroundBlurriness;
 			boxMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
 
@@ -150,13 +175,13 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 			boxMesh.material.toneMapped = ColorManagement.getTransfer( background.colorSpace ) !== SRGBTransfer;
 
-			if ( currentBackground !== background ||
+			if ( currentBackgroundId !== background.id ||
 				currentBackgroundVersion !== background.version ||
 				currentTonemapping !== renderer.toneMapping ) {
 
 				boxMesh.material.needsUpdate = true;
 
-				currentBackground = background;
+				currentBackgroundId = background.id;
 				currentBackgroundVersion = background.version;
 				currentTonemapping = renderer.toneMapping;
 
@@ -204,6 +229,7 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 			}
 
 			planeMesh.material.uniforms.t2D.value = background;
+			planeSceneId = scene.id;
 			planeMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
 			planeMesh.material.toneMapped = ColorManagement.getTransfer( background.colorSpace ) !== SRGBTransfer;
 
@@ -215,13 +241,13 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 			planeMesh.material.uniforms.uvTransform.value.copy( background.matrix );
 
-			if ( currentBackground !== background ||
+			if ( currentBackgroundId !== background.id ||
 				currentBackgroundVersion !== background.version ||
 				currentTonemapping !== renderer.toneMapping ) {
 
 				planeMesh.material.needsUpdate = true;
 
-				currentBackground = background;
+				currentBackgroundId = background.id;
 				currentBackgroundVersion = background.version;
 				currentTonemapping = renderer.toneMapping;
 
