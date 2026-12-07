@@ -274,6 +274,7 @@ import './src/renderers/webgl-fallback/utils/WebGLTextureUtils.tests.js';
 
 //src/renderers/webgpu
 import './src/renderers/webgpu/WebGPUBackend.tests.js';
+import './src/renderers/webgpu/utils/WebGPUTextureUtils.tests.js';
 
 
 //src/scenes
