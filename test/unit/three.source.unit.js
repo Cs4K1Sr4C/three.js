@@ -303,6 +303,7 @@ import './src/nodes/accessors/ModelNode.tests.js';
 //src/nodes/core
 import './src/nodes/core/NodeBuilder.sharedContext.tests.js';
 import './src/nodes/accessors/MaterialNode.tests.js';
+import './src/nodes/accessors/MaterialNode.iridescence.tests.js';
 
 //src/nodes/display
 import './src/nodes/display/PassNode.tests.js';
