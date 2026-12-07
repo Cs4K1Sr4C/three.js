@@ -61,6 +61,7 @@ export default QUnit.module( 'Addons', () => {
 				assert.strictEqual( parser._stripBlockComments( 'a */ b /*/ c */ d' ), 'a */ b  d', 'A stray closer is kept and the closer search starts after the opener.' );
 				assert.strictEqual( parser._stripBlockComments( 'a /* unclosed' ), 'a ', 'An unclosed comment extends to the end.' );
 				assert.strictEqual( parser._stripBlockComments( 'a = "x /* y" /* c */b' ), 'a = "x /* y" b', 'A /* inside a string is text.' );
+				assert.strictEqual( parser._stripBlockComments( 'a = "x" # y\nb = [1, 2]' ), 'a = "x" # y\nb = [1, 2]', 'A text without comments is kept.' );
 
 			} );
 
@@ -71,6 +72,35 @@ export default QUnit.module( 'Addons', () => {
 				assert.strictEqual( parser._collapseTripleQuotedStrings( 'b = \'\'\'x\r\ny\'\'\' c = """z"""' ), 'b = \'\'\'x\\ny\'\'\' c = """z"""', 'Both quote types are collapsed, removing \\r and escaping \\n.' );
 				assert.strictEqual( parser._collapseTripleQuotedStrings( 'c = """ it\'s \'\'\' inside """' ), 'c = """ it\'s \'\'\' inside """', 'The other quote type does not close the string.' );
 				assert.strictEqual( parser._collapseTripleQuotedStrings( 'd = """unclosed\nend' ), 'd = """unclosed\\nend', 'An unclosed string extends to the end.' );
+
+			} );
+
+			QUnit.test( 'strips USDA inline comments', ( assert ) => {
+
+				const parser = new USDAParser();
+
+				assert.strictEqual( parser._stripInlineComment( 'a = 1' ), 'a = 1', 'A line without # is kept.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = 1  # c' ), 'a = 1', 'A comment and the space in front of it are removed.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = "x # y" # c' ), 'a = "x # y"', 'A # inside a string is text.' );
+				assert.strictEqual( parser._stripInlineComment( '  #usda 1.0' ), '  #usda 1.0', 'The header is kept.' );
+
+			} );
+
+			QUnit.test( 'reads the same arrays from one line and from several lines', ( assert ) => {
+
+				const lines = '#usda 1.0\ndef Mesh "M"\n{\n\tint[] counts = [4]\n\tint[] indices = [0, 1, 2, 3]\n\tpoint3f[] points = [(0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0)] # four corners\n}';
+
+				const several = '#usda 1.0\ndef Mesh "M"\n{\n\tint[] counts = [4]\n\tint[] indices = [\n\t\t0, 1,\n\t\t2, 3 # last\n\t]\n\tpoint3f[] points = [\n\t\t(0, 0, 0), (1, 0, 0), # bottom\n\t\t(1, 1, 0),\n\t\t(0, 1, 0)\n\t]\n}';
+
+				for ( const usda of [ lines, several ] ) {
+
+					const { specsByPath } = new USDAParser().parseData( usda );
+
+					assert.deepEqual( specsByPath[ '/M.counts' ].fields.default, [ 4 ], 'The array of one number is read.' );
+					assert.deepEqual( specsByPath[ '/M.indices' ].fields.default, [ 0, 1, 2, 3 ], 'The indices are read.' );
+					assert.deepEqual( specsByPath[ '/M.points' ].fields.default, [ 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 ], 'The points are read, without the comments.' );
+
+				}
 
 			} );
 
