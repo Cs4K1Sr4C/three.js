@@ -23,15 +23,15 @@ function WebGLBindingStates( gl, attributes ) {
 
 		}
 
-		updateBuffers = needsUpdate( object, geometry, program, index );
-
-		if ( updateBuffers ) saveCache( object, geometry, program, index );
-
 		if ( index !== null ) {
 
 			attributes.update( index, gl.ELEMENT_ARRAY_BUFFER );
 
 		}
+
+		updateBuffers = needsUpdate( object, geometry, program, index );
+
+		if ( updateBuffers ) saveCache( object, geometry, program, index );
 
 		if ( updateBuffers || forceUpdate ) {
 
@@ -140,7 +140,8 @@ function WebGLBindingStates( gl, attributes ) {
 			attributeDivisors: attributeDivisors,
 			object: vao,
 			attributes: {},
-			index: null
+			index: null,
+			indexRecord: null
 
 		};
 
@@ -177,6 +178,12 @@ function WebGLBindingStates( gl, attributes ) {
 
 				if ( geometryAttribute && cachedAttribute.data !== geometryAttribute.data ) return true;
 
+				// the buffer was deleted, e.g. with a geometry that shares the attribute
+
+				const record = cachedAttribute.record;
+
+				if ( record !== undefined && record.buffer === null ) return true;
+
 				attributesNum ++;
 
 			}
@@ -187,6 +194,8 @@ function WebGLBindingStates( gl, attributes ) {
 
 		if ( currentState.index !== index ) return true;
 
+		if ( currentState.indexRecord !== null && currentState.indexRecord.buffer === null ) return true;
+
 		return false;
 
 	}
@@ -194,7 +203,7 @@ function WebGLBindingStates( gl, attributes ) {
 	function saveCache( object, geometry, program, index ) {
 
 		const cache = {};
-		const attributes = geometry.attributes;
+		const geometryAttributes = geometry.attributes;
 		let attributesNum = 0;
 
 		const programAttributes = program.getAttributes();
@@ -205,7 +214,7 @@ function WebGLBindingStates( gl, attributes ) {
 
 			if ( programAttribute.location >= 0 ) {
 
-				let attribute = attributes[ name ];
+				let attribute = geometryAttributes[ name ];
 
 				if ( attribute === undefined ) {
 
@@ -223,6 +232,8 @@ function WebGLBindingStates( gl, attributes ) {
 
 				}
 
+				if ( attribute ) data.record = attributes.get( attribute );
+
 				cache[ name ] = data;
 
 				attributesNum ++;
@@ -235,6 +246,7 @@ function WebGLBindingStates( gl, attributes ) {
 		currentState.attributesNum = attributesNum;
 
 		currentState.index = index;
+		currentState.indexRecord = ( index !== null ) ? attributes.get( index ) : null;
 
 	}
 
