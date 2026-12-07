@@ -1949,8 +1949,6 @@ class USDComposer {
 
 		const polygonHoles = fields[ 'primvars:arnold:polygon_holes' ];
 		const holeMap = this._buildHoleMap( polygonHoles );
-		const holeFaces = holeMap.holeFaces;
-		const parentToHoles = holeMap.parentToHoles;
 
 		const { uvs, uvIndices } = this._findUVPrimvar( fields );
 		const { uvs2, uv2Indices } = this._findUV2Primvar( fields );
@@ -1961,40 +1959,11 @@ class USDComposer {
 		const jointWeights = hasSkinning ? fields[ 'primvars:skel:jointWeights' ] : null;
 		const elementSize = fields[ 'primvars:skel:jointIndices:elementSize' ] || 4;
 
-		// Build face-to-triangle mapping (accounting for holes)
-		const faceTriangleOffset = [];
-		let triangleCount = 0;
-
-		for ( let i = 0; i < faceVertexCounts.length; i ++ ) {
-
-			faceTriangleOffset.push( triangleCount );
-
-			// Skip hole faces - they're triangulated with their parent
-			if ( holeFaces.has( i ) ) continue;
-
-			const count = faceVertexCounts[ i ];
-			const holes = parentToHoles.get( i );
-
-			if ( holes && holes.length > 0 ) {
-
-				// For faces with holes, count triangles based on total vertices
-				// Earcut produces (total_vertices - 2) triangles for any polygon including holes
-				let totalVerts = count;
-				for ( const holeIdx of holes ) {
-
-					totalVerts += faceVertexCounts[ holeIdx ];
-
-				}
-
-				triangleCount += totalVerts - 2;
-
-			} else if ( count >= 3 ) {
-
-				triangleCount += count - 2;
-
-			}
-
-		}
+		// Triangulate original data using consistent pattern. The first triangle of every face comes from the triangulation:
+		// a face with holes, or a degenerate polygon ( a repeated vertex, no area ), does not make ( corners - 2 ) triangles
+		const faceTriangleOffset = new Int32Array( faceVertexCounts.length + 1 );
+		const { indices: origIndices, pattern: triPattern } = this._triangulateIndicesWithPattern( faceVertexIndices, faceVertexCounts, points, holeMap, faceTriangleOffset );
+		const triangleCount = origIndices.length / 3;
 
 		const triangleToSubset = new Int32Array( triangleCount ).fill( - 1 );
 
@@ -2007,12 +1976,10 @@ class USDComposer {
 				const faceIdx = subset.indices[ i ];
 				if ( faceIdx >= faceVertexCounts.length ) continue;
 
-				const triStart = faceTriangleOffset[ faceIdx ];
-				const triCount = faceVertexCounts[ faceIdx ] - 2;
+				// A face that is a hole of another face has no triangles, the triangles of its parent contain it
+				for ( let t = faceTriangleOffset[ faceIdx ], end = faceTriangleOffset[ faceIdx + 1 ]; t < end; t ++ ) {
 
-				for ( let t = 0; t < triCount; t ++ ) {
-
-					triangleToSubset[ triStart + t ] = si;
+					triangleToSubset[ t ] = si;
 
 				}
 
@@ -2072,8 +2039,6 @@ class USDComposer {
 
 		}
 
-		// Triangulate original data using consistent pattern
-		const { indices: origIndices, pattern: triPattern } = this._triangulateIndicesWithPattern( faceVertexIndices, faceVertexCounts, points, holeMap );
 		const numFaceVertices = faceVertexCounts.reduce( ( a, b ) => a + b, 0 );
 		const origUvIndices = uvIndices
 			? this._applyTriangulationPattern( uvIndices, triPattern )
@@ -2391,7 +2356,7 @@ class USDComposer {
 
 	}
 
-	_triangulateIndicesWithPattern( indices, counts, points = null, holeMap = null ) {
+	_triangulateIndicesWithPattern( indices, counts, points = null, holeMap = null, faceTriangleOffset = null ) {
 
 		// Triangles and quads without holes are the usual case: the size of the result is known, so it is written in place
 		let numTriangles = 0;
@@ -2464,6 +2429,9 @@ class USDComposer {
 		for ( let i = 0; i < counts.length; i ++ ) {
 
 			const count = counts[ i ];
+
+			// The first triangle of the face ( a face that is a hole of another face has none: its parent holds the triangles )
+			if ( faceTriangleOffset ) faceTriangleOffset[ i ] = triangulated.length / 3;
 
 			// Skip faces that are holes - they will be triangulated with their parent
 			if ( holeFaces.has( i ) ) {
@@ -2592,6 +2560,8 @@ class USDComposer {
 			offset += count;
 
 		}
+
+		if ( faceTriangleOffset ) faceTriangleOffset[ counts.length ] = triangulated.length / 3;
 
 		return { indices: triangulated, pattern };
 
