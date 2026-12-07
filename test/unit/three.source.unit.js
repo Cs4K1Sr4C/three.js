@@ -156,6 +156,7 @@ import './src/loaders/LoadingManager.tests.js';
 import './src/loaders/MaterialLoader.tests.js';
 import './src/loaders/ObjectLoader.tests.js';
 import './src/loaders/TextureLoader.tests.js';
+import './src/loaders/nodes/NodeLoader.tests.js';
 
 
 //src/materials
