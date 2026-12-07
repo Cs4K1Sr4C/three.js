@@ -134,6 +134,9 @@ class GaussianSplatPLYLoader extends Loader {
 	parse( data ) {
 
 		const degree = detectSphericalHarmonicsDegree( data );
+		const geometry = parseBinaryLittleEndian( data, degree );
+
+		if ( geometry !== null ) return geometry;
 
 		const plyLoader = new PLYLoader( this.manager );
 		plyLoader.setCustomPropertyNameMapping( getPropertyMapping( degree ) );
@@ -193,14 +196,11 @@ function detectSphericalHarmonicsDegree( data ) {
 
 }
 
-// Decodes only the bytes up to and including "end_header" as text, falling
-// back to the full buffer if that marker isn't found, so this doesn't pay
-// the cost of decoding the (potentially large) binary vertex data as text.
-function decodeHeaderText( bytes ) {
+// Returns the index after the "end_header" marker, or -1 if it isn't found in the first megabyte.
+function findHeaderEnd( bytes ) {
 
 	const marker = 'end_header';
 	const scanLength = Math.min( bytes.length, 1024 * 1024 );
-	let headerEnd = - 1;
 
 	for ( let i = 0; i <= scanLength - marker.length; i ++ ) {
 
@@ -217,18 +217,193 @@ function decodeHeaderText( bytes ) {
 
 		}
 
-		if ( matches ) {
+		if ( matches ) return i + marker.length;
 
-			headerEnd = i + marker.length;
-			break;
+	}
+
+	return - 1;
+
+}
+
+// Decodes only the bytes up to and including "end_header" as text, falling
+// back to the full buffer if that marker isn't found, so this doesn't pay
+// the cost of decoding the (potentially large) binary vertex data as text.
+function decodeHeaderText( bytes ) {
+
+	const headerEnd = findHeaderEnd( bytes );
+	const end = headerEnd === - 1 ? bytes.length : headerEnd;
+
+	return new TextDecoder().decode( bytes.subarray( 0, end ) );
+
+}
+
+// Reads the header of a binary_little_endian PLY file with a single
+// element, vertex, whose properties are all floats, which is what the
+// original implementation writes. Returns null for any other file, which
+// is left to PLYLoader.
+function readBinaryHeader( data ) {
+
+	const bytes = new Uint8Array( data );
+	const headerEnd = findHeaderEnd( bytes );
+
+	if ( headerEnd === - 1 ) return null;
+
+	// PLYLoader takes the line ending after "end_header" to be the one
+	// after "ply", and reads the vertices from the wrong byte if they
+	// differ. Such a file is left to it.
+	const crlf = bytes[ 3 ] === 13 && bytes[ 4 ] === 10;
+
+	if ( crlf ? ( bytes[ headerEnd ] !== 13 || bytes[ headerEnd + 1 ] !== 10 ) : bytes[ headerEnd ] !== 10 ) return null;
+
+	const dataOffset = headerEnd + ( crlf ? 2 : 1 );
+	const lines = new TextDecoder().decode( bytes.subarray( 0, headerEnd ) ).split( /\r\n|\n/ );
+
+	// PLYLoader only ends the header at a line that is "end_header", not at
+	// one that ends with it, in a comment for example.
+	if ( lines[ lines.length - 1 ] !== 'end_header' ) return null;
+
+	const names = new Map();
+	let format = null;
+	let element = null;
+	let stride = 0;
+
+	for ( let i = 1; i < lines.length - 1; i ++ ) {
+
+		const tokens = lines[ i ].trim().split( /\s+/ );
+
+		switch ( tokens[ 0 ] ) {
+
+			case 'format':
+
+				format = tokens[ 1 ];
+
+				break;
+
+			case 'element':
+
+				if ( element !== null ) return null;
+
+				element = { name: tokens[ 1 ], count: parseInt( tokens[ 2 ] ) };
+
+				break;
+
+			case 'property':
+
+				if ( element === null || ( tokens[ 1 ] !== 'float' && tokens[ 1 ] !== 'float32' ) || names.has( tokens[ 2 ] ) ) return null;
+
+				names.set( tokens[ 2 ], stride );
+				stride += 4;
+
+				break;
 
 		}
 
 	}
 
-	const end = headerEnd === - 1 ? bytes.length : headerEnd;
+	if ( format !== 'binary_little_endian' || element === null || element.name !== 'vertex' ) return null;
 
-	return new TextDecoder().decode( bytes.subarray( 0, end ) );
+	// A truncated file is left to PLYLoader, which throws.
+	if ( Number.isInteger( element.count ) === false || element.count < 1 || bytes.length - dataOffset < element.count * stride ) return null;
+
+	return { count: element.count, names, stride, dataOffset };
+
+}
+
+// Converts the rows of such a file to the geometry convertPLYGeometry()
+// makes of the attributes of PLYLoader, without creating them. PLYLoader
+// reads every property of every row into an object and then into plain
+// arrays, which is slow and takes a lot of memory for a large file.
+// Returns null for any other file.
+function parseBinaryLittleEndian( data, sphericalHarmonicsDegree ) {
+
+	if ( data instanceof ArrayBuffer === false ) return null;
+
+	const header = readBinaryHeader( data );
+
+	if ( header === null ) return null;
+
+	const { count, names, stride, dataOffset } = header;
+	const restNames = Array.from( { length: SH_DEGREE_TO_COMPONENTS[ sphericalHarmonicsDegree ] }, ( _, i ) => `f_rest_${ i }` );
+	const offsets = [ ...REQUIRED_PLY_PROPERTIES, ...restNames ].map( ( name ) => names.get( name ) );
+
+	// The f_rest_N properties are counted, not looked up, by the scan of the header.
+	if ( offsets.includes( undefined ) ) return null;
+
+	const [ x, y, z, scale0, scale1, scale2, rot0, rot1, rot2, rot3, dc0, dc1, dc2, opacity, ...restOffsets ] = offsets;
+
+	const centers = new Float32Array( count * 3 );
+	const covariances = new Float32Array( count * 6 );
+	const colors = new Uint8ClampedArray( count * 4 );
+	const sphericalHarmonics = {};
+	const bands = [];
+
+	// The f_rest properties hold the coefficients of the red channel, then
+	// those of the green channel, then those of the blue channel.
+	const restStride = restOffsets.length / 3;
+
+	for ( let degree = 1; degree <= sphericalHarmonicsDegree; degree ++ ) {
+
+		const bandOffset = degree === 1 ? 0 : degree === 2 ? 3 : 8;
+		const sources = new Int32Array( SH_BAND_COMPONENTS[ degree ] );
+
+		for ( let j = 0; j < sources.length; j ++ ) {
+
+			sources[ j ] = restOffsets[ bandOffset + Math.floor( j / 3 ) + ( j % 3 ) * restStride ];
+
+		}
+
+		const band = createPackedSphericalHarmonicsBand( count, degree );
+
+		sphericalHarmonics[ `sh${ degree }` ] = band.packed;
+		bands.push( { sources, bytes: band.bytes, byteStride: SH_BAND_WORDS[ degree ] * 4 } );
+
+	}
+
+	const view = new DataView( data );
+
+	for ( let i = 0, row = dataOffset; i < count; i ++, row += stride ) {
+
+		const i3 = i * 3;
+		centers[ i3 ] = view.getFloat32( row + x, true );
+		centers[ i3 + 1 ] = view.getFloat32( row + y, true );
+		centers[ i3 + 2 ] = view.getFloat32( row + z, true );
+
+		const sx = Math.exp( view.getFloat32( row + scale0, true ) );
+		const sy = Math.exp( view.getFloat32( row + scale1, true ) );
+		const sz = Math.exp( view.getFloat32( row + scale2, true ) );
+
+		// GraphDECO/INRIA PLY stores quaternions as rot_0=w, rot_1=x, rot_2=y, rot_3=z.
+		const qw = view.getFloat32( row + rot0, true );
+		const qx = view.getFloat32( row + rot1, true );
+		const qy = view.getFloat32( row + rot2, true );
+		const qz = view.getFloat32( row + rot3, true );
+
+		writeCovariance( covariances, i * 6, sx, sy, sz, qx, qy, qz, qw );
+		writeColorBytesFromSH0(
+			colors,
+			i * 4,
+			view.getFloat32( row + dc0, true ),
+			view.getFloat32( row + dc1, true ),
+			view.getFloat32( row + dc2, true ),
+			sigmoid( view.getFloat32( row + opacity, true ) )
+		);
+
+		for ( let b = 0; b < bands.length; b ++ ) {
+
+			const { sources, bytes, byteStride } = bands[ b ];
+			const targetOffset = i * byteStride;
+
+			for ( let j = 0; j < sources.length; j ++ ) {
+
+				bytes[ targetOffset + j ] = view.getFloat32( row + sources[ j ], true ) * 128 + 128;
+
+			}
+
+		}
+
+	}
+
+	return createGaussianSplatGeometry( centers, covariances, colors, sphericalHarmonics );
 
 }
 
