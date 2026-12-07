@@ -437,6 +437,7 @@ function imageToCanvas( image, flipY, maxTextureSize ) {
 //
 
 const PRECISION = 7;
+const CHUNK_SIZE = 1024;
 
 function buildHeader( timeRange = null ) {
 
@@ -848,14 +849,11 @@ function buildMeshNode( geometry, materials = null ) {
 			const startFace = Math.floor( group.start / 3 );
 			const endFace = Math.min( startFace + Math.floor( group.count / 3 ), totalFaces );
 
-			const indices = [];
-			for ( let j = startFace; j < endFace; j ++ ) indices.push( j );
-
 			const subsetNode = new USDNode( `subset_${i}`, 'GeomSubset' );
 			subsetNode.addMetadata( 'prepend apiSchemas', '["MaterialBindingAPI"]' );
 			subsetNode.addProperty( 'uniform token elementType = "face"' );
 			subsetNode.addProperty( 'uniform token familyName = "materialBind"' );
-			subsetNode.addProperty( `int[] indices = [${indices.join( ', ' )}]` );
+			subsetNode.addProperty( `int[] indices = [${joinChunks( endFace - startFace, ( j ) => startFace + j )}]` );
 			subsetNode.addProperty(
 				`rel material:binding = </Materials/Material_${material.id}>`
 			);
@@ -866,6 +864,30 @@ function buildMeshNode( geometry, materials = null ) {
 	}
 
 	return node;
+
+}
+
+function joinChunks( length, getItem ) {
+
+	// the strings of the items of a chunk die young, a large array is built from the chunks that were joined
+
+	const chunks = [];
+
+	for ( let start = 0; start < length; start += CHUNK_SIZE ) {
+
+		const items = [];
+
+		for ( let i = start, end = Math.min( start + CHUNK_SIZE, length ); i < end; i ++ ) {
+
+			items.push( getItem( i ) );
+
+		}
+
+		chunks.push( items.join( ', ' ) );
+
+	}
+
+	return chunks.join( ', ' );
 
 }
 
@@ -885,29 +907,22 @@ function buildMeshVertexCount( geometry ) {
 function buildMeshVertexIndices( geometry ) {
 
 	const index = geometry.index;
-	const array = [];
 
-	if ( index !== null ) {
+	if ( index === null ) {
 
-		for ( let i = 0; i < index.count; i ++ ) {
-
-			array.push( index.getX( i ) );
-
-		}
-
-	} else {
-
-		const length = geometry.attributes.position.count;
-
-		for ( let i = 0; i < length; i ++ ) {
-
-			array.push( i );
-
-		}
+		return joinChunks( geometry.attributes.position.count, ( i ) => i );
 
 	}
 
-	return array.join( ', ' );
+	// the array of an attribute with one item per index is the list of the indices
+
+	if ( index.normalized === false && index.count === index.array.length ) {
+
+		return index.array.join( ', ' );
+
+	}
+
+	return joinChunks( index.count, ( i ) => index.getX( i ) );
 
 }
 
@@ -920,42 +935,28 @@ function buildVector3Array( attribute, count ) {
 
 	}
 
-	const array = [];
-
-	for ( let i = 0; i < attribute.count; i ++ ) {
+	return joinChunks( attribute.count, ( i ) => {
 
 		const x = attribute.getX( i );
 		const y = attribute.getY( i );
 		const z = attribute.getZ( i );
 
-		array.push(
-			`(${x.toPrecision( PRECISION )}, ${y.toPrecision(
-				PRECISION
-			)}, ${z.toPrecision( PRECISION )})`
-		);
+		return `(${x.toPrecision( PRECISION )}, ${y.toPrecision( PRECISION )}, ${z.toPrecision( PRECISION )})`;
 
-	}
-
-	return array.join( ', ' );
+	} );
 
 }
 
 function buildVector2Array( attribute ) {
 
-	const array = [];
-
-	for ( let i = 0; i < attribute.count; i ++ ) {
+	return joinChunks( attribute.count, ( i ) => {
 
 		const x = attribute.getX( i );
 		const y = attribute.getY( i );
 
-		array.push(
-			`(${x.toPrecision( PRECISION )}, ${1 - y.toPrecision( PRECISION )})`
-		);
+		return `(${x.toPrecision( PRECISION )}, ${1 - y.toPrecision( PRECISION )})`;
 
-	}
-
-	return array.join( ', ' );
+	} );
 
 }
 
