@@ -1787,34 +1787,31 @@ class USDComposer {
 
 		}
 
-		let positions = points;
-		if ( indices && indices.length > 0 ) {
+		const positions = ( indices && indices.length > 0 )
+			? this._expandAttribute( points, indices, 3, Float32Array )
+			: new Float32Array( points );
 
-			positions = this._expandAttribute( points, indices, 3 );
-
-		}
-
-		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( positions ), 3 ) );
+		geometry.setAttribute( 'position', new BufferAttribute( positions, 3 ) );
 
 		const normals = fields[ 'normals' ] || fields[ 'primvars:normals' ];
 		const normalIndicesRaw = fields[ 'normals:indices' ] || fields[ 'primvars:normals:indices' ];
 
 		if ( normals && normals.length > 0 ) {
 
-			let normalData = normals;
+			let normalData = null;
 
 			if ( normalIndicesRaw && normalIndicesRaw.length > 0 && triPattern ) {
 
 				// Indexed normals - apply triangulation pattern to indices
 				const triangulatedNormalIndices = this._applyTriangulationPattern( normalIndicesRaw, triPattern );
-				normalData = this._expandAttribute( normals, triangulatedNormalIndices, 3 );
+				normalData = this._expandAttribute( normals, triangulatedNormalIndices, 3, Float32Array );
 
 			} else if ( normals.length === points.length ) {
 
 				// Per-vertex normals
 				if ( indices && indices.length > 0 ) {
 
-					normalData = this._expandAttribute( normals, indices, 3 );
+					normalData = this._expandAttribute( normals, indices, 3, Float32Array );
 
 				}
 
@@ -1830,28 +1827,23 @@ class USDComposer {
 
 				} else {
 
-					// Per-face-vertex normals (no separate indices) - use same triangulation pattern
-					normalIndices = this._applyTriangulationPattern(
-						Array.from( { length: numNormals }, ( _, i ) => i ),
-						triPattern
-					);
+					// Per-face-vertex normals (no separate indices) - the triangulation pattern is the index of the normal
+					normalIndices = triPattern;
 
 				}
 
-				normalData = this._expandAttribute( normals, normalIndices, 3 );
+				normalData = this._expandAttribute( normals, normalIndices, 3, Float32Array );
 
 			}
 
-			geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( normalData ), 3 ) );
+			geometry.setAttribute( 'normal', new BufferAttribute( normalData || new Float32Array( normals ), 3 ) );
 
 		} else if ( fields[ 'subdivisionScheme' ] !== 'none' && fields[ 'subdivisionScheme' ] !== 'bilinear' ) {
 
 			// Compute vertex normals from the original indexed topology where
 			// vertices are shared, then expand them like positions.
 			const vertexNormals = this._computeVertexNormals( points, indices );
-			geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array(
-				this._expandAttribute( vertexNormals, indices, 3 )
-			), 3 ) );
+			geometry.setAttribute( 'normal', new BufferAttribute( this._expandAttribute( vertexNormals, indices, 3, Float32Array ), 3 ) );
 
 		}
 
@@ -1860,29 +1852,25 @@ class USDComposer {
 
 		if ( uvs && uvs.length > 0 ) {
 
-			let uvData = uvs;
+			let uvData = null;
 
 			if ( uvIndices && uvIndices.length > 0 && triPattern ) {
 
 				const triangulatedUvIndices = this._applyTriangulationPattern( uvIndices, triPattern );
-				uvData = this._expandAttribute( uvs, triangulatedUvIndices, 2 );
+				uvData = this._expandAttribute( uvs, triangulatedUvIndices, 2, Float32Array );
 
 			} else if ( indices && uvs.length / 2 === points.length / 3 ) {
 
-				uvData = this._expandAttribute( uvs, indices, 2 );
+				uvData = this._expandAttribute( uvs, indices, 2, Float32Array );
 
 			} else if ( triPattern && uvs.length / 2 === numFaceVertices ) {
 
 				// Per-face-vertex UVs (faceVarying, no separate indices)
-				const uvIndicesFromPattern = this._applyTriangulationPattern(
-					Array.from( { length: numFaceVertices }, ( _, i ) => i ),
-					triPattern
-				);
-				uvData = this._expandAttribute( uvs, uvIndicesFromPattern, 2 );
+				uvData = this._expandAttribute( uvs, triPattern, 2, Float32Array );
 
 			}
 
-			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( uvData ), 2 ) );
+			geometry.setAttribute( 'uv', new BufferAttribute( uvData || new Float32Array( uvs ), 2 ) );
 
 		}
 
@@ -1891,29 +1879,25 @@ class USDComposer {
 
 		if ( uvs2 && uvs2.length > 0 ) {
 
-			let uv2Data = uvs2;
+			let uv2Data = null;
 
 			if ( uv2Indices && uv2Indices.length > 0 && triPattern ) {
 
 				const triangulatedUv2Indices = this._applyTriangulationPattern( uv2Indices, triPattern );
-				uv2Data = this._expandAttribute( uvs2, triangulatedUv2Indices, 2 );
+				uv2Data = this._expandAttribute( uvs2, triangulatedUv2Indices, 2, Float32Array );
 
 			} else if ( indices && uvs2.length / 2 === points.length / 3 ) {
 
-				uv2Data = this._expandAttribute( uvs2, indices, 2 );
+				uv2Data = this._expandAttribute( uvs2, indices, 2, Float32Array );
 
 			} else if ( triPattern && uvs2.length / 2 === numFaceVertices ) {
 
 				// Per-face-vertex UV2 (faceVarying, no separate indices)
-				const uv2IndicesFromPattern = this._applyTriangulationPattern(
-					Array.from( { length: numFaceVertices }, ( _, i ) => i ),
-					triPattern
-				);
-				uv2Data = this._expandAttribute( uvs2, uv2IndicesFromPattern, 2 );
+				uv2Data = this._expandAttribute( uvs2, triPattern, 2, Float32Array );
 
 			}
 
-			geometry.setAttribute( 'uv1', new BufferAttribute( new Float32Array( uv2Data ), 2 ) );
+			geometry.setAttribute( 'uv1', new BufferAttribute( uv2Data || new Float32Array( uvs2 ), 2 ) );
 
 		}
 
@@ -2098,16 +2082,12 @@ class USDComposer {
 		// Triangulate original data using consistent pattern
 		const { indices: origIndices, pattern: triPattern } = this._triangulateIndicesWithPattern( faceVertexIndices, faceVertexCounts, points, holeMap );
 		const numFaceVertices = faceVertexCounts.reduce( ( a, b ) => a + b, 0 );
-		const faceVaryingIdentity = ( uvs && ! uvIndices && uvs.length / 2 === numFaceVertices ) ||
-			( uvs2 && ! uv2Indices && uvs2.length / 2 === numFaceVertices )
-			? this._applyTriangulationPattern( Array.from( { length: numFaceVertices }, ( _, i ) => i ), triPattern )
-			: null;
 		const origUvIndices = uvIndices
 			? this._applyTriangulationPattern( uvIndices, triPattern )
-			: ( uvs && uvs.length / 2 === numFaceVertices ? faceVaryingIdentity : null );
+			: ( uvs && uvs.length / 2 === numFaceVertices ? triPattern : null );
 		const origUv2Indices = uv2Indices
 			? this._applyTriangulationPattern( uv2Indices, triPattern )
-			: ( uvs2 && uvs2.length / 2 === numFaceVertices ? faceVaryingIdentity : null );
+			: ( uvs2 && uvs2.length / 2 === numFaceVertices ? triPattern : null );
 		const hasIndexedNormals = normals && normalIndicesRaw && normalIndicesRaw.length > 0;
 		const hasFaceVaryingNormals = normals && normals.length / 3 === numFaceVertices;
 		const hasFaceNormals = normals && ! hasFaceVaryingNormals && normals.length !== points.length &&
@@ -2115,7 +2095,7 @@ class USDComposer {
 		const origNormalIndices = hasIndexedNormals
 			? this._applyTriangulationPattern( normalIndicesRaw, triPattern )
 			: ( hasFaceVaryingNormals
-				? this._applyTriangulationPattern( Array.from( { length: numFaceVertices }, ( _, i ) => i ), triPattern )
+				? triPattern
 				: ( hasFaceNormals ? this._getFaceIndices( faceVertexCounts, triPattern, holeMap, normals.length === 3 ) : null ) );
 
 		// When no normals are provided, compute vertex normals from
@@ -2424,6 +2404,56 @@ class USDComposer {
 
 	_triangulateIndicesWithPattern( indices, counts, points = null, holeMap = null ) {
 
+		// Triangles and quads without holes are the usual case: the size of the result is known, so it is written in place
+		let numTriangles = 0;
+		let simple = ! holeMap || holeMap.holeFaces.size === 0;
+
+		for ( let i = 0; simple && i < counts.length; i ++ ) {
+
+			const count = counts[ i ];
+
+			if ( count === 3 || count === 4 ) numTriangles += count - 2;
+			else simple = false;
+
+		}
+
+		if ( simple ) {
+
+			const triangulated = new Array( numTriangles * 3 );
+			const pattern = new Array( numTriangles * 3 );
+
+			for ( let i = 0, offset = 0, t = 0; i < counts.length; i ++ ) {
+
+				const count = counts[ i ];
+
+				triangulated[ t ] = indices[ offset ];
+				triangulated[ t + 1 ] = indices[ offset + 1 ];
+				triangulated[ t + 2 ] = indices[ offset + 2 ];
+				pattern[ t ] = offset;
+				pattern[ t + 1 ] = offset + 1;
+				pattern[ t + 2 ] = offset + 2;
+				t += 3;
+
+				if ( count === 4 ) {
+
+					triangulated[ t ] = indices[ offset ];
+					triangulated[ t + 1 ] = indices[ offset + 2 ];
+					triangulated[ t + 2 ] = indices[ offset + 3 ];
+					pattern[ t ] = offset;
+					pattern[ t + 1 ] = offset + 2;
+					pattern[ t + 2 ] = offset + 3;
+					t += 3;
+
+				}
+
+				offset += count;
+
+			}
+
+			return { indices: triangulated, pattern };
+
+		}
+
 		const triangulated = [];
 		const pattern = []; // Stores face-local indices for each triangle vertex
 
@@ -2580,10 +2610,10 @@ class USDComposer {
 
 	_applyTriangulationPattern( indices, pattern ) {
 
-		const result = [];
+		const result = new Array( pattern.length );
 		for ( let i = 0; i < pattern.length; i ++ ) {
 
-			result.push( indices[ pattern[ i ] ] );
+			result[ i ] = indices[ pattern[ i ] ];
 
 		}
 
@@ -2862,9 +2892,9 @@ class USDComposer {
 
 	}
 
-	_expandAttribute( data, indices, itemSize ) {
+	_expandAttribute( data, indices, itemSize, ArrayType = Array ) {
 
-		const expanded = new Array( indices.length * itemSize );
+		const expanded = new ArrayType( indices.length * itemSize );
 
 		for ( let i = 0; i < indices.length; i ++ ) {
 
