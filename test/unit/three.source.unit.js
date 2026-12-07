@@ -64,6 +64,7 @@ import './src/core/UniformsGroup.tests.js';
 
 //src/extras
 import './src/extras/DataUtils.tests.js';
+import './src/extras/PMREMGenerator.tests.js';
 
 //src/extras/core
 import './src/extras/core/Curve.tests.js';
@@ -172,6 +173,7 @@ import './src/materials/MeshPhongMaterial.tests.js';
 import './src/materials/MeshPhysicalMaterial.tests.js';
 import './src/materials/MeshStandardMaterial.tests.js';
 import './src/materials/MeshToonMaterial.tests.js';
+import './src/materials/NodeMaterial.tests.js';
 import './src/materials/NodeMaterialInstance.tests.js';
 import './src/materials/PointsMaterial.tests.js';
 import './src/materials/RawShaderMaterial.tests.js';
@@ -235,7 +237,20 @@ import './src/renderers/WebGLCubeRenderTarget.tests.js';
 import './src/renderers/WebGLRenderTarget.tests.js';
 
 //src/renderers/common
+import './src/renderers/common/nodes/NodeManager.tests.js';
+import './src/renderers/common/Background.tests.js';
+import './src/renderers/common/Renderer.compute.tests.js';
 import './src/renderers/common/ClippingContext.tests.js';
+import './src/renderers/common/nodes/NodeBuilderState.tests.js';
+
+//src/renderers/common/extras
+import './src/renderers/common/extras/PMREMGenerator.tests.js';
+import './src/renderers/common/RendererUtils.tests.js';
+import './src/renderers/common/SharedRenderTarget.tests.js';
+import './src/renderers/common/RenderPipeline.tests.js';
+import './src/renderers/common/Renderer.tests.js';
+import './src/renderers/common/nodes/NodeManager.getCacheNode.tests.js';
+import './src/renderers/common/Renderer.canvasTarget.tests.js';
 
 //src/renderers/shaders
 import './src/renderers/shaders/ShaderChunk.tests.js';
@@ -244,8 +259,18 @@ import './src/renderers/shaders/UniformsLib.tests.js';
 import './src/renderers/shaders/UniformsUtils.tests.js';
 
 //src/renderers/webgl
+import './src/renderers/webgl/WebGLBindingStates.tests.js';
+import './src/renderers/webgl/WebGLBackground.tests.js';
 import './src/renderers/webgl/WebGLExtensions.tests.js';
+import './src/renderers/webgl/WebGLEnvironments.tests.js';
 import './src/renderers/webgl/WebGLRenderLists.tests.js';
+import './src/renderers/webgl/WebGLShadowMap.tests.js';
+
+//src/renderers/webgl-fallback
+import './src/renderers/webgl-fallback/WebGLBackend.tests.js';
+
+//src/renderers/webgl-fallback
+import './src/renderers/webgl-fallback/utils/WebGLTextureUtils.tests.js';
 
 //src/renderers/webgpu
 import './src/renderers/webgpu/WebGPUBackend.tests.js';
@@ -273,6 +298,11 @@ import './src/textures/VideoTexture.tests.js';
 
 
 //src/nodes/accessors
+import './src/nodes/accessors/TextureNode.tests.js';
+import './src/nodes/accessors/ModelNode.tests.js';
+//src/nodes/core
+import './src/nodes/core/NodeBuilder.sharedContext.tests.js';
+import './src/nodes/accessors/MaterialNode.tests.js';
 import './src/nodes/accessors/MaterialNode.iridescence.tests.js';
 
 //src/nodes/display
@@ -280,8 +310,20 @@ import './src/nodes/display/PassNode.tests.js';
 import './src/nodes/display/ViewportTextureNode.tests.js';
 import './src/nodes/display/ViewportDepthTextureNode.tests.js';
 
+//src/nodes/functions
+import './src/nodes/functions/PhysicalLightingModel.tests.js';
+
 //src/nodes/lighting
 import './src/nodes/lighting/EnvironmentNode.tests.js';
+import './src/nodes/lighting/ShadowNode.tests.js';
+import './src/nodes/lighting/ShadowBaseNode.tests.js';
+
+//src/nodes/pmrem
+import './src/nodes/pmrem/PMREMNode.tests.js';
+
+//src/nodes/pmrem
+import './src/nodes/pmrem/PMREMNode.renderers.tests.js';
+import './src/nodes/lighting/SceneEnvironment.tests.js';
 
 //src/nodes/tsl
 import './src/nodes/tsl/TSLCore.tests.js';
@@ -322,3 +364,6 @@ import './src/nodes/tsl/TSLProceduralUtils.tests.js';
 import './src/nodes/tsl/TSLBSDFLightingRemainder.tests.js';
 import './src/nodes/tsl/TSL.Irradiance.tests.js';
 import './src/nodes/tsl/TSLUtilsMisc.tests.js';
+
+//src/nodes/utils
+import './src/nodes/utils/CubeMapNode.tests.js';

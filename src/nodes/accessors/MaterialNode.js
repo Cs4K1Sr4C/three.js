@@ -52,6 +52,18 @@ class MaterialNode extends Node {
 	}
 
 	/**
+	 * Makes the cached reference nodes forget the given material. They are shared by all
+	 * materials and renderers, so they must not keep a material alive that is no longer rendered.
+	 *
+	 * @param {Material} material - The material that is no longer rendered.
+	 */
+	static release( material ) {
+
+		for ( const node of _propertyCache.values() ) node.release( material );
+
+	}
+
+	/**
 	 * Returns a cached reference node for the given property and type.
 	 *
 	 * @param {string} property - The name of the material property.
@@ -144,7 +156,7 @@ class MaterialNode extends Node {
 
 			if ( material.alphaMap && material.alphaMap.isTexture === true ) {
 
-				node = opacityNode.mul( this.getTexture( 'alpha' ) );
+				node = opacityNode.mul( this.getTexture( 'alpha' ).g );
 
 			} else {
 
@@ -539,7 +551,7 @@ export const materialEmissive = /*@__PURE__*/ nodeImmutable( MaterialNode, Mater
 
 /**
  * TSL object that represents the opacity of the current material.
- * The value is composed via `opacity` * `alphaMap`.
+ * The value is composed via `opacity` * `alphaMap.g`.
  *
  * @tsl
  * @type {Node<float>}

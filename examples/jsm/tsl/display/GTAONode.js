@@ -393,6 +393,10 @@ class GTAONode extends Node {
 		renderer.setRenderTarget( this._aoRenderTarget );
 		_quadMesh.render( renderer );
 
+		// the quad is shared, it must not keep the material of this pass
+
+		_quadMesh.material = null;
+
 		// restore
 
 		RendererUtils.restoreRendererState( renderer, _rendererState );
@@ -406,6 +410,8 @@ class GTAONode extends Node {
 	 * @return {PassTextureNode}
 	 */
 	setup( builder ) {
+
+		const reversedDepthBuffer = builder.renderer.reversedDepthBuffer === true; // read here, a closure of the shader must not hold the builder
 
 		const uvNode = uv();
 
@@ -437,7 +443,7 @@ class GTAONode extends Node {
 				const g = this.depthNode.gather().sample( uvNode ).toConst();
 				const minD = min( min( g.x, g.y ), min( g.z, g.w ) ).toConst();
 				const maxD = max( max( g.x, g.y ), max( g.z, g.w ) ).toConst();
-				const d = builder.renderer.reversedDepthBuffer === true ? maxD : minD;
+				const d = reversedDepthBuffer ? maxD : minD;
 
 				depth.assign( projectionDepth( d, this._cameraNear, this._cameraFar ) );
 
