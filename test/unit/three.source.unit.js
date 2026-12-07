@@ -244,6 +244,7 @@ import './src/renderers/common/nodes/NodeBuilderState.tests.js';
 //src/renderers/common/extras
 import './src/renderers/common/extras/PMREMGenerator.tests.js';
 import './src/renderers/common/RendererUtils.tests.js';
+import './src/renderers/common/SharedRenderTarget.tests.js';
 
 //src/renderers/shaders
 import './src/renderers/shaders/ShaderChunk.tests.js';
