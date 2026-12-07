@@ -404,6 +404,85 @@ ${ subsets.map( ( faces, i ) => `\tdef GeomSubset "S${ i }"\n\t{\n\t\tuniform to
 
 			} );
 
+			QUnit.test( 'orders the triangles by subset and keeps the order of the faces within a subset', ( assert ) => {
+
+				// a triangle, a quad, a triangle, a quad and a triangle: 7 triangles
+				const counts = [ 3, 4, 3, 4, 3 ];
+				const corners = [ 0, 1, 2, 1, 3, 4, 2, 2, 4, 5, 4, 6, 7, 5, 6, 7, 8 ];
+				const faceOfCorner = [ 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4 ];
+				const points = [[ 0, 0, 0 ], [ 1, 0, 0 ], [ 0, 1, 0 ], [ 2, 0, 0 ], [ 2, 1, 0 ], [ 1, 1, 0 ], [ 3, 0, 0 ], [ 3, 1, 0 ], [ 3, 2, 0 ]];
+
+				const tuples = ( list ) => list.map( ( tuple ) => `(${ tuple.join( ', ' ) })` ).join( ', ' );
+				const subset = ( name, faces ) => `\tdef GeomSubset "${ name }"\n\t{\n\t\tuniform token elementType = "face"\n\t\tint[] indices = [${ faces.join( ', ' ) }]\n\t}\n`;
+
+				// the first component of the uv of a corner is the number of the corner
+				const uvs = corners.map( ( _, c ) => [ c, 100 + c ] );
+
+				const read = ( subsets ) => {
+
+					const usda = `#usda 1.0
+
+def Mesh "Mesh"
+{
+	int[] faceVertexCounts = [${ counts.join( ', ' ) }]
+	int[] faceVertexIndices = [${ corners.join( ', ' ) }]
+	point3f[] points = [${ tuples( points ) }]
+	texCoord2f[] primvars:st = [${ tuples( uvs ) }] (
+		interpolation = "faceVarying"
+	)
+	uniform token subdivisionScheme = "none"
+${ subsets }}`;
+
+					const geometry = new USDLoader().parse( usda ).getObjectByName( 'Mesh' ).geometry;
+					const uv = geometry.getAttribute( 'uv' );
+					const position = geometry.getAttribute( 'position' );
+
+					// the face of every triangle, and whether the vertices and the uv of every corner belong together
+					const faces = [];
+					let together = true;
+
+					for ( let k = 0; k < uv.count; k ++ ) {
+
+						const c = uv.getX( k );
+						const p = points[ corners[ c ] ];
+						together = together && uv.getY( k ) === 100 + c && position.getX( k ) === p[ 0 ] && position.getY( k ) === p[ 1 ] && position.getZ( k ) === p[ 2 ];
+
+						if ( k % 3 === 0 ) faces.push( faceOfCorner[ c ] );
+						else together = together && faces[ faces.length - 1 ] === faceOfCorner[ c ];
+
+					}
+
+					return { faces, together, count: uv.count, groups: geometry.groups.map( ( g ) => [ g.start, g.count, g.materialIndex ] ) };
+
+				};
+
+				// the faces that are in no subset come first; the faces of a subset keep their order, whatever the order in the list of the subset
+				let mesh = read( subset( 'A', [ 3, 1 ] ) + subset( 'B', [ 4 ] ) );
+				assert.strictEqual( mesh.count, 21, 'All 7 triangles are kept.' );
+				assert.ok( mesh.together, 'The positions and the uv of every corner belong to the same corner.' );
+				assert.deepEqual( mesh.faces, [ 0, 2, 1, 1, 3, 3, 4 ], 'The faces of no subset, then the faces of A in the order of the faces, then B.' );
+				assert.deepEqual( mesh.groups, [[ 6, 12, 0 ], [ 18, 3, 1 ]], 'The faces of no subset have no group, the others one group per subset.' );
+
+				// a face in two subsets belongs to the last one, a face that does not exist is ignored
+				mesh = read( subset( 'A', [ 3, 1 ] ) + subset( 'B', [ 4, 1, 99 ] ) );
+				assert.ok( mesh.together, 'The positions and the uv of every corner belong to the same corner.' );
+				assert.deepEqual( mesh.faces, [ 0, 2, 3, 3, 1, 1, 4 ], 'The face 1 is in B, after the faces of A.' );
+				assert.deepEqual( mesh.groups, [[ 6, 6, 0 ], [ 12, 9, 1 ]], 'The face 1 is in the group of B.' );
+
+				// every face is in a subset
+				mesh = read( subset( 'A', [ 4, 2, 0 ] ) + subset( 'B', [ 3, 1 ] ) );
+				assert.deepEqual( mesh.faces, [ 0, 2, 4, 1, 1, 3, 3 ], 'The faces of A, then the faces of B.' );
+				assert.deepEqual( mesh.groups, [[ 0, 9, 0 ], [ 9, 12, 1 ]], 'There is a group for each subset and nothing else.' );
+
+				// the material index of a group is the position of its subset: a subset without faces has no group and keeps its position
+				const composer = new USDComposer();
+				const fields = { points: points.flat(), faceVertexCounts: counts, faceVertexIndices: corners };
+				const geometry = composer._buildGeometryWithSubsets( fields, [ { indices: [ 3 ] }, { indices: [] }, { indices: [ 4 ] } ] );
+
+				assert.deepEqual( geometry.groups.map( ( g ) => [ g.start, g.count, g.materialIndex ] ), [[ 12, 6, 0 ], [ 18, 3, 2 ]], 'The group of the third subset has the material index 2.' );
+
+			} );
+
 			QUnit.test( 'interprets USD color3f material inputs as linear', ( assert ) => {
 
 				const usda = `#usda 1.0
