@@ -1820,11 +1820,24 @@ class USDComposer {
 
 			} else if ( triPattern ) {
 
-				// Per-face-vertex normals (no separate indices) - use same triangulation pattern
-				const normalIndices = this._applyTriangulationPattern(
-					Array.from( { length: normals.length / 3 }, ( _, i ) => i ),
-					triPattern
-				);
+				const numNormals = normals.length / 3;
+				let normalIndices;
+
+				if ( numNormals !== faceVertexIndices.length && ( numNormals === faceVertexCounts.length || numNormals === 1 ) ) {
+
+					// One normal per face or one for the whole mesh
+					normalIndices = this._getFaceIndices( faceVertexCounts, triPattern, holeMap, numNormals === 1 );
+
+				} else {
+
+					// Per-face-vertex normals (no separate indices) - use same triangulation pattern
+					normalIndices = this._applyTriangulationPattern(
+						Array.from( { length: numNormals }, ( _, i ) => i ),
+						triPattern
+					);
+
+				}
+
 				normalData = this._expandAttribute( normals, normalIndices, 3 );
 
 			}
@@ -2097,11 +2110,13 @@ class USDComposer {
 			: ( uvs2 && uvs2.length / 2 === numFaceVertices ? faceVaryingIdentity : null );
 		const hasIndexedNormals = normals && normalIndicesRaw && normalIndicesRaw.length > 0;
 		const hasFaceVaryingNormals = normals && normals.length / 3 === numFaceVertices;
+		const hasFaceNormals = normals && ! hasFaceVaryingNormals && normals.length !== points.length &&
+			( normals.length / 3 === faceVertexCounts.length || normals.length === 3 );
 		const origNormalIndices = hasIndexedNormals
 			? this._applyTriangulationPattern( normalIndicesRaw, triPattern )
 			: ( hasFaceVaryingNormals
 				? this._applyTriangulationPattern( Array.from( { length: numFaceVertices }, ( _, i ) => i ), triPattern )
-				: null );
+				: ( hasFaceNormals ? this._getFaceIndices( faceVertexCounts, triPattern, holeMap, normals.length === 3 ) : null ) );
 
 		// When no normals are provided, compute vertex normals from
 		// the indexed topology so that shared vertices produce averaged normals.
@@ -2800,6 +2815,50 @@ class USDComposer {
 		}
 
 		return triangulated;
+
+	}
+
+	/**
+	 * Get the index of the face of every corner of the triangulated mesh, or 0 for all
+	 * of them if the value is constant. The holes of a face are triangulated together
+	 * with the face, so their corners take the value of the face.
+	 */
+	_getFaceIndices( faceVertexCounts, triPattern, holeMap, constant ) {
+
+		const indices = new Int32Array( triPattern.length );
+
+		if ( constant ) return indices;
+
+		const holeToParent = new Map();
+
+		for ( const [ parent, holes ] of holeMap.parentToHoles ) {
+
+			for ( const hole of holes ) holeToParent.set( hole, parent );
+
+		}
+
+		// Face of every corner of the polygons
+		let numCorners = 0;
+
+		for ( let i = 0; i < faceVertexCounts.length; i ++ ) numCorners += faceVertexCounts[ i ];
+
+		const cornerToFace = new Int32Array( numCorners );
+
+		for ( let i = 0, corner = 0; i < faceVertexCounts.length; i ++ ) {
+
+			const face = holeToParent.has( i ) ? holeToParent.get( i ) : i;
+
+			for ( let j = 0; j < faceVertexCounts[ i ]; j ++ ) cornerToFace[ corner ++ ] = face;
+
+		}
+
+		for ( let i = 0; i < indices.length; i ++ ) {
+
+			indices[ i ] = cornerToFace[ triPattern[ i ] ];
+
+		}
+
+		return indices;
 
 	}
 
