@@ -41,7 +41,7 @@ class USDNode {
 
 	}
 
-	toString( indent = 0 ) {
+	appendLines( list, indent = 0 ) {
 
 		const pad = '\t'.repeat( indent );
 
@@ -85,30 +85,34 @@ class USDNode {
 			return `${pad}\t${property}${metadata}`;
 
 		} );
-		const children = this.children.map( ( c ) => c.toString( indent + 1 ) );
 
-		const bodyLines = [];
+		const type = this.type ? this.type + ' ' : '';
 
-		if ( properties.length > 0 ) {
+		list.push( `${pad}def ${type}"${this.name}"${meta}\n${pad}{` );
 
-			bodyLines.push( ...properties );
+		const bodyStart = list.length;
+
+		for ( let i = 0; i < properties.length; i ++ ) {
+
+			list.push( properties[ i ] );
 
 		}
 
-		if ( children.length > 0 ) {
+		if ( this.children.length > 0 ) {
 
 			if ( properties.length > 0 ) {
 
-				bodyLines.push( '' );
+				list.push( '' );
 
 			}
 
-			for ( let i = 0; i < children.length; i ++ ) {
+			for ( let i = 0; i < this.children.length; i ++ ) {
 
-				bodyLines.push( children[ i ] );
-				if ( i < children.length - 1 ) {
+				this.children[ i ].appendLines( list, indent + 1 );
 
-					bodyLines.push( '' );
+				if ( i < this.children.length - 1 ) {
+
+					list.push( '' );
 
 				}
 
@@ -116,11 +120,15 @@ class USDNode {
 
 		}
 
-		const bodyContent = bodyLines.join( '\n' );
+		// the Materials of a scene without a mesh have an empty line between their braces
 
-		const type = this.type ? this.type + ' ' : '';
+		if ( list.length === bodyStart ) {
 
-		return `${pad}def ${type}"${this.name}"${meta}\n${pad}{\n${bodyContent}\n${pad}}`;
+			list.push( '' );
+
+		}
+
+		list.push( `${pad}}` );
 
 	}
 
@@ -268,12 +276,7 @@ class USDZExporter {
 			? { fps: options.animationFrameRate, endTimeCode: getMaxClipDuration( options.animations ) * options.animationFrameRate }
 			: null;
 
-		output =
-			buildHeader( timeRange ) +
-			'\n' +
-			root.toString() +
-			'\n\n' +
-			materialsNode.toString();
+		output = buildFile( buildHeader( timeRange ), [ root, materialsNode ] );
 
 		files[ modelFileName ] = strToU8( output );
 		output = null;
@@ -437,6 +440,7 @@ function imageToCanvas( image, flipY, maxTextureSize ) {
 //
 
 const PRECISION = 7;
+const CHUNK_SIZE = 1024;
 
 function buildHeader( timeRange = null ) {
 
@@ -458,6 +462,24 @@ function buildHeader( timeRange = null ) {
 	upAxis = "Y"${timeMetadata}
 )
 `;
+
+}
+
+function buildFile( header, nodes ) {
+
+	// the text of a file is joined once, a node does not copy the text of its children
+
+	const lines = [ header ];
+
+	for ( let i = 0; i < nodes.length; i ++ ) {
+
+		if ( i > 0 ) lines.push( '' );
+
+		nodes[ i ].appendLines( lines );
+
+	}
+
+	return lines.join( '\n' );
 
 }
 
@@ -601,7 +623,7 @@ function buildNode( object, parentNode, materials, usedNames, files, options ) {
 
 				const meshObject = buildMeshObject( geometry, flatShading );
 				files[ geometryFileName ] = strToU8(
-					buildHeader() + '\n' + meshObject.toString()
+					buildFile( buildHeader(), [ meshObject ] )
 				);
 
 			}
@@ -856,14 +878,11 @@ function buildMeshNode( geometry, flatShading, materials = null ) {
 			const startFace = Math.floor( group.start / 3 );
 			const endFace = Math.min( startFace + Math.floor( group.count / 3 ), totalFaces );
 
-			const indices = [];
-			for ( let j = startFace; j < endFace; j ++ ) indices.push( j );
-
 			const subsetNode = new USDNode( `subset_${i}`, 'GeomSubset' );
 			subsetNode.addMetadata( 'prepend apiSchemas', '["MaterialBindingAPI"]' );
 			subsetNode.addProperty( 'uniform token elementType = "face"' );
 			subsetNode.addProperty( 'uniform token familyName = "materialBind"' );
-			subsetNode.addProperty( `int[] indices = [${indices.join( ', ' )}]` );
+			subsetNode.addProperty( `int[] indices = [${joinChunks( endFace - startFace, ( j ) => startFace + j )}]` );
 			subsetNode.addProperty(
 				`rel material:binding = </Materials/Material_${material.id}>`
 			);
@@ -874,6 +893,30 @@ function buildMeshNode( geometry, flatShading, materials = null ) {
 	}
 
 	return node;
+
+}
+
+function joinChunks( length, getItem ) {
+
+	// the strings of the items of a chunk die young, a large array is built from the chunks that were joined
+
+	const chunks = [];
+
+	for ( let start = 0; start < length; start += CHUNK_SIZE ) {
+
+		const items = [];
+
+		for ( let i = start, end = Math.min( start + CHUNK_SIZE, length ); i < end; i ++ ) {
+
+			items.push( getItem( i ) );
+
+		}
+
+		chunks.push( items.join( ', ' ) );
+
+	}
+
+	return chunks.join( ', ' );
 
 }
 
@@ -893,29 +936,22 @@ function buildMeshVertexCount( geometry ) {
 function buildMeshVertexIndices( geometry ) {
 
 	const index = geometry.index;
-	const array = [];
 
-	if ( index !== null ) {
+	if ( index === null ) {
 
-		for ( let i = 0; i < index.count; i ++ ) {
-
-			array.push( index.getX( i ) );
-
-		}
-
-	} else {
-
-		const length = geometry.attributes.position.count;
-
-		for ( let i = 0; i < length; i ++ ) {
-
-			array.push( i );
-
-		}
+		return joinChunks( geometry.attributes.position.count, ( i ) => i );
 
 	}
 
-	return array.join( ', ' );
+	// the array of an attribute with one item per index is the list of the indices
+
+	if ( index.normalized === false && index.count === index.array.length ) {
+
+		return index.array.join( ', ' );
+
+	}
+
+	return joinChunks( index.count, ( i ) => index.getX( i ) );
 
 }
 
@@ -928,42 +964,28 @@ function buildVector3Array( attribute, count ) {
 
 	}
 
-	const array = [];
-
-	for ( let i = 0; i < attribute.count; i ++ ) {
+	return joinChunks( attribute.count, ( i ) => {
 
 		const x = attribute.getX( i );
 		const y = attribute.getY( i );
 		const z = attribute.getZ( i );
 
-		array.push(
-			`(${x.toPrecision( PRECISION )}, ${y.toPrecision(
-				PRECISION
-			)}, ${z.toPrecision( PRECISION )})`
-		);
+		return `(${x.toPrecision( PRECISION )}, ${y.toPrecision( PRECISION )}, ${z.toPrecision( PRECISION )})`;
 
-	}
-
-	return array.join( ', ' );
+	} );
 
 }
 
 function buildVector2Array( attribute ) {
 
-	const array = [];
-
-	for ( let i = 0; i < attribute.count; i ++ ) {
+	return joinChunks( attribute.count, ( i ) => {
 
 		const x = attribute.getX( i );
 		const y = attribute.getY( i );
 
-		array.push(
-			`(${x.toPrecision( PRECISION )}, ${1 - y.toPrecision( PRECISION )})`
-		);
+		return `(${x.toPrecision( PRECISION )}, ${1 - y.toPrecision( PRECISION )})`;
 
-	}
-
-	return array.join( ', ' );
+	} );
 
 }
 
