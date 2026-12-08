@@ -1,0 +1,57 @@
+name: Build Custom THREE.js
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: three-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout dev branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: "true"
+        run: npm ci
+
+      - name: Compile THREE.js
+        run: npm run build
+
+      - name: Verify compiled bundles
+        run: |
+          test -s build/three.module.js
+          test -s build/three.cjs
+          test -s build/three.webgpu.js
+          test -s build/three.tsl.js
+
+      - name: Commit compiled bundles
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add build/
+
+          if git diff --cached --quiet; then
+            echo "Compiled bundles are already up to date."
+          else
+            git commit -m "build: regenerate custom THREE.js bundles"
+            git push origin HEAD:dev
+          fi
