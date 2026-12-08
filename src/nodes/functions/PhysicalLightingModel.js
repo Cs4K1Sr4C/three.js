@@ -440,6 +440,14 @@ class PhysicalLightingModel extends LightingModel {
 		this.clearcoatSpecularIndirect = null;
 
 		/**
+		 * The share of the light of the base that is not reflected by the clear coat.
+		 *
+		 * @type {?Node<vec3>}
+		 * @default null
+		 */
+		this.clearcoatTransmittance = null;
+
+		/**
 		 * The sheen specular direct.
 		 *
 		 * @type {?Node}
@@ -941,6 +949,40 @@ class PhysicalLightingModel extends LightingModel {
 
 		if ( this.clearcoat === true ) {
 
+			const clearcoatLight = outgoingLight.mul( this._getClearcoatTransmittance() ).add( this.clearcoatSpecularDirect.add( this.clearcoatSpecularIndirect ).mul( clearcoat ) );
+
+			outgoingLight.assign( clearcoatLight );
+
+		}
+
+	}
+
+	/**
+	 * The emissive light of the base is covered by the clearcoat layer like the other light of the base
+	 * (the outgoing light of meshphysical.glsl.js contains the emissive light when the clearcoat is applied).
+	 *
+	 * @param {Node<vec3>} emissiveNode - The emissive light of the base.
+	 * @return {Node<vec3>} The emissive light that leaves the clearcoat layer.
+	 */
+	finishEmissive( emissiveNode ) {
+
+		if ( this.clearcoat !== true ) return emissiveNode;
+
+		return emissiveNode.mul( this._getClearcoatTransmittance() );
+
+	}
+
+	/**
+	 * Returns the share of the light of the base that is not reflected by the clearcoat layer. It is
+	 * computed once and used for the outgoing light and for the emissive light.
+	 *
+	 * @private
+	 * @return {Node<vec3>} The share of the light.
+	 */
+	_getClearcoatTransmittance() {
+
+		if ( this.clearcoatTransmittance === null ) {
+
 			const dotNVcc = clearcoatNormalView.dot( positionViewDirection ).clamp();
 
 			const Fcc = F_Schlick( {
@@ -949,11 +991,11 @@ class PhysicalLightingModel extends LightingModel {
 				f90: clearcoatF90
 			} );
 
-			const clearcoatLight = outgoingLight.mul( clearcoat.mul( Fcc ).oneMinus() ).add( this.clearcoatSpecularDirect.add( this.clearcoatSpecularIndirect ).mul( clearcoat ) );
-
-			outgoingLight.assign( clearcoatLight );
+			this.clearcoatTransmittance = clearcoat.mul( Fcc ).oneMinus().toVar( 'clearcoatTransmittance' );
 
 		}
+
+		return this.clearcoatTransmittance;
 
 	}
 
