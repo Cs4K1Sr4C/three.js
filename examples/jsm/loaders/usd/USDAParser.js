@@ -200,15 +200,8 @@ class USDAParser {
 						const rhs = trimmed.slice( eqIdx + 1 ).trim();
 
 						// Count brackets in the value part
-						let openBrackets = 0;
-						let closeBrackets = 0;
-
-						for ( const ch of rhs ) {
-
-							if ( ch === '[' ) openBrackets ++;
-							else if ( ch === ']' ) closeBrackets ++;
-
-						}
+						const openBrackets = this._countCharacter( rhs, '[' );
+						const closeBrackets = this._countCharacter( rhs, ']' );
 
 						if ( openBrackets > closeBrackets ) {
 
@@ -236,6 +229,9 @@ class USDAParser {
 	}
 
 	_stripBlockComments( text ) {
+
+		// Most files have none, and then the text is not copied
+		if ( text.indexOf( '/*' ) === - 1 ) return text;
 
 		// Iteratively remove /* ... */ comments without regex backtracking.
 		// Strings are copied as is since they may contain /* (e.g. path expressions)
@@ -346,7 +342,26 @@ class USDAParser {
 
 	}
 
+	_countCharacter( text, character ) {
+
+		let count = 0;
+		let index = text.indexOf( character );
+
+		while ( index !== - 1 ) {
+
+			count ++;
+			index = text.indexOf( character, index + 1 );
+
+		}
+
+		return count;
+
+	}
+
 	_stripInlineComment( line ) {
+
+		// A line without # has no comment, and the line of a large array can have megabytes
+		if ( line.indexOf( '#' ) === - 1 ) return line;
 
 		// Don't strip if line starts with #usda
 		if ( line.trim().startsWith( '#usda' ) ) return line;
