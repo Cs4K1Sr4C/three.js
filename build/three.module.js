@@ -231,6 +231,10 @@ function WebGLAttributes( gl ) {
 
 			gl.deleteBuffer( data.buffer );
 
+			// the binding states recognize the deleted buffer of a record they hold
+
+			data.buffer = null;
+
 			buffers.delete( attribute );
 
 		}
@@ -1332,9 +1336,14 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 	let planeMesh;
 	let boxMesh;
 
-	let currentBackground = null;
+	let currentBackgroundId = -1;
 	let currentBackgroundVersion = 0;
 	let currentTonemapping = null;
+
+	// ids of the scenes that put a texture into the background meshes, so that no scene is kept alive
+
+	let boxSceneId = -1;
+	let planeSceneId = -1;
 
 	function getBackground( scene ) {
 
@@ -1397,6 +1406,24 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 		const background = getBackground( scene );
 
+		// the scene that stops drawing its background releases the texture of the mesh, other roots do not:
+		// PMREMGenerator and CubeCamera render their own roots in the middle of a frame, before the mesh is drawn
+
+		if ( scene.id === boxSceneId && ! ( background && background.isCubeTexture ) ) {
+
+			boxMesh.material.uniforms.envMap.value = null;
+			renderer.properties.get( boxMesh.material ).envMap = null;
+			boxSceneId = -1;
+
+		}
+
+		if ( scene.id === planeSceneId && ! ( background && background.isTexture && ! background.isCubeTexture ) ) {
+
+			planeMesh.material.uniforms.t2D.value = null;
+			planeSceneId = -1;
+
+		}
+
 		if ( background && background.isCubeTexture ) {
 
 			if ( boxMesh === undefined ) {
@@ -1442,6 +1469,8 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 
 			boxMesh.material.uniforms.envMap.value = background;
+			renderer.properties.get( boxMesh.material ).envMap = background; // what getProgram() stores, so that the release above does not make it look for a program again
+			boxSceneId = scene.id;
 			boxMesh.material.uniforms.backgroundBlurriness.value = scene.backgroundBlurriness;
 			boxMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
 
@@ -1458,13 +1487,13 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 			boxMesh.material.toneMapped = ColorManagement.getTransfer( background.colorSpace ) !== SRGBTransfer;
 
-			if ( currentBackground !== background ||
+			if ( currentBackgroundId !== background.id ||
 				currentBackgroundVersion !== background.version ||
 				currentTonemapping !== renderer.toneMapping ) {
 
 				boxMesh.material.needsUpdate = true;
 
-				currentBackground = background;
+				currentBackgroundId = background.id;
 				currentBackgroundVersion = background.version;
 				currentTonemapping = renderer.toneMapping;
 
@@ -1512,6 +1541,7 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 			}
 
 			planeMesh.material.uniforms.t2D.value = background;
+			planeSceneId = scene.id;
 			planeMesh.material.uniforms.backgroundIntensity.value = scene.backgroundIntensity;
 			planeMesh.material.toneMapped = ColorManagement.getTransfer( background.colorSpace ) !== SRGBTransfer;
 
@@ -1523,13 +1553,13 @@ function WebGLBackground( renderer, environments, state, objects, alpha, premult
 
 			planeMesh.material.uniforms.uvTransform.value.copy( background.matrix );
 
-			if ( currentBackground !== background ||
+			if ( currentBackgroundId !== background.id ||
 				currentBackgroundVersion !== background.version ||
 				currentTonemapping !== renderer.toneMapping ) {
 
 				planeMesh.material.needsUpdate = true;
 
-				currentBackground = background;
+				currentBackgroundId = background.id;
 				currentBackgroundVersion = background.version;
 				currentTonemapping = renderer.toneMapping;
 
@@ -1630,15 +1660,15 @@ function WebGLBindingStates( gl, attributes ) {
 
 		}
 
-		updateBuffers = needsUpdate( object, geometry, program, index );
-
-		if ( updateBuffers ) saveCache( object, geometry, program, index );
-
 		if ( index !== null ) {
 
 			attributes.update( index, gl.ELEMENT_ARRAY_BUFFER );
 
 		}
+
+		updateBuffers = needsUpdate( object, geometry, program, index );
+
+		if ( updateBuffers ) saveCache( object, geometry, program, index );
 
 		if ( updateBuffers || forceUpdate ) {
 
@@ -1669,6 +1699,10 @@ function WebGLBindingStates( gl, attributes ) {
 	}
 
 	function deleteVertexArrayObject( vao ) {
+
+		// the current state keeps the attributes and the index of the last drawn geometry alive
+
+		if ( currentState.object === vao ) reset();
 
 		return gl.deleteVertexArray( vao );
 
@@ -1747,7 +1781,8 @@ function WebGLBindingStates( gl, attributes ) {
 			attributeDivisors: attributeDivisors,
 			object: vao,
 			attributes: {},
-			index: null
+			index: null,
+			indexRecord: null
 
 		};
 
@@ -1784,6 +1819,12 @@ function WebGLBindingStates( gl, attributes ) {
 
 				if ( geometryAttribute && cachedAttribute.data !== geometryAttribute.data ) return true;
 
+				// the buffer was deleted, e.g. with a geometry that shares the attribute
+
+				const record = cachedAttribute.record;
+
+				if ( record !== undefined && record.buffer === null ) return true;
+
 				attributesNum ++;
 
 			}
@@ -1794,6 +1835,8 @@ function WebGLBindingStates( gl, attributes ) {
 
 		if ( currentState.index !== index ) return true;
 
+		if ( currentState.indexRecord !== null && currentState.indexRecord.buffer === null ) return true;
+
 		return false;
 
 	}
@@ -1801,7 +1844,7 @@ function WebGLBindingStates( gl, attributes ) {
 	function saveCache( object, geometry, program, index ) {
 
 		const cache = {};
-		const attributes = geometry.attributes;
+		const geometryAttributes = geometry.attributes;
 		let attributesNum = 0;
 
 		const programAttributes = program.getAttributes();
@@ -1812,7 +1855,7 @@ function WebGLBindingStates( gl, attributes ) {
 
 			if ( programAttribute.location >= 0 ) {
 
-				let attribute = attributes[ name ];
+				let attribute = geometryAttributes[ name ];
 
 				if ( attribute === undefined ) {
 
@@ -1830,6 +1873,8 @@ function WebGLBindingStates( gl, attributes ) {
 
 				}
 
+				if ( attribute ) data.record = attributes.get( attribute );
+
 				cache[ name ] = data;
 
 				attributesNum ++;
@@ -1842,6 +1887,7 @@ function WebGLBindingStates( gl, attributes ) {
 		currentState.attributesNum = attributesNum;
 
 		currentState.index = index;
+		currentState.indexRecord = ( index !== null ) ? attributes.get( index ) : null;
 
 	}
 
@@ -3173,6 +3219,10 @@ class PMREMGenerator {
 
 		this._renderCube( this._getSourceTarget(), 0, material );
 
+		// the generator lives as long as the renderer, it must not keep the last source texture
+
+		material.uniforms.envMap.value = null;
+
 	}
 
 	/**
@@ -3651,6 +3701,8 @@ function WebGLEnvironments( renderer ) {
 
 					if ( pmremGenerator === null ) pmremGenerator = new PMREMGenerator( renderer );
 
+					if ( renderTarget === undefined ) addPMREMDisposeListener( texture );
+
 					renderTarget = isEquirectMap ? pmremGenerator.fromEquirectangular( texture, renderTarget ) : pmremGenerator.fromCubemap( texture, renderTarget );
 					renderTarget.texture.pmremVersion = texture.pmremVersion;
 
@@ -3677,7 +3729,7 @@ function WebGLEnvironments( renderer ) {
 
 							pmremMaps.set( texture, renderTarget );
 
-							texture.addEventListener( 'dispose', onPMREMDispose );
+							addPMREMDisposeListener( texture );
 
 							return renderTarget.texture;
 
@@ -3749,18 +3801,38 @@ function WebGLEnvironments( renderer ) {
 
 	}
 
+	function addPMREMDisposeListener( texture ) {
+
+		texture.addEventListener( 'dispose', onPMREMDispose );
+
+		// the render target of a render target texture is disposed instead of the texture
+
+		if ( texture.renderTarget !== null ) texture.renderTarget.addEventListener( 'dispose', onPMREMDispose );
+
+	}
+
 	function onPMREMDispose( event ) {
 
-		const texture = event.target;
+		const target = event.target;
 
-		texture.removeEventListener( 'dispose', onPMREMDispose );
+		target.removeEventListener( 'dispose', onPMREMDispose );
 
-		const pmrem = pmremMaps.get( texture );
+		// the event comes from a texture, or from the render target of render target textures
 
-		if ( pmrem !== undefined ) {
+		const textures = target.isTexture === true ? [ target ] : target.textures;
 
-			pmremMaps.delete( texture );
-			pmrem.dispose();
+		for ( const texture of textures ) {
+
+			const pmrem = pmremMaps.get( texture );
+
+			if ( pmrem !== undefined ) {
+
+				texture.removeEventListener( 'dispose', onPMREMDispose );
+
+				pmremMaps.delete( texture );
+				pmrem.dispose();
+
+			}
 
 		}
 
@@ -8856,6 +8928,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		_distanceMaterial = new MeshDistanceMaterial(),
 
 		_materialCache = {},
+		_shadowMaterials = [ _depthMaterial, _distanceMaterial ],
 
 		_maxTextureSize = capabilities.maxTextureSize;
 
@@ -9188,6 +9261,12 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 		scope.needsUpdate = false;
 
+		for ( let i = 0, l = _shadowMaterials.length; i < l; i ++ ) {
+
+			releaseMaterial( _shadowMaterials[ i ] );
+
+		}
+
 		renderer.setRenderTarget( currentRenderTarget, activeCubeFace, activeMipmapLevel );
 
 	};
@@ -9279,6 +9358,7 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 
 					cachedMaterial = result.clone();
 					materialsForVariant[ keyB ] = cachedMaterial;
+					_shadowMaterials.push( cachedMaterial );
 					material.addEventListener( 'dispose', onMaterialDispose );
 
 				}
@@ -9325,6 +9405,33 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 		}
 
 		return result;
+
+	}
+
+	// The materials keep what they have been set up with for the last caster. They belong to the renderer,
+	// so release the textures, the clipping planes and the light, which holds the whole scene.
+
+	function releaseMaterial( material ) {
+
+		material.map = null;
+		material.alphaMap = null;
+		material.displacementMap = null;
+		material.clippingPlanes = null;
+
+		if ( renderer.properties.has( material ) === false ) return;
+
+		const materialProperties = renderer.properties.get( material );
+		const uniforms = materialProperties.uniforms;
+
+		if ( uniforms !== undefined ) {
+
+			uniforms.map.value = null;
+			uniforms.alphaMap.value = null;
+			uniforms.displacementMap.value = null;
+
+		}
+
+		if ( material.isMeshDistanceMaterial === true ) materialProperties.light = null;
 
 	}
 
@@ -9411,6 +9518,8 @@ function WebGLShadowMap( renderer, objects, capabilities ) {
 				const shadowMaterial = cache[ uuid ];
 				shadowMaterial.dispose();
 				delete cache[ uuid ];
+
+				_shadowMaterials.splice( _shadowMaterials.indexOf( shadowMaterial ), 1 );
 
 			}
 

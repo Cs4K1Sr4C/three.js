@@ -1216,10 +1216,10 @@ class Node extends EventDispatcher {
 	}
 
 	/**
-	 * The UUID of the node.
+	 * The UUID of the node. It is generated when it is first read, the node loaders
+	 * assign the one that was stored in the JSON.
 	 *
 	 * @type {string}
-	 * @readonly
 	 */
 	get uuid() {
 
@@ -1230,6 +1230,12 @@ class Node extends EventDispatcher {
 		}
 
 		return this._uuid;
+
+	}
+
+	set uuid( value ) {
+
+		this._uuid = value;
 
 	}
 
@@ -17138,8 +17144,8 @@ const cameraViewport = /*@__PURE__*/ ( Fn( ( { camera, renderer } ) => {
 
 		if ( _cameraViewportBase === null ) {
 
-			// Fallback for single camera
-			_cameraViewportBase = vec4( 0, 0, screenSize.x, screenSize.y ).toConst( 'cameraViewport' );
+			// Fallback for single camera: the viewport of the render, which is a part of the drawing buffer or render target after `setViewport()`
+			_cameraViewportBase = viewport.floor().toConst( 'cameraViewport' );
 
 		}
 
@@ -17191,6 +17197,10 @@ class ModelNode extends Object3DNode {
 		this.object3d = frame.object;
 
 		super.update( frame );
+
+		// the shared nodes below live as long as the module, they must not keep the object of the last update
+
+		this.object3d = null;
 
 	}
 
@@ -19062,7 +19072,7 @@ class TextureNode extends UniformNode {
 		 * The texture value is stored in a private property.
 		 *
 		 * @private
-		 * @type {Texture}
+		 * @type {?Texture}
 		 */
 		this._value = value;
 
@@ -19345,6 +19355,10 @@ class TextureNode extends UniformNode {
 			throw new NodeError( 'THREE.TSL: `texture( value )` function expects a valid instance of THREE.Texture().', this.stackTrace );
 
 		}
+
+		// a node with a reference node reads its texture from there, it must not keep the one it was cloned with
+
+		if ( this.referenceNode !== null ) this._value = null;
 
 		//
 
@@ -20989,7 +21003,9 @@ function resetRendererState( renderer, state ) {
 }
 
 /**
- * Restores the state of the given renderer from the given state object.
+ * Restores the state of the given renderer from the given state object. The state object
+ * does not keep the render target, the MRT and the render object function afterwards,
+ * it is typically reused for the next save and must not hold what the application drops.
  *
  * @private
  * @function
@@ -21014,6 +21030,10 @@ function restoreRendererState( renderer, state ) {
 	renderer.opaque = state.opaque;
 	renderer.transparent = state.transparent;
 	renderer.setScissorTest( state.scissorTest );
+
+	state.renderTarget = null;
+	state.renderObjectFunction = null;
+	state.mrt = null;
 
 }
 
@@ -21063,7 +21083,9 @@ function resetSceneState( scene, state ) {
 }
 
 /**
- * Restores the state of the given scene from the given state object.
+ * Restores the state of the given scene from the given state object. The state object
+ * does not keep the background, the background node and the override material afterwards,
+ * it is typically reused for the next save and must not hold what the application drops.
  *
  * @private
  * @function
@@ -21075,6 +21097,10 @@ function restoreSceneState( scene, state ) {
 	scene.background = state.background;
 	scene.backgroundNode = state.backgroundNode;
 	scene.overrideMaterial = state.overrideMaterial;
+
+	state.background = null;
+	state.backgroundNode = null;
+	state.overrideMaterial = null;
 
 }
 
@@ -22484,6 +22510,44 @@ class MaterialReferenceNode extends ReferenceNode {
 
 	}
 
+	/**
+	 * Makes the node forget the given material if it was the last one that updated the node.
+	 * The material nodes that are used by the built-in material accessors (e.g. `materialColor`)
+	 * are cached per property and shared by all materials and renderers. Without this, the node
+	 * keeps the material of the last rendered object and its texture alive after they are disposed.
+	 *
+	 * @param {Material} material - The material that is no longer rendered.
+	 */
+	release( material ) {
+
+		if ( this.reference !== material ) return;
+
+		this.reference = null;
+
+		if ( this.node !== null && this.node.isTextureNode === true ) this.node.value = null;
+
+	}
+
+	/**
+	 * This method is overwritten since the node type of a texture depends on the texture, and a
+	 * released node has none until it is updated again.
+	 *
+	 * @param {NodeBuilder} builder - The current node builder.
+	 * @return {string} The node type.
+	 */
+	generateNodeType( builder ) {
+
+		if ( this.reference === null ) {
+
+			this.updateReference( builder );
+			this.updateValue();
+
+		}
+
+		return super.generateNodeType( builder );
+
+	}
+
 }
 
 /**
@@ -22724,6 +22788,115 @@ const bentNormalView = /*@__PURE__*/ ( Fn( () => {
 
 } ).once() )();
 
+const _referenceMatrices = /*@__PURE__*/ new WeakMap();
+const _channelFrames = /*@__PURE__*/ new Map();
+const _tangentSpaces = /*@__PURE__*/ new WeakMap();
+
+/**
+ * Returns a uniform node for the texture transform of the map that a material reference node refers to.
+ *
+ * The matrix is read through the reference and not through the texture node behind it. That node holds the map of the
+ * last object whose reference was updated, and the objects update their nodes in the order in which the nodes were built.
+ * A matrix that is built before the reference, as the one of the tangent space is, would follow the map of the object that
+ * was drawn before.
+ *
+ * @private
+ * @param {MaterialReferenceNode} reference - The reference node of the map.
+ * @return {UniformNode<mat3>} The texture transform matrix of the map of the current object.
+ */
+function referenceMatrix( reference ) {
+
+	let matrix = _referenceMatrices.get( reference );
+
+	if ( matrix === undefined ) {
+
+		matrix = uniform( new Matrix3() ).onObjectUpdate( ( frame ) => {
+
+			const texture = reference.getValueFromReference( reference.updateReference( frame ) );
+
+			if ( texture.matrixAutoUpdate === true ) texture.updateMatrix();
+
+			return texture.matrix;
+
+		} );
+
+		_referenceMatrices.set( reference, matrix );
+
+	}
+
+	return matrix;
+
+}
+
+/**
+ * Returns the tangent, the bitangent and the normal of the uv coordinates of a channel in view space. Like `tangentViewFrame`
+ * and `bitangentViewFrame`, which are the ones of the first channel, they are derived from the derivatives of the uv coordinates
+ * and of the position. The frame is built from the normal of the geometry, not from `normalView`, so it is the same in every
+ * sub-build.
+ *
+ * @private
+ * @param {number} channel - The index of the uv channel.
+ * @param {boolean} flatShading - Whether the material is flat shaded, the frame is not turned on the back side then.
+ * @return {Array<Node<vec3>>} The tangent, the bitangent and the normal.
+ */
+function getChannelFrame( channel, flatShading ) {
+
+	const id = channel + ( flatShading ? 'f' : '' );
+
+	let frame = _channelFrames.get( id );
+
+	if ( frame === undefined ) {
+
+		const normal = flatShading ? normalViewGeometry : negateOnBackSide( normalViewGeometry );
+
+		const uvNode = uv$1( channel );
+
+		const q1perp = positionView.dFdy().cross( normal );
+		const q0perp = normal.cross( positionView.dFdx() );
+
+		const st0 = uvNode.dFdx();
+		const st1 = uvNode.dFdy();
+
+		const T = q1perp.mul( st0.x ).add( q0perp.mul( st1.x ) );
+		const B = q1perp.mul( st0.y ).add( q0perp.mul( st1.y ) );
+
+		const det = T.dot( T ).max( B.dot( B ) );
+		const scale = det.equal( 0.0 ).select( 0.0, det.inverseSqrt() );
+
+		let tangent = T.mul( scale ).toVar( 'tangentViewFrame' + id );
+		let bitangent = B.mul( scale ).toVar( 'bitangentViewFrame' + id );
+
+		// like tangentView and bitangentView, the tangent space is turned on the back side
+
+		if ( flatShading === false ) {
+
+			tangent = negateOnBackSide( tangent );
+			bitangent = negateOnBackSide( bitangent );
+
+		}
+
+		frame = [ tangent, bitangent, normal ];
+
+		_channelFrames.set( id, frame );
+
+	}
+
+	return frame;
+
+}
+
+const transformTBN = /*@__PURE__*/ Fn( ( [ matrix, tangentNode, bitangentNode, normalNode ] ) => {
+
+	const tangent = tangentNode.mul( matrix[ 0 ].x ).add( bitangentNode.mul( matrix[ 1 ].x ) ).toVar();
+	const bitangent = tangentNode.mul( matrix[ 0 ].y ).add( bitangentNode.mul( matrix[ 1 ].y ) ).toVar();
+
+	const det = tangent.dot( tangent ).max( bitangent.dot( bitangent ) );
+	const scale = det.equal( 0.0 ).select( 0.0, det.inverseSqrt() );
+
+	return mat3( tangent.mul( scale ), bitangent.mul( scale ), normalNode );
+
+} );
+
 /**
  * This class can be used for applying normals maps to materials.
  *
@@ -22784,6 +22957,68 @@ class NormalMapNode extends Node {
 
 	}
 
+	/**
+	 * Returns the tangent space of the normal map in view space, the matrix with the tangent, the bitangent and the vertex
+	 * normal as columns. With a `tangent` attribute it is the one of the geometry. Without, it is derived from the uv
+	 * coordinates of the map like `WebGLRenderer` does, so it follows the uv channel and the texture transform of the map.
+	 * The result is built for the normal of the geometry, so it has to be evaluated in the `NORMAL` sub-build.
+	 *
+	 * @param {NodeBuilder} builder - The current node builder.
+	 * @return {Node<mat3>} The tangent space matrix in view space.
+	 */
+	getTBN( builder ) {
+
+		let node = this.node;
+		let reference = null;
+
+		if ( node.isMaterialReferenceNode === true ) {
+
+			node.getNodeType( builder ); // creates the texture node behind the reference
+
+			reference = node;
+			node = node.node;
+
+		}
+
+		if ( node.isTextureNode !== true || node.updateMatrix !== true || builder.geometry.hasAttribute( 'tangent' ) === true ) return TBNViewMatrix;
+
+		// the tangent space is shared by everything that is built from the map, it differs by the uv channel and by the flat shading only.
+		// The reference node of a material is shared by all materials and is pointed at the material of the builder when it is built,
+		// which comes after this, so the channel is read from the map of the material that is built, not from the node.
+
+		const texture = reference !== null ? reference.getValueFromReference( reference.material !== null ? reference.material : builder.material ) : node.value;
+		const channel = texture.channel;
+		const flatShading = builder.isFlatShading() === true;
+
+		const key = reference !== null ? reference : node;
+		const id = channel + ( flatShading ? 'f' : '' );
+
+		let tangentSpaces = _tangentSpaces.get( key );
+
+		if ( tangentSpaces === undefined ) {
+
+			tangentSpaces = new Map();
+
+			_tangentSpaces.set( key, tangentSpaces );
+
+		}
+
+		let tangentSpace = tangentSpaces.get( id );
+
+		if ( tangentSpace === undefined ) {
+
+			const frame = channel === 0 ? [ tangentView, bitangentView, normalView ] : getChannelFrame( channel, flatShading );
+
+			tangentSpace = transformTBN( reference !== null ? referenceMatrix( reference ) : textureMatrix( node ), ...frame );
+
+			tangentSpaces.set( id, tangentSpace );
+
+		}
+
+		return tangentSpace;
+
+	}
+
 	setup( builder ) {
 
 		const { normalMapType, scaleNode, unpackNormalMode } = this;
@@ -22838,7 +23073,7 @@ class NormalMapNode extends Node {
 
 		} else if ( normalMapType === TangentSpaceNormalMap ) {
 
-			output = TBNViewMatrix.mul( normalMap ).normalize();
+			output = this.getTBN( builder ).mul( normalMap ).normalize();
 
 		} else {
 
@@ -22871,7 +23106,7 @@ const normalMap = /*@__PURE__*/ nodeProxy( NormalMapNode ).setParameterLength( 1
 const dHdxy_fwd = /*@__PURE__*/ Fn( ( { textureNode, bumpScale } ) => {
 
 	// It's used to preserve the same TextureNode instance
-	const sampleTexture = ( callback ) => textureNode.isolate().context( { getUV: ( texNode ) => callback( texNode.uvNode || uv$1() ), forceUVContext: true } );
+	const sampleTexture = ( callback ) => textureNode.isolate().context( { getUV: ( texNode ) => callback( texNode.uvNode || texNode.getDefaultUV() ), forceUVContext: true } );
 
 	const Hll = float( sampleTexture( ( uvNode ) => uvNode ) );
 
@@ -23032,6 +23267,18 @@ class MaterialNode extends Node {
 	}
 
 	/**
+	 * Makes the cached reference nodes forget the given material. They are shared by all
+	 * materials and renderers, so they must not keep a material alive that is no longer rendered.
+	 *
+	 * @param {Material} material - The material that is no longer rendered.
+	 */
+	static release( material ) {
+
+		for ( const node of _propertyCache.values() ) node.release( material );
+
+	}
+
+	/**
 	 * Returns a cached reference node for the given property and type.
 	 *
 	 * @param {string} property - The name of the material property.
@@ -23124,7 +23371,7 @@ class MaterialNode extends Node {
 
 			if ( material.alphaMap && material.alphaMap.isTexture === true ) {
 
-				node = opacityNode.mul( this.getTexture( 'alpha' ) );
+				node = opacityNode.mul( this.getTexture( 'alpha' ).g );
 
 			} else {
 
@@ -23292,6 +23539,26 @@ class MaterialNode extends Node {
 
 			}
 
+		} else if ( scope === MaterialNode.TBN ) {
+
+			// the tangent space of WebGLRenderer: from the normal map, without one from the clearcoat normal map, else from the first uv channel
+
+			if ( material.normalMap ) {
+
+				node = normalMap( this.getTexture( 'normal' ) ).getTBN( builder );
+
+			} else if ( material.clearcoatNormalMap ) {
+
+				node = normalMap( this.getTexture( 'clearcoatNormal' ) ).getTBN( builder );
+
+			} else {
+
+				node = TBNViewMatrix;
+
+			}
+
+			node = subBuild( node, 'NORMAL', 'mat3' );
+
 		} else if ( scope === MaterialNode.SHEEN ) {
 
 			const sheenNode = this.getColor( 'sheenColor' ).mul( this.getFloat( 'sheen' ) ); // Move this mul() to CPU
@@ -23334,6 +23601,20 @@ class MaterialNode extends Node {
 			} else {
 
 				node = materialAnisotropyVector;
+
+			}
+
+		} else if ( scope === MaterialNode.IRIDESCENCE ) {
+
+			const iridescenceNode = this.getFloat( scope );
+
+			if ( material.iridescenceMap && material.iridescenceMap.isTexture === true ) {
+
+				node = iridescenceNode.mul( this.getTexture( scope ).r );
+
+			} else {
+
+				node = iridescenceNode;
 
 			}
 
@@ -23443,6 +23724,7 @@ MaterialNode.NORMAL = 'normal';
 MaterialNode.CLEARCOAT = 'clearcoat';
 MaterialNode.CLEARCOAT_ROUGHNESS = 'clearcoatRoughness';
 MaterialNode.CLEARCOAT_NORMAL = 'clearcoatNormal';
+MaterialNode.TBN = 'tbn';
 MaterialNode.EMISSIVE = 'emissive';
 MaterialNode.ROTATION = 'rotation';
 MaterialNode.SHEEN = 'sheen';
@@ -23503,7 +23785,7 @@ const materialEmissive = /*@__PURE__*/ nodeImmutable( MaterialNode, MaterialNode
 
 /**
  * TSL object that represents the opacity of the current material.
- * The value is composed via `opacity` * `alphaMap`.
+ * The value is composed via `opacity` * `alphaMap.g`.
  *
  * @tsl
  * @type {Node<float>}
@@ -23617,6 +23899,17 @@ const materialClearcoatRoughness = /*@__PURE__*/ nodeImmutable( MaterialNode, Ma
  * @type {Node<vec3>}
  */
 const materialClearcoatNormal = /*@__PURE__*/ nodeImmutable( MaterialNode, MaterialNode.CLEARCOAT_NORMAL );
+
+/**
+ * TSL object that represents the tangent space of the current material in view space, the matrix with the tangent,
+ * the bitangent and the vertex normal as columns. It is the one of the `normalMap`, or of the `clearcoatNormalMap`
+ * if there is no `normalMap`, otherwise {@link TBNViewMatrix}. It is evaluated for the vertex normal, so it does
+ * not follow the normal or bump mapping.
+ *
+ * @tsl
+ * @type {Node<mat3>}
+ */
+const materialTBN = /*@__PURE__*/ nodeImmutable( MaterialNode, MaterialNode.TBN );
 
 /**
  * TSL object that represents the rotation of the current sprite material.
@@ -28786,7 +29079,7 @@ class NodeMaterial extends Material {
 
 			} else {
 
-				diffuseColor.a.lessThanEqual( alphaTestNode ).discard();
+				diffuseColor.a.lessThan( alphaTestNode ).discard();
 
 			}
 
@@ -28998,9 +29291,11 @@ class NodeMaterial extends Material {
 
 		let outgoingLightNode = this.setupOutgoingLight( builder );
 
+		let lightingModel = null;
+
 		if ( lightsNode && ( materialLightings.length > 0 || lightsNode.hasLights !== false ) ) {
 
-			const lightingModel = this.setupLightingModel( builder ) || null;
+			lightingModel = this.setupLightingModel( builder ) || null;
 
 			outgoingLightNode = lightingContext( lightsNode, lightingModel, materialLightings, backdropNode, backdropAlphaNode );
 
@@ -29016,7 +29311,11 @@ class NodeMaterial extends Material {
 
 			emissive.assign( vec3( emissiveNode ? emissiveNode : materialEmissive ) );
 
-			outgoingLightNode = outgoingLightNode.add( emissive );
+			// the layers of the lighting model on top of the base, like the clearcoat, cover the emissive light too ( also in a scene without lights )
+
+			if ( lightingModel === null && lightsNode ) lightingModel = this.setupLightingModel( builder ) || null;
+
+			outgoingLightNode = outgoingLightNode.add( lightingModel !== null ? lightingModel.finishEmissive( emissive, builder ) : emissive );
 
 		}
 
@@ -29719,6 +30018,8 @@ class RTTNode extends TextureNode {
 
 		if ( this.renderTarget !== null ) this.renderTarget.dispose();
 		if ( this._quadMesh !== null ) this._quadMesh.material.dispose();
+
+		this.textureNeedsUpdate = true; // the content is gone, draw it again when the node is rendered again
 
 		super.dispose();
 
@@ -36242,6 +36543,7 @@ const _getShadowMaterial = ( light ) => {
 		material = new NodeMaterial();
 		material.colorNode = vec4( 0, 0, 0, 1 );
 		material.isShadowPassMaterial = true; // Use to avoid other overrideMaterial override material.colorNode unintentionally when using material.shadowNode
+		material.isPointShadowPassMaterial = light.isPointLight === true;
 		material.name = 'ShadowMaterial';
 		material.blending = NoBlending;
 		material.fog = false;
@@ -36294,7 +36596,7 @@ const _getShadowRenderObjectFunction = ( renderer, shadow, shadowType ) => {
 
 		renderObjectFunction = ( object, scene, _camera, geometry, material, group, lightsNode, clippingContext, passId ) => {
 
-			if ( object.castShadow === true || ( object.receiveShadow && shadowType === VSMShadowMap ) ) {
+			if ( object.castShadow === true || ( object.receiveShadow && shadowType === VSMShadowMap && shadow.isPointLightShadow !== true ) ) {
 
 				object.onBeforeShadow( renderer, object, _camera, shadow.camera, geometry, scene.overrideMaterial, group );
 
@@ -36362,22 +36664,23 @@ class ShadowBaseNode extends Node {
 		this.shadow = shadow;
 
 		/**
-		 * A Weak Map holding the current frame ID per camera. Used
-		 * to control the update of shadow maps.
+		 * A Weak Map holding the ID of the outermost render call per camera
+		 * that has updated the shadow map. Used to control the update of
+		 * shadow maps.
 		 *
 		 * @type {WeakMap<Camera,number>}
 		 * @private
 		 */
-		this._cameraFrameId = new WeakMap();
+		this._cameraRenderId = new WeakMap();
 
 		/**
 		 * Describes the render call that last updated the shadow map. Used
 		 * to share the shadow map with render calls nested in that one.
 		 *
-		 * @type {{frameId: number, callDepth: number, sceneId: number, layersMask: number}}
+		 * @type {{renderId: number, callDepth: number, sceneId: number, layersMask: number}}
 		 * @private
 		 */
-		this._lastUpdate = { frameId: -1, callDepth: 0, sceneId: -1, layersMask: 0 };
+		this._lastUpdate = { renderId: -1, callDepth: 0, sceneId: -1, layersMask: 0 };
 
 		/**
 		 * Overwritten since shadows are updated by default per render.
@@ -36463,22 +36766,26 @@ class ShadowBaseNode extends Node {
 
 	/**
 	 * Returns `true` if the shadow map must be rendered for the given frame. The shadow
-	 * map is rendered once per camera and frame. Renders nested in the one that has
-	 * updated the shadow map in the current frame share it.
+	 * map is rendered once per camera and render call. Renders nested in the one that has
+	 * updated the shadow map share it. A render call that is not nested in another one,
+	 * renders the shadow map again, even if an earlier render call has updated it in the
+	 * same animation frame, since the scene might have changed in between.
 	 *
 	 * @param {NodeFrame} frame - A reference to the current node frame.
 	 * @return {boolean} Whether the shadow map must be rendered.
 	 */
 	needsRefresh( frame ) {
 
-		const { frameId, camera, scene } = frame;
+		const { camera, scene } = frame;
 
-		if ( this._cameraFrameId.get( camera ) === frameId ) return false;
+		const renderId = frame.renderer._outermostRenderId;
+
+		if ( this._cameraRenderId.get( camera ) === renderId ) return false;
 
 		const lastUpdate = this._lastUpdate;
 
 		const hasMatchingShadows =
-			lastUpdate.frameId === frameId &&
+			lastUpdate.renderId === renderId &&
 			lastUpdate.sceneId === scene.id &&
 			lastUpdate.layersMask === camera.layers.mask;
 
@@ -36507,7 +36814,7 @@ class ShadowBaseNode extends Node {
 
 			needsUpdate = this.needsRefresh( frame );
 
-			this._cameraFrameId.set( frame.camera, frame.frameId );
+			this._cameraRenderId.set( frame.camera, frame.renderer._outermostRenderId );
 
 		}
 
@@ -36515,7 +36822,7 @@ class ShadowBaseNode extends Node {
 
 			const lastUpdate = this._lastUpdate;
 
-			lastUpdate.frameId = frame.frameId;
+			lastUpdate.renderId = frame.renderer._outermostRenderId;
 			lastUpdate.callDepth = frame.renderer._callDepth;
 			lastUpdate.sceneId = frame.scene.id;
 			lastUpdate.layersMask = frame.camera.layers.mask;
@@ -37403,6 +37710,10 @@ class ShadowNode extends ShadowBaseNode {
 		_quadMesh.material = this.vsmMaterialHorizontal;
 		_quadMesh.render( renderer );
 
+		// the quad is shared by all shadow nodes, it must not keep the material of this pass
+
+		_quadMesh.material = null;
+
 	}
 
 	/**
@@ -37757,12 +38068,9 @@ class PointShadowNode extends ShadowNode {
 
 		//
 
-		const previousAutoClear = renderer.autoClear;
-
 		const previousClearColor = renderer.getClearColor( _clearColor$1 );
 		const previousClearAlpha = renderer.getClearAlpha();
 
-		renderer.autoClear = false;
 		renderer.setClearColor( shadow.clearColor, shadow.clearAlpha );
 
 		// Render each cube face
@@ -37770,7 +38078,6 @@ class PointShadowNode extends ShadowNode {
 
 			// Set render target to the specific cube face
 			renderer.setRenderTarget( shadowMap, face );
-			renderer.clear();
 
 			// Update shadow camera matrices for this face
 
@@ -37811,7 +38118,6 @@ class PointShadowNode extends ShadowNode {
 
 		//
 
-		renderer.autoClear = previousAutoClear;
 		renderer.setClearColor( previousClearColor, previousClearAlpha );
 
 	}
@@ -39001,6 +39307,10 @@ class PMREMGenerator {
 
 		this._renderCube( this._getSourceTarget(), 0, material );
 
+		// the generator lives as long as the renderer, it must not keep the last source texture
+
+		_uniformsMap.get( material ).envMap.value = null;
+
 	}
 
 	/**
@@ -39261,9 +39571,15 @@ function _getPMREMFromTexture( texture, renderer, generator ) {
 
 		if ( cache.has( texture ) === false ) {
 
+			// the render target of a render target texture is disposed instead of the texture
+
+			const sourceTarget = texture.renderTarget;
+
 			const onDispose = () => {
 
 				texture.removeEventListener( 'dispose', onDispose );
+
+				if ( sourceTarget !== null ) sourceTarget.removeEventListener( 'dispose', onDispose );
 
 				const pmrem = cache.get( texture );
 
@@ -39278,6 +39594,8 @@ function _getPMREMFromTexture( texture, renderer, generator ) {
 			};
 
 			texture.addEventListener( 'dispose', onDispose );
+
+			if ( sourceTarget !== null ) sourceTarget.addEventListener( 'dispose', onDispose );
 
 		}
 
@@ -39377,13 +39695,32 @@ class PMREMNode extends Node {
 		this.levelNode = levelNode;
 
 		/**
-		 * Reference to a PMREM generator.
+		 * Reference to a PMREM generator that every renderer uses. If it is `null`,
+		 * every renderer uses a generator of its own, see `_generators`.
 		 *
 		 * @private
 		 * @type {?PMREMGenerator}
 		 * @default null
 		 */
 		this._generator = null;
+
+		/**
+		 * The PMREM generators of the renderers that use this node. A generator
+		 * keeps its renderer alive, so the renderer is the key of a weak map, not
+		 * a node of the application that keeps the first renderer it has seen.
+		 *
+		 * @private
+		 * @type {WeakMap<Renderer, PMREMGenerator>}
+		 */
+		this._generators = new WeakMap();
+
+		/**
+		 * Weak references to the generators in `_generators` to dispose them with the node.
+		 *
+		 * @private
+		 * @type {Array<WeakRef<PMREMGenerator>>}
+		 */
+		this._generatorReferences = [];
 
 		const defaultTexture = new CubeTexture();
 		defaultTexture.isRenderTargetTexture = true;
@@ -39455,38 +39792,51 @@ class PMREMNode extends Node {
 
 	}
 
+	/**
+	 * Returns the PMREM generator for the given renderer. A generator renders with
+	 * the renderer it was created for, so the renderers do not share one.
+	 *
+	 * @private
+	 * @param {Renderer} renderer - The renderer.
+	 * @return {PMREMGenerator} The PMREM generator.
+	 */
+	_getGenerator( renderer ) {
+
+		if ( this._generator !== null ) return this._generator;
+
+		let generator = this._generators.get( renderer );
+
+		if ( generator === undefined ) {
+
+			generator = new PMREMGenerator( renderer );
+
+			this._generators.set( renderer, generator );
+
+			// forget the generators of the renderers that have been garbage collected
+
+			this._generatorReferences = this._generatorReferences.filter( ( reference ) => reference.deref() !== undefined );
+			this._generatorReferences.push( new WeakRef( generator ) );
+
+		}
+
+		return generator;
+
+	}
+
 	updateBefore( frame ) {
 
-		let pmrem = this._pmrem;
-
-		const pmremVersion = pmrem ? pmrem.pmremVersion : -1;
+		const renderer = frame.renderer;
 		const texture = this._value;
 
-		if ( pmremVersion !== texture.pmremVersion ) {
+		// a PMREM belongs to the renderer that has created it, a shared node uses the one of the renderer that updates it
 
-			if ( texture.isPMREMTexture === true ) {
+		const pmrem = texture.isPMREMTexture === true ? texture : _getPMREMFromTexture( texture, renderer, this._getGenerator( renderer ) );
 
-				pmrem = texture;
+		if ( pmrem !== null && pmrem !== this._pmrem ) {
 
-			} else {
+			this._pmrem = pmrem;
 
-				if ( this._generator === null ) {
-
-					this._generator = new PMREMGenerator( frame.renderer );
-
-				}
-
-				pmrem = _getPMREMFromTexture( texture, frame.renderer, this._generator );
-
-			}
-
-			if ( pmrem !== null ) {
-
-				this._pmrem = pmrem;
-
-				this.updateFromTexture( pmrem );
-
-			}
+			this.updateFromTexture( pmrem );
 
 		}
 
@@ -39527,6 +39877,14 @@ class PMREMNode extends Node {
 		super.dispose();
 
 		if ( this._generator !== null ) this._generator.dispose();
+
+		for ( const reference of this._generatorReferences ) {
+
+			const generator = reference.deref();
+
+			if ( generator !== undefined ) generator.dispose();
+
+		}
 
 	}
 
@@ -42312,6 +42670,7 @@ var Three_Nodes = /*#__PURE__*/Object.freeze({
 	materialSpecularColor: materialSpecularColor,
 	materialSpecularIntensity: materialSpecularIntensity,
 	materialSpecularStrength: materialSpecularStrength,
+	materialTBN: materialTBN,
 	materialThickness: materialThickness,
 	materialTransmission: materialTransmission,
 	max: max,
@@ -42667,4 +43026,4 @@ var Three_Nodes = /*#__PURE__*/Object.freeze({
 	xor: xor
 });
 
-export { AONode, AnalyticLightNode, ArrayElementNode, ArrayNode, AssignNode, AtomicFunctionNode, AttributeNode, BRDF_EON, BRDF_GGX, BRDF_Lambert, BRDF_Sheen, BarrierNode, BasicPointShadowFilter, BasicShadowFilter, BitcastNode, BitcountNode, BlendMode, Break, BufferAttributeNode, BufferNode, BuiltinNode, BumpMapNode, BypassNode, ChainMap, ClippingNode, CodeNode, Color4, ColorSpaceNode, ComputeBuiltinNode, ComputeNode, ConditionalNode, Const, ConstNode, ContextNode, Continue, ConvertNode, CubeRenderTarget, CubeTextureNode, DFGLUT, D_GGX, D_GGX_Anisotropic, DebugNode, DeferredNode, Discard, EON_DirectionalAlbedo, EPSILON, EnvironmentBRDF, EnvironmentBRDF_MultiScattering, EventNode, ExpressionNode, F_Schlick, FlipNode, Fn, FrontFacingNode, FunctionCallNode, FunctionNode, FunctionOverloadingNode, HALF_PI, INFINITY, If, IndexNode, InputNode, InspectorBase, InspectorNode, IrradianceNode, IsolateNode, JoinNode, LTC_Evaluate, LTC_Evaluate_Volume, LTC_Uv, LightingContextNode, LightingNode, LightsNode, Loop, LoopNode, MRTNode, MaterialNode, MaterialReferenceNode, MathNode, MaxMipLevelNode, MemberNode, ModelNode, Node, NodeAccess, NodeError, NodeMaterial, NodeMaterialObserver, NodeShaderStage, NodeType, NodeUpdateType, NodeUtils, NormalMapNode, Object3DNode, OnAfterObjectUpdate, OnAfterRenderPipeline, OnBeforeFrameUpdate, OnBeforeMaterialUpdate, OnBeforeObjectUpdate, OnBeforeRenderPipeline, OnFrameUpdate, OnMaterialUpdate, OnObjectUpdate, OperatorNode, OutputStructNode, OverrideContextNode, PCFShadowFilter, PI, PI2, PMREMGenerator, PMREMNode, PackFloatNode, Packed4x8IntegerNode, ParameterNode, PassNode, PointLightNode, PointShadowFilter, PointShadowNode, PointUVNode, PropertyNode, QuadMesh, RTTNode, RangeNode, ReferenceAttributeNode, ReferenceBaseNode, ReferenceNode, ReflectorNode, RenderOutputNode, RendererReferenceNode, RendererUtils, Return, RotateNode, SampleNode, Schlick_to_F0, SetNode, ShaderNode, ShadowBaseNode, ShadowNode, SplitNode, Stack, StackNode, StackTrace, StorageBufferAttribute, StorageBufferNode, StorageInstancedBufferAttribute, StorageStructNode, StorageTexture3DNode, StorageTextureNode, StructNode, StructTypeNode, SubBuildNode, SubgroupFunctionNode, Switch, TBNViewMatrix, TWO_PI, Texture3DNode, TextureNode, TextureSizeNode, Three_Nodes, ToneMappingNode, ToonOutlinePassNode, UniformArrayNode, UniformGroupNode, UniformNode, UnpackFloatNode, UserDataNode, VSMShadowFilter, V_GGX_SmithCorrelated, V_GGX_SmithCorrelated_Anisotropic, Var, VarNode, VaryingNode, VelocityNode, VertexColorNode, ViewportDepthNode, ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode, WorkgroupInfoNode, abs, acesFilmicToneMapping, acos, acosh, add, addMethodChaining, addNodeElement, agxToneMapping, all, alphaT, ambientOcclusion, and, anisotropy, anisotropyB, anisotropyT, any, array, asin, asinh, assign, atan, atanh, atomicAdd, atomicAnd, atomicExchange, atomicFunc, atomicLoad, atomicMax, atomicMin, atomicOr, atomicStore, atomicSub, atomicXor, attenuationColor, attenuationDistance, attribute, attributeArray, backgroundBlurriness, backgroundIntensity, backgroundRotation, batch, batchColor, batchIndirectIndex, bentNormalView, billboarding, bitAnd, bitNot, bitOr, bitXor, bitangentGeometry, bitangentLocal, bitangentView, bitangentViewFrame, bitangentWorld, bitcast, blendBurn, blendColor, blendDodge, blendOverlay, blendScreen, bool, buffer, bufferAttribute, builtin, builtinAOContext, builtinIndirectDiffuseContext, builtinIndirectSpecularContext, builtinShadowContext, bumpMap, bvec2, bvec3, bvec4, bypass, cache, call, cameraFar, cameraIndex, cameraNear, cameraNormalMatrix, cameraPosition, cameraProjectionMatrix, cameraProjectionMatrixInverse, cameraViewMatrix, cameraViewport, cameraWorldMatrix, cbrt, cdl, ceil, checker, cineonToneMapping, clamp, clearcoat, clearcoatNormalView, clearcoatRoughness, clipSpace, clipping, clippingAlpha, code, color, colorSpaceToWorking, colorToDirection, compute, computeKernel, computeSkinning, context, convert, convertColorSpace, convertToTexture, cos, cosh, countLeadingZeros, countOneBits, countTrailingZeros, cross, cubeTexture, cubeTextureBase, dFdx, dFdy, dashSize, debug, decrement, decrementBefore, defaultBuildStages, defaultShaderStages, defined, degrees, deltaTime, densityFogFactor, depth, depthPass, depthToViewZ, determinant, difference, diffuseColor, diffuseContribution, diffuseRoughness, directPointLight, directionToColor, directionToFaceDirection, dispersion, distance, dither, div, dot, dot4I8Packed, dot4U8Packed, drawIndex, dynamicBufferAttribute, element, emissive, equal, equirectDirection, equirectUV, exp, exp2, exponentialHeightFogFactor, expression, faceDirection, faceForward, faceforward, float, floatBitsToInt, floatBitsToUint, floor, fog, fract, frameGroup, frameId, frontFacing, fwidth, gain, gapSize, getConstNodeType, getCurrentStack, getDistanceAttenuation, getGeometryRoughness, getNormalFromDepth, getParallaxCorrectNormal, getRoughness, getScreenPosition, getScreenPositionAndDepth, getScreenPositionFromClip, getShIrradianceAt, getTextureType, getTypeFromLength, getViewPosition, globalId, glsl, glslFn, grayscale, greaterThan, greaterThanEqual, hardwareClipping, hash, hashArray, hashString, highpModelNormalViewMatrix, highpModelViewMatrix, hue, increment, incrementBefore, inspect, instance, instanceColor, instanceIndex, instancedArray, instancedBufferAttribute, instancedDynamicBufferAttribute, instancedMesh, int, intBitsToFloat, interleavedGradientNoise, inverse, inverseSqrt, inversesqrt, invocationLocalIndex, invocationSubgroupIndex, ior, iridescence, iridescenceIOR, iridescenceThickness, isArrayAsParameter, isBackgroundDepth, isDepthInFront, isolate, ivec2, ivec3, ivec4, js, label, length, lengthSq, lessThan, lessThanEqual, lightPosition, lightProjectionUV, lightShadowMatrix, lightTargetDirection, lightTargetPosition, lightViewPosition, lightingContext, lights, linearDepth, linearToneMapping, localId, log, log2, logarithmicDepthToViewZ, luminance, mat2, mat3, mat4, matcapUV, materialAO, materialAlphaTest, materialAnisotropy, materialAnisotropyVector, materialAttenuationColor, materialAttenuationDistance, materialClearcoat, materialClearcoatNormal, materialClearcoatRoughness, materialColor, materialDiffuseRoughness, materialDispersion, materialEmissive, materialEnvIntensity, materialEnvRotation, materialIOR, materialIridescence, materialIridescenceIOR, materialIridescenceThickness, materialLightMap, materialLineDashOffset, materialLineDashSize, materialLineGapSize, materialLineScale, materialLineWidth, materialMetalness, materialNormal, materialOpacity, materialPointSize, materialReference, materialReflectivity, materialRefractionRatio, materialRetroreflectivity, materialRotation, materialRoughness, materialSheen, materialSheenRoughness, materialShininess, materialSpecular, materialSpecularColor, materialSpecularIntensity, materialSpecularStrength, materialThickness, materialTransmission, max, maxMipLevel, mediumpModelViewMatrix, mergeContext, metalness, min, mix, mixElement, mod, modelDirection, modelNormalMatrix, modelPosition, modelRadius, modelScale, modelViewMatrix, modelViewPosition, modelViewProjection, modelWorldMatrix, modelWorldMatrixInverse, morphColor, morphReference, mrt, mul, mx_aastep, mx_add, mx_atan2, mx_cell_noise_float, mx_cell_noise_vec3, mx_contrast, mx_divide, mx_fractal_noise_float, mx_fractal_noise_float_2d, mx_fractal_noise_vec2, mx_fractal_noise_vec3, mx_fractal_noise_vec4, mx_frame, mx_heighttonormal, mx_hsvtorgb, mx_ifequal, mx_ifgreater, mx_ifgreatereq, mx_invert, mx_modulo, mx_multiply, mx_noise_float, mx_noise_vec3, mx_noise_vec4, mx_place2d, mx_power, mx_ramp4, mx_ramplr, mx_ramptb, mx_rgbtohsv, mx_rotate2d, mx_rotate3d, mx_safepower, mx_separate, mx_smoothstep, mx_splitlr, mx_splittb, mx_srgb_texture_to_lin_rec709, mx_subtract, mx_timer, mx_transform_uv, mx_unifiednoise2d, mx_unifiednoise3d, mx_worley_noise_float, mx_worley_noise_float_2d, mx_worley_noise_float_3d, mx_worley_noise_vec2, mx_worley_noise_vec3, mx_worley_noise_vec3_style, negate, negateOnBackSide, neutralToneMapping, nodeArray, nodeImmutable, nodeObject, nodeObjectAssignable, nodeObjects, nodeProxy, nodeProxyAssignable, nodeProxyConstructor, normalFlat, normalGeometry, normalLocal, normalMap, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, normalize, not, notEqual, numWorkgroups, objectDirection, objectGroup, objectPosition, objectRadius, objectScale, objectViewPosition, objectWorldMatrix, oneMinus, or, orthographicDepthToViewZ, oscSawtooth, oscSine, oscSquare, oscTriangle, output, outputStruct, overloadingFn, overrideNode, overrideNodes, pack4xI8, pack4xI8Clamp, pack4xU8, pack4xU8Clamp, packHalf2x16, packNormalToOctahedral, packNormalToRGB, packSnorm2x16, packSnorm4x8, packUnorm2x16, packUnorm4x8, parabola, parallaxDirection, parallaxUV, parameter, pass, passTexture, pcurve, perspectiveDepthToViewZ, pmremTexture, pointShadow, pointUV, pointWidth, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, positionWorld, positionWorldDirection, posterize, pow, pow2, pow3, pow4, premultiplyAlpha, projectionDepth, property, quadBroadcast, quadSwapDiagonal, quadSwapX, quadSwapY, radians, rand, range, rangeFogFactor, reciprocal, reference, reference$1, referenceAttribute, referenceBuffer, reflect, reflectVector, reflectView, reflector, refract, refractVector, refractView, reinhardToneMapping, remap, remapClamp, renderGroup, renderOutput, rendererReference, replaceDefaultUV, retroreflectivity, rotate, rotateUV, roughness, round, rtt, sRGBTransferEOTF, sRGBTransferOETF, sample, sampler, samplerComparison, saturate, saturation, screenCoordinate, screenDPR, screenSize, screenUV, select, setCurrentStack, setName, shaderStages, shadow, shadowPositionWorld, shapeCircle, sharedUniformGroup, sheen, sheenRoughness, shiftLeft, shiftRight, shininess, sign, sin, sinc, sinh, skinning, smoothstep, smoothstepElement, specularColor, specularColorBlended, specularF90, spherizeUV, split, spritesheetUV, sqrt, stack, step, stepElement, storage, storageBarrier, storageStruct, storageTexture, storageTexture3D, struct, sub, subBuild, subgroupAdd, subgroupAll, subgroupAnd, subgroupAny, subgroupBallot, subgroupBroadcast, subgroupBroadcastFirst, subgroupElect, subgroupExclusiveAdd, subgroupExclusiveMul, subgroupInclusiveAdd, subgroupInclusiveMul, subgroupIndex, subgroupMax, subgroupMin, subgroupMul, subgroupOr, subgroupShuffle, subgroupShuffleDown, subgroupShuffleUp, subgroupShuffleXor, subgroupSize, subgroupXor, tan, tangentGeometry, tangentLocal, tangentView, tangentViewFrame, tangentWorld, tanh, texture, texture3D, texture3DLevel, texture3DLoad, textureBarrier, textureBicubic, textureBicubicLevel, textureLevel, textureLoad, textureMatrix, textureSize, textureStore, thickness, time, toneMapping, toneMappingExposure, toonOutlinePass, transformDirection, transformNormal, transformNormalByInverseViewMatrix, transformNormalByViewMatrix, transformNormalToView, transmission, transpose, triNoise3D, triplanarTexture, triplanarTextures, trunc, uint, uintBitsToFloat, uniform, uniformArray, uniformCubeTexture, uniformFlow, uniformGroup, uniformTexture, unpack4xI8, unpack4xU8, unpackHalf2x16, unpackNormal, unpackOctahedralToNormal, unpackRGBToNormal, unpackSnorm2x16, unpackSnorm4x8, unpackUnorm2x16, unpackUnorm4x8, unpremultiplyAlpha, userData, uv$1 as uv, uvec2, uvec3, uvec4, varying, varyingProperty, vec2, vec3, vec4, vectorComponents, velocity, velocityViewZ, vertexColor, vertexIndex, vertexStage, vibrance, viewZToLogarithmicDepth, viewZToOrthographicDepth, viewZToPerspectiveDepth, viewZToReversedOrthographicDepth, viewZToReversedPerspectiveDepth, viewport, viewportCoordinate, viewportDepthTexture, viewportLinearDepth, viewportMipTexture, viewportOpaqueMipTexture, viewportSafeUV, viewportSharedTexture, viewportSize, viewportTexture, viewportUV, vogelDiskSample, wgsl, wgslFn, workgroupArray, workgroupBarrier, workgroupId, workingLuminanceCoefficients, workingToColorSpace, xor };
+export { AONode, AnalyticLightNode, ArrayElementNode, ArrayNode, AssignNode, AtomicFunctionNode, AttributeNode, BRDF_EON, BRDF_GGX, BRDF_Lambert, BRDF_Sheen, BarrierNode, BasicPointShadowFilter, BasicShadowFilter, BitcastNode, BitcountNode, BlendMode, Break, BufferAttributeNode, BufferNode, BuiltinNode, BumpMapNode, BypassNode, ChainMap, ClippingNode, CodeNode, Color4, ColorSpaceNode, ComputeBuiltinNode, ComputeNode, ConditionalNode, Const, ConstNode, ContextNode, Continue, ConvertNode, CubeRenderTarget, CubeTextureNode, DFGLUT, D_GGX, D_GGX_Anisotropic, DebugNode, DeferredNode, Discard, EON_DirectionalAlbedo, EPSILON, EnvironmentBRDF, EnvironmentBRDF_MultiScattering, EventNode, ExpressionNode, F_Schlick, FlipNode, Fn, FrontFacingNode, FunctionCallNode, FunctionNode, FunctionOverloadingNode, HALF_PI, INFINITY, If, IndexNode, InputNode, InspectorBase, InspectorNode, IrradianceNode, IsolateNode, JoinNode, LTC_Evaluate, LTC_Evaluate_Volume, LTC_Uv, LightingContextNode, LightingNode, LightsNode, Loop, LoopNode, MRTNode, MaterialNode, MaterialReferenceNode, MathNode, MaxMipLevelNode, MemberNode, ModelNode, Node, NodeAccess, NodeError, NodeMaterial, NodeMaterialObserver, NodeShaderStage, NodeType, NodeUpdateType, NodeUtils, NormalMapNode, Object3DNode, OnAfterObjectUpdate, OnAfterRenderPipeline, OnBeforeFrameUpdate, OnBeforeMaterialUpdate, OnBeforeObjectUpdate, OnBeforeRenderPipeline, OnFrameUpdate, OnMaterialUpdate, OnObjectUpdate, OperatorNode, OutputStructNode, OverrideContextNode, PCFShadowFilter, PI, PI2, PMREMGenerator, PMREMNode, PackFloatNode, Packed4x8IntegerNode, ParameterNode, PassNode, PointLightNode, PointShadowFilter, PointShadowNode, PointUVNode, PropertyNode, QuadMesh, RTTNode, RangeNode, ReferenceAttributeNode, ReferenceBaseNode, ReferenceNode, ReflectorNode, RenderOutputNode, RendererReferenceNode, RendererUtils, Return, RotateNode, SampleNode, Schlick_to_F0, SetNode, ShaderNode, ShadowBaseNode, ShadowNode, SplitNode, Stack, StackNode, StackTrace, StorageBufferAttribute, StorageBufferNode, StorageInstancedBufferAttribute, StorageStructNode, StorageTexture3DNode, StorageTextureNode, StructNode, StructTypeNode, SubBuildNode, SubgroupFunctionNode, Switch, TBNViewMatrix, TWO_PI, Texture3DNode, TextureNode, TextureSizeNode, Three_Nodes, ToneMappingNode, ToonOutlinePassNode, UniformArrayNode, UniformGroupNode, UniformNode, UnpackFloatNode, UserDataNode, VSMShadowFilter, V_GGX_SmithCorrelated, V_GGX_SmithCorrelated_Anisotropic, Var, VarNode, VaryingNode, VelocityNode, VertexColorNode, ViewportDepthNode, ViewportDepthTextureNode, ViewportSharedTextureNode, ViewportTextureNode, WorkgroupInfoNode, abs, acesFilmicToneMapping, acos, acosh, add, addMethodChaining, addNodeElement, agxToneMapping, all, alphaT, ambientOcclusion, and, anisotropy, anisotropyB, anisotropyT, any, array, asin, asinh, assign, atan, atanh, atomicAdd, atomicAnd, atomicExchange, atomicFunc, atomicLoad, atomicMax, atomicMin, atomicOr, atomicStore, atomicSub, atomicXor, attenuationColor, attenuationDistance, attribute, attributeArray, backgroundBlurriness, backgroundIntensity, backgroundRotation, batch, batchColor, batchIndirectIndex, bentNormalView, billboarding, bitAnd, bitNot, bitOr, bitXor, bitangentGeometry, bitangentLocal, bitangentView, bitangentViewFrame, bitangentWorld, bitcast, blendBurn, blendColor, blendDodge, blendOverlay, blendScreen, bool, buffer, bufferAttribute, builtin, builtinAOContext, builtinIndirectDiffuseContext, builtinIndirectSpecularContext, builtinShadowContext, bumpMap, bvec2, bvec3, bvec4, bypass, cache, call, cameraFar, cameraIndex, cameraNear, cameraNormalMatrix, cameraPosition, cameraProjectionMatrix, cameraProjectionMatrixInverse, cameraViewMatrix, cameraViewport, cameraWorldMatrix, cbrt, cdl, ceil, checker, cineonToneMapping, clamp, clearcoat, clearcoatNormalView, clearcoatRoughness, clipSpace, clipping, clippingAlpha, code, color, colorSpaceToWorking, colorToDirection, compute, computeKernel, computeSkinning, context, convert, convertColorSpace, convertToTexture, cos, cosh, countLeadingZeros, countOneBits, countTrailingZeros, cross, cubeTexture, cubeTextureBase, dFdx, dFdy, dashSize, debug, decrement, decrementBefore, defaultBuildStages, defaultShaderStages, defined, degrees, deltaTime, densityFogFactor, depth, depthPass, depthToViewZ, determinant, difference, diffuseColor, diffuseContribution, diffuseRoughness, directPointLight, directionToColor, directionToFaceDirection, dispersion, distance, dither, div, dot, dot4I8Packed, dot4U8Packed, drawIndex, dynamicBufferAttribute, element, emissive, equal, equirectDirection, equirectUV, exp, exp2, exponentialHeightFogFactor, expression, faceDirection, faceForward, faceforward, float, floatBitsToInt, floatBitsToUint, floor, fog, fract, frameGroup, frameId, frontFacing, fwidth, gain, gapSize, getConstNodeType, getCurrentStack, getDistanceAttenuation, getGeometryRoughness, getNormalFromDepth, getParallaxCorrectNormal, getRoughness, getScreenPosition, getScreenPositionAndDepth, getScreenPositionFromClip, getShIrradianceAt, getTextureType, getTypeFromLength, getViewPosition, globalId, glsl, glslFn, grayscale, greaterThan, greaterThanEqual, hardwareClipping, hash, hashArray, hashString, highpModelNormalViewMatrix, highpModelViewMatrix, hue, increment, incrementBefore, inspect, instance, instanceColor, instanceIndex, instancedArray, instancedBufferAttribute, instancedDynamicBufferAttribute, instancedMesh, int, intBitsToFloat, interleavedGradientNoise, inverse, inverseSqrt, inversesqrt, invocationLocalIndex, invocationSubgroupIndex, ior, iridescence, iridescenceIOR, iridescenceThickness, isArrayAsParameter, isBackgroundDepth, isDepthInFront, isolate, ivec2, ivec3, ivec4, js, label, length, lengthSq, lessThan, lessThanEqual, lightPosition, lightProjectionUV, lightShadowMatrix, lightTargetDirection, lightTargetPosition, lightViewPosition, lightingContext, lights, linearDepth, linearToneMapping, localId, log, log2, logarithmicDepthToViewZ, luminance, mat2, mat3, mat4, matcapUV, materialAO, materialAlphaTest, materialAnisotropy, materialAnisotropyVector, materialAttenuationColor, materialAttenuationDistance, materialClearcoat, materialClearcoatNormal, materialClearcoatRoughness, materialColor, materialDiffuseRoughness, materialDispersion, materialEmissive, materialEnvIntensity, materialEnvRotation, materialIOR, materialIridescence, materialIridescenceIOR, materialIridescenceThickness, materialLightMap, materialLineDashOffset, materialLineDashSize, materialLineGapSize, materialLineScale, materialLineWidth, materialMetalness, materialNormal, materialOpacity, materialPointSize, materialReference, materialReflectivity, materialRefractionRatio, materialRetroreflectivity, materialRotation, materialRoughness, materialSheen, materialSheenRoughness, materialShininess, materialSpecular, materialSpecularColor, materialSpecularIntensity, materialSpecularStrength, materialTBN, materialThickness, materialTransmission, max, maxMipLevel, mediumpModelViewMatrix, mergeContext, metalness, min, mix, mixElement, mod, modelDirection, modelNormalMatrix, modelPosition, modelRadius, modelScale, modelViewMatrix, modelViewPosition, modelViewProjection, modelWorldMatrix, modelWorldMatrixInverse, morphColor, morphReference, mrt, mul, mx_aastep, mx_add, mx_atan2, mx_cell_noise_float, mx_cell_noise_vec3, mx_contrast, mx_divide, mx_fractal_noise_float, mx_fractal_noise_float_2d, mx_fractal_noise_vec2, mx_fractal_noise_vec3, mx_fractal_noise_vec4, mx_frame, mx_heighttonormal, mx_hsvtorgb, mx_ifequal, mx_ifgreater, mx_ifgreatereq, mx_invert, mx_modulo, mx_multiply, mx_noise_float, mx_noise_vec3, mx_noise_vec4, mx_place2d, mx_power, mx_ramp4, mx_ramplr, mx_ramptb, mx_rgbtohsv, mx_rotate2d, mx_rotate3d, mx_safepower, mx_separate, mx_smoothstep, mx_splitlr, mx_splittb, mx_srgb_texture_to_lin_rec709, mx_subtract, mx_timer, mx_transform_uv, mx_unifiednoise2d, mx_unifiednoise3d, mx_worley_noise_float, mx_worley_noise_float_2d, mx_worley_noise_float_3d, mx_worley_noise_vec2, mx_worley_noise_vec3, mx_worley_noise_vec3_style, negate, negateOnBackSide, neutralToneMapping, nodeArray, nodeImmutable, nodeObject, nodeObjectAssignable, nodeObjects, nodeProxy, nodeProxyAssignable, nodeProxyConstructor, normalFlat, normalGeometry, normalLocal, normalMap, normalView, normalViewGeometry, normalWorld, normalWorldGeometry, normalize, not, notEqual, numWorkgroups, objectDirection, objectGroup, objectPosition, objectRadius, objectScale, objectViewPosition, objectWorldMatrix, oneMinus, or, orthographicDepthToViewZ, oscSawtooth, oscSine, oscSquare, oscTriangle, output, outputStruct, overloadingFn, overrideNode, overrideNodes, pack4xI8, pack4xI8Clamp, pack4xU8, pack4xU8Clamp, packHalf2x16, packNormalToOctahedral, packNormalToRGB, packSnorm2x16, packSnorm4x8, packUnorm2x16, packUnorm4x8, parabola, parallaxDirection, parallaxUV, parameter, pass, passTexture, pcurve, perspectiveDepthToViewZ, pmremTexture, pointShadow, pointUV, pointWidth, positionGeometry, positionLocal, positionPrevious, positionView, positionViewDirection, positionWorld, positionWorldDirection, posterize, pow, pow2, pow3, pow4, premultiplyAlpha, projectionDepth, property, quadBroadcast, quadSwapDiagonal, quadSwapX, quadSwapY, radians, rand, range, rangeFogFactor, reciprocal, reference, reference$1, referenceAttribute, referenceBuffer, reflect, reflectVector, reflectView, reflector, refract, refractVector, refractView, reinhardToneMapping, remap, remapClamp, renderGroup, renderOutput, rendererReference, replaceDefaultUV, retroreflectivity, rotate, rotateUV, roughness, round, rtt, sRGBTransferEOTF, sRGBTransferOETF, sample, sampler, samplerComparison, saturate, saturation, screenCoordinate, screenDPR, screenSize, screenUV, select, setCurrentStack, setName, shaderStages, shadow, shadowPositionWorld, shapeCircle, sharedUniformGroup, sheen, sheenRoughness, shiftLeft, shiftRight, shininess, sign, sin, sinc, sinh, skinning, smoothstep, smoothstepElement, specularColor, specularColorBlended, specularF90, spherizeUV, split, spritesheetUV, sqrt, stack, step, stepElement, storage, storageBarrier, storageStruct, storageTexture, storageTexture3D, struct, sub, subBuild, subgroupAdd, subgroupAll, subgroupAnd, subgroupAny, subgroupBallot, subgroupBroadcast, subgroupBroadcastFirst, subgroupElect, subgroupExclusiveAdd, subgroupExclusiveMul, subgroupInclusiveAdd, subgroupInclusiveMul, subgroupIndex, subgroupMax, subgroupMin, subgroupMul, subgroupOr, subgroupShuffle, subgroupShuffleDown, subgroupShuffleUp, subgroupShuffleXor, subgroupSize, subgroupXor, tan, tangentGeometry, tangentLocal, tangentView, tangentViewFrame, tangentWorld, tanh, texture, texture3D, texture3DLevel, texture3DLoad, textureBarrier, textureBicubic, textureBicubicLevel, textureLevel, textureLoad, textureMatrix, textureSize, textureStore, thickness, time, toneMapping, toneMappingExposure, toonOutlinePass, transformDirection, transformNormal, transformNormalByInverseViewMatrix, transformNormalByViewMatrix, transformNormalToView, transmission, transpose, triNoise3D, triplanarTexture, triplanarTextures, trunc, uint, uintBitsToFloat, uniform, uniformArray, uniformCubeTexture, uniformFlow, uniformGroup, uniformTexture, unpack4xI8, unpack4xU8, unpackHalf2x16, unpackNormal, unpackOctahedralToNormal, unpackRGBToNormal, unpackSnorm2x16, unpackSnorm4x8, unpackUnorm2x16, unpackUnorm4x8, unpremultiplyAlpha, userData, uv$1 as uv, uvec2, uvec3, uvec4, varying, varyingProperty, vec2, vec3, vec4, vectorComponents, velocity, velocityViewZ, vertexColor, vertexIndex, vertexStage, vibrance, viewZToLogarithmicDepth, viewZToOrthographicDepth, viewZToPerspectiveDepth, viewZToReversedOrthographicDepth, viewZToReversedPerspectiveDepth, viewport, viewportCoordinate, viewportDepthTexture, viewportLinearDepth, viewportMipTexture, viewportOpaqueMipTexture, viewportSafeUV, viewportSharedTexture, viewportSize, viewportTexture, viewportUV, vogelDiskSample, wgsl, wgslFn, workgroupArray, workgroupBarrier, workgroupId, workingLuminanceCoefficients, workingToColorSpace, xor };
