@@ -74,6 +74,36 @@ export default QUnit.module( 'Loaders', () => {
 
 		} );
 
+		QUnit.test( 'parser - the index and the attributes of every kind of array', ( assert ) => {
+
+			const geometry = new BufferGeometry();
+
+			geometry.setIndex( new BufferAttribute( Uint32Array.of( 0, 1, 70000, 4294967295 ), 1 ) );
+			geometry.setAttribute( 'position', new BufferAttribute( Float32Array.of( 1.5, - 2, 0.1, 3e38, 1e-45, 0 ), 3 ) );
+			geometry.setAttribute( 'normal', new BufferAttribute( Int8Array.of( - 128, - 1, 0, 127 ), 2, true ) );
+			geometry.setAttribute( 'uv', new BufferAttribute( Uint16Array.of( 0, 1, 32768, 65535 ), 2, true ) );
+			geometry.setAttribute( 'color', new BufferAttribute( Uint8Array.of( 0, 1, 128, 255 ), 4 ) );
+			geometry.setAttribute( 'weight', new BufferAttribute( Float64Array.of( 0.1, 1e308, - 5e-324, 4 ), 4 ) );
+
+			// through the text of the JSON like a file
+			const parsed = new BufferGeometryLoader().parse( JSON.parse( JSON.stringify( geometry.toJSON() ) ) );
+
+			assert.strictEqual( parsed.index.array.constructor, Uint32Array, 'the index has the type that was written' );
+			assert.deepEqual( Array.from( parsed.index.array ), Array.from( geometry.index.array ), 'the index has the values that were written' );
+
+			for ( const name in geometry.attributes ) {
+
+				const expected = geometry.attributes[ name ];
+				const attribute = parsed.attributes[ name ];
+
+				assert.strictEqual( attribute.array.constructor, expected.array.constructor, name + ' has the type that was written' );
+				assert.ok( attribute.itemSize === expected.itemSize && attribute.normalized === expected.normalized, name + ' has the item size and normalized that were written' );
+				assert.deepEqual( Array.from( attribute.array ), Array.from( expected.array ), name + ' has the values that were written' );
+
+			}
+
+		} );
+
 	} );
 
 } );
