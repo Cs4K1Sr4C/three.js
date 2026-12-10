@@ -4,7 +4,7 @@ import { Rhino3dmLoader } from '../../../../examples/jsm/loaders/3DMLoader.js';
 // Rhino3dmLoader copies the library into the source of its workers. This stub takes the place of the library.
 // The module is ready at once, but it cannot decode anything, so a worker answers every decoding with an error.
 
-const STUB_LIBRARY = 'function rhino3dm( module ) { module.onRuntimeInitialized(); }';
+const STUB_LIBRARY = 'function rhino3dm() { return Promise.resolve( {} ); }';
 
 // Returns a loader that uses the stub as the library, and the object URLs of the stub.
 

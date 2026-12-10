@@ -315,7 +315,7 @@ class Info {
 	}
 
 	/**
-	 * Updates the tracked memory of a texture when its default texture is replaced with the loaded one.
+	 * Updates the tracked memory of a texture when its allocation changes.
 	 *
 	 * @param {Texture} texture
 	 * @param {Object} options - The texture's size and level information.

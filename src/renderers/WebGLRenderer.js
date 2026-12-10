@@ -654,7 +654,7 @@ class WebGLRenderer {
 		 */
 		this.setPixelRatio = function ( value ) {
 
-			if ( value === undefined ) return;
+			if ( value === undefined || value === _pixelRatio ) return;
 
 			_pixelRatio = value;
 
@@ -749,6 +749,12 @@ class WebGLRenderer {
 
 			canvas.width = Math.floor( width * pixelRatio );
 			canvas.height = Math.floor( height * pixelRatio );
+
+			if ( output !== null ) {
+
+				output.setSize( canvas.width, canvas.height );
+
+			}
 
 			this.setViewport( 0, 0, width, height );
 
@@ -1104,6 +1110,8 @@ class WebGLRenderer {
 			canvas.removeEventListener( 'webglcontextrestored', onContextRestore, false );
 			canvas.removeEventListener( 'webglcontextcreationerror', onContextCreationError, false );
 
+			if ( output !== null ) output.dispose();
+
 			disposeResources();
 
 			xr.dispose();
@@ -1235,7 +1243,7 @@ class WebGLRenderer {
 
 				} );
 
-				if ( material.isShaderMaterial ) {
+				if ( material.isShaderMaterial || material.isNodeMaterial ) {
 
 					programCache.releaseShaderCache( material );
 

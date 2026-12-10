@@ -39,6 +39,7 @@ import './addons/tsl/DenoiseNode.tests.js';
 import './addons/tsl/ScreenSpaceNodes.tests.js';
 import './addons/tsl/DisplayNodes.tests.js';
 import './addons/tsl/SSGINode.tests.js';
+import './addons/tsl/RNoise.tests.js';
 import './addons/postprocessing/GTAOPass.tests.js';
 import './addons/postprocessing/SSRPass.tests.js';
 import './addons/pipelines/MeshletDrawingPipeline.tests.js';
