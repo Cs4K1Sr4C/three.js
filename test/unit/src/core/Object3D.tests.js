@@ -631,6 +631,126 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'remove() does not search for the last child', ( assert ) => {
+
+			const count = 2000;
+			const parent = new Object3D();
+			const children = [];
+
+			for ( let i = 0; i < count; i ++ ) {
+
+				const child = new Object3D();
+				children.push( child );
+				parent.add( child );
+
+			}
+
+			// the number of searches, each of which looks at every child that comes before the one it finds
+
+			let searches = 0;
+			const indexOf = parent.children.indexOf;
+
+			parent.children.indexOf = function () {
+
+				searches ++;
+
+				return indexOf.apply( this, arguments );
+
+			};
+
+			let wrong = 0;
+
+			for ( let i = count - 1; i >= 0; i -- ) {
+
+				parent.remove( children[ i ] );
+
+				if ( parent.children.length !== i || children[ i ].parent !== null ) wrong ++;
+
+			}
+
+			assert.strictEqual( wrong, 0, 'Each child was removed and has no parent.' );
+			assert.strictEqual( parent.children.length, 0, 'All children were removed.' );
+			assert.strictEqual( searches, 0, 'The array was not searched for the last child.' );
+
+		} );
+
+		QUnit.test( 'remove() removes the child at any position', ( assert ) => {
+
+			const parent = new Object3D();
+			const other = new Object3D();
+			const [ a, b, c, d, e ] = [ 'a', 'b', 'c', 'd', 'e' ].map( ( name ) => {
+
+				const child = new Object3D();
+				child.name = name;
+				parent.add( child );
+				return child;
+
+			} );
+
+			const names = () => parent.children.map( ( child ) => child.name ).join( '' );
+			const log = [];
+
+			for ( const child of [ a, b, c, d, e ] ) {
+
+				child.addEventListener( 'removed', function () {
+
+					log.push( 'removed ' + this.name + ' (parent: ' + this.parent + ')' );
+
+				} );
+
+			}
+
+			parent.addEventListener( 'childremoved', ( event ) => {
+
+				log.push( 'childremoved ' + event.child.name );
+
+			} );
+
+			assert.strictEqual( parent.remove( c ), parent, 'remove() returns the object.' );
+			assert.strictEqual( names(), 'abde', 'A child in the middle was removed.' );
+
+			parent.remove( a );
+			assert.strictEqual( names(), 'bde', 'The first child was removed.' );
+
+			parent.remove( e );
+			assert.strictEqual( names(), 'bd', 'The last child was removed.' );
+			assert.strictEqual( parent.children[ 1 ], d, 'The new last child is the one before it.' );
+
+			parent.remove( d );
+			assert.strictEqual( names(), 'b', 'The last child was removed again.' );
+
+			assert.deepEqual( log, [
+				'removed c (parent: null)', 'childremoved c',
+				'removed a (parent: null)', 'childremoved a',
+				'removed e (parent: null)', 'childremoved e',
+				'removed d (parent: null)', 'childremoved d'
+			], 'Every removal dispatched both events, after the parent was reset.' );
+
+			// objects that are not children of the parent
+
+			log.length = 0;
+			other.add( new Object3D() );
+			const stranger = other.children[ 0 ];
+
+			parent.remove( a );
+			parent.remove( stranger );
+			parent.remove( other );
+			parent.remove( null );
+			parent.remove( undefined );
+
+			assert.strictEqual( names(), 'b', 'The children did not change.' );
+			assert.strictEqual( stranger.parent, other, 'The child of another parent kept its parent.' );
+			assert.strictEqual( other.children[ 0 ], stranger, 'The other parent kept its child.' );
+			assert.deepEqual( log, [], 'No event was dispatched.' );
+
+			parent.remove( b );
+			assert.strictEqual( parent.children.length, 0, 'The only child was removed.' );
+
+			parent.remove( b );
+			assert.strictEqual( parent.children.length, 0, 'An empty object ignores remove().' );
+
+		} );
+
 		QUnit.test( 'attach', ( assert ) => {
 
 			const object = new Object3D();
