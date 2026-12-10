@@ -1,16 +1,17 @@
-import { DataTexture, FloatType, RGBAFormat, Vector2, Vector3, LightsNode, NodeUpdateType, NodeUtils, PointLightNode, SpotLightNode } from 'three/webgpu';
+import { DataTexture, FloatType, RGBAFormat, Vector2, Vector3, Vector4, LightsNode, NodeUpdateType, NodeUtils, PointLightNode, SpotLightNode } from 'three/webgpu';
 
 import {
 	instancedArray, nodeProxy, int, float, vec3, vec4, ivec2, ivec4, uniform, Break, Loop, positionView,
 	Fn, If, textureLoad, instanceIndex, screenCoordinate, directPointLight,
 	renderGroup,
-	min, max, pow, log, clamp, dot, smoothstep
+	min, max, pow, log, clamp, dot, smoothstep, select
 } from 'three/tsl';
 
 const _vector3 = /*@__PURE__*/ new Vector3();
 const _direction = /*@__PURE__*/ new Vector3();
 const _targetPosition = /*@__PURE__*/ new Vector3();
 const _size = /*@__PURE__*/ new Vector2();
+const _vector4 = /*@__PURE__*/ new Vector4();
 
 // light data texture rows
 
@@ -20,6 +21,15 @@ const SPOT_ROW = 2; // scaled world spot direction, scaled cone cosine
 const BOUNDS_ROW = 3; // world bounding sphere center, radius ( negative if unbounded )
 const ROWS = 4;
 
+// Returns the view-space depth ( positive in front of the camera ) where the given depth slice starts: exponential for perspective
+// cameras, linear for orthographic cameras ( the near plane of an orthographic camera can be zero or negative ).
+
+function getSliceDepth( near, far, slice, slices, isOrthographic ) {
+
+	return isOrthographic ? near + ( far - near ) * slice / slices : near * Math.pow( far / near, slice / slices );
+
+}
+
 /**
  * A custom version of `LightsNode` implementing Forward+ clustered shading:
  * the view frustum is subdivided into a 3D grid of clusters (X × Y screen tiles
@@ -28,6 +38,10 @@ const ROWS = 4;
  * looks up its cluster and loops over just that cluster's lights. Unlike 2D tiled
  * lighting, clustered shading culls lights that share screen pixels but lie at
  * different depths — suitable for 3D scenes with real depth complexity.
+ *
+ * The clusters follow the viewport of the render and the projection of the camera:
+ * partial viewports, off-axis frusta (`setViewOffset()`) and orthographic cameras
+ * (linear depth slices) get the lights that reach their fragments.
  *
  * @augments LightsNode
  * @three_import import { clusteredLights } from 'three/addons/tsl/lighting/ClusteredLightsNode.js';
@@ -45,7 +59,7 @@ class ClusteredLightsNode extends LightsNode {
 	 *
 	 * @param {number} [maxLights=1024] - Maximum number of point and spot lights.
 	 * @param {number} [tileSize=32] - Screen tile size in pixels (cluster XY size).
-	 * @param {number} [zSlices=24] - Number of exponential depth slices.
+	 * @param {number} [zSlices=24] - Number of depth slices (exponential, linear for orthographic cameras).
 	 * @param {number} [maxLightsPerCluster=64] - Per-cluster light-list capacity.
 	 */
 	constructor( maxLights = 1024, tileSize = 32, zSlices = 24, maxLightsPerCluster = 64 ) {
@@ -100,6 +114,10 @@ class ClusteredLightsNode extends LightsNode {
 		this._cameraViewMatrix = uniform( 'mat4' ).setName( 'clusteredCameraViewMatrix' ).setGroup( renderGroup );
 		this._cameraProjectionMatrix = uniform( 'mat4' ).setName( 'clusteredCameraProjectionMatrix' ).setGroup( renderGroup );
 
+		// the viewport in framebuffer pixels (y from the top) and 1 if the camera is orthographic: the depth slices are linear then
+		this._viewport = uniform( new Vector4() ).setName( 'clusteredViewport' ).setGroup( renderGroup );
+		this._orthographic = uniform( 0 ).setName( 'clusteredOrthographic' ).setGroup( renderGroup );
+
 		this._gridDimensions = uniform( new Vector2() );
 
 		this.updateBeforeType = NodeUpdateType.RENDER;
@@ -125,8 +143,9 @@ class ClusteredLightsNode extends LightsNode {
 	 *
 	 * @private
 	 * @param {Camera} camera - The camera.
+	 * @param {boolean} isOrthographic - Whether the camera is orthographic.
 	 */
-	_updateLightsTexture( camera ) {
+	_updateLightsTexture( camera, isOrthographic ) {
 
 		const { _lightsTexture: lightsTexture, clusteredLights } = this;
 
@@ -228,9 +247,9 @@ class ClusteredLightsNode extends LightsNode {
 
 		for ( let z = 0; z < NZ; z ++ ) {
 
-			// Exponential Z-slice bounds (view-space, negative values)
-			const sliceNear = - ( near * Math.pow( far / near, z / NZ ) );
-			const sliceFar = - ( near * Math.pow( far / near, ( z + 1 ) / NZ ) );
+			// Z-slice bounds (view-space, negative values)
+			const sliceNear = - getSliceDepth( near, far, z, NZ, isOrthographic );
+			const sliceFar = - getSliceDepth( near, far, z + 1, NZ, isOrthographic );
 
 			let rangeStart = count;
 			let rangeEnd = 0;
@@ -239,7 +258,7 @@ class ClusteredLightsNode extends LightsNode {
 
 				const vz = viewZ[ order[ i ] ];
 				const r = data[ lineSize * BOUNDS_ROW + i * 4 + 3 ];
-				const radius = r >= 0 ? r : far;
+				const radius = r >= 0 ? r : Infinity;
 
 				// Bounding sphere Z: [vz - radius, vz + radius]
 				// Slice Z: [sliceFar, sliceNear] (both negative, sliceFar < sliceNear)
@@ -347,14 +366,53 @@ class ClusteredLightsNode extends LightsNode {
 
 		this._initGrid( renderer );
 
-		this._updateLightsTexture( camera );
+		// the projection of an orthographic camera has no perspective division
+
+		const isOrthographic = camera.projectionMatrix.elements[ 15 ] !== 0;
+
+		this._updateLightsTexture( camera, isOrthographic );
 
 		this._cameraNear.value = camera.near;
 		this._cameraFar.value = camera.far;
 		this._cameraViewMatrix.value = camera.matrixWorldInverse;
 		this._cameraProjectionMatrix.value = camera.projectionMatrix;
+		this._orthographic.value = isOrthographic ? 1 : 0;
+
+		this._updateViewport( renderer );
 
 		renderer.compute( this._compute );
+
+	}
+
+	/**
+	 * Stores the viewport of the render in framebuffer pixels, the way the renderer applies it to the framebuffer.
+	 * The cluster grid covers the framebuffer, so the clusters need the viewport to find the NDC range of a tile.
+	 *
+	 * @private
+	 * @param {Renderer} renderer - The renderer.
+	 */
+	_updateViewport( renderer ) {
+
+		const renderTarget = renderer.getRenderTarget();
+
+		if ( renderTarget !== null ) {
+
+			_vector4.copy( renderTarget.viewport );
+
+		} else {
+
+			renderer.getViewport( _vector4 ).multiplyScalar( renderer.getPixelRatio() );
+
+		}
+
+		_vector4.floor();
+
+		const mipLevel = renderer.getActiveMipmapLevel();
+
+		_vector4.z = _vector4.z >> mipLevel;
+		_vector4.w = _vector4.w >> mipLevel;
+
+		this._viewport.value.copy( _vector4 );
 
 	}
 
@@ -779,57 +837,86 @@ class ClusteredLightsNode extends LightsNode {
 		// instanced storage: WebGL computes use gl_InstanceID as instanceIndex; PBO: random access in the fragment stage
 		const lightIndexes = instancedArray( new Int32Array( elements * 4 ), 'ivec4' ).setPBO( true ).setName( 'lightIndexes' );
 
+		// view-space depth where the given depth slice starts: exponential for perspective cameras, linear for orthographic cameras
+
+		const getSliceDepthNode = ( slice ) => {
+
+			const near = this._cameraNear;
+			const far = this._cameraFar;
+
+			const linear = near.add( far.sub( near ).mul( float( slice ).div( float( NZ ) ) ) );
+			const exponential = near.mul( pow( far.div( near ), float( slice ).div( float( NZ ) ) ) );
+
+			return select( this._orthographic.greaterThan( 0.5 ), linear, exponential );
+
+		};
+
 		// view-space AABB of the given cluster
 
 		const getClusterBounds = ( clusterIndex ) => {
 
-			// view-space scale factors derived from the projection matrix:
-			//   view_x = ndc_x * (-view_z) / focal_x = ndc_x * (-view_z) * invFocalX
-			//   view_y = ndc_y * (-view_z) / focal_y = ndc_y * (-view_z) * invFocalY
-			// where focal_x = projMatrix[0][0] and focal_y = projMatrix[1][1].
-			const invFocalX = float( 1 ).div( this._cameraProjectionMatrix.element( 0 ).element( 0 ) );
-			const invFocalY = float( 1 ).div( this._cameraProjectionMatrix.element( 1 ).element( 1 ) );
+			// the projection matrix elements that map a view-space position to NDC x/y, for perspective cameras
+			// ( including off-axis frusta ) and orthographic cameras:
+			//   ndc_x = ( p00 * view_x + p20 * view_z + p30 ) / ( p23 * view_z + p33 )
+			//   ndc_y = ( p11 * view_y + p21 * view_z + p31 ) / ( p23 * view_z + p33 )
+			// which is solved for the view-space position at a given NDC position and depth.
+			const projection = this._cameraProjectionMatrix;
+
+			const p00 = projection.element( 0 ).element( 0 );
+			const p11 = projection.element( 1 ).element( 1 );
+			const p20 = projection.element( 2 ).element( 0 );
+			const p21 = projection.element( 2 ).element( 1 );
+			const p23 = projection.element( 2 ).element( 3 );
+			const p30 = projection.element( 3 ).element( 0 );
+			const p31 = projection.element( 3 ).element( 1 );
+			const p33 = projection.element( 3 ).element( 3 );
+
+			const getViewX = ( ndc, z ) => ndc.mul( p23.mul( z ).add( p33 ) ).sub( p20.mul( z ) ).sub( p30 ).div( p00 );
+			const getViewY = ( ndc, z ) => ndc.mul( p23.mul( z ).add( p33 ) ).sub( p21.mul( z ) ).sub( p31 ).div( p11 );
 
 			// 3D cluster coordinates
 			const cx = clusterIndex.mod( NX );
 			const cy = clusterIndex.div( NX ).mod( NY );
 			const cz = clusterIndex.div( NX.mul( NY ) );
 
-			// NDC X/Y bounds of the cluster.
-			// Y is flipped: cy=0 is the top screen row (fragment y=0), which is NDC y=+1.
-			const ndcXmin = float( cx ).mul( 2.0 ).div( grid.x ).sub( 1.0 );
-			const ndcXmax = float( cx.add( int( 1 ) ) ).mul( 2.0 ).div( grid.x ).sub( 1.0 );
-			const ndcYmax = float( 1 ).sub( float( cy ).mul( 2.0 ).div( grid.y ) );
-			const ndcYmin = float( 1 ).sub( float( cy.add( int( 1 ) ) ).mul( 2.0 ).div( grid.y ) );
+			// NDC X/Y bounds of the cluster: the tile is a pixel rectangle of the framebuffer, the viewport maps pixels to NDC.
+			// Y is flipped: pixel y=0 is the top screen row, which is NDC y=+1.
+			const viewport = this._viewport;
 
-			// View-space Z bounds (negative, exponential slicing)
-			const farOverNear = this._cameraFar.div( this._cameraNear );
-			const zNearCluster = this._cameraNear.mul( pow( farOverNear, float( cz ).mul( 1.0 / NZ ) ) ).negate();
-			const zFarCluster = this._cameraNear.mul( pow( farOverNear, float( cz.add( int( 1 ) ) ).mul( 1.0 / NZ ) ) ).negate();
+			const getNDCX = ( tile ) => float( tile ).mul( tileSize ).sub( viewport.x ).mul( 2.0 ).div( viewport.z ).sub( 1.0 );
+			const getNDCY = ( tile ) => float( 1 ).sub( float( tile ).mul( tileSize ).sub( viewport.y ).mul( 2.0 ).div( viewport.w ) );
 
-			const scaleNearX = zNearCluster.negate().mul( invFocalX );
-			const scaleFarX = zFarCluster.negate().mul( invFocalX );
-			const scaleNearY = zNearCluster.negate().mul( invFocalY );
-			const scaleFarY = zFarCluster.negate().mul( invFocalY );
+			const ndcXmin = getNDCX( cx );
+			const ndcXmax = getNDCX( cx.add( int( 1 ) ) );
+			const ndcYmax = getNDCY( cy );
+			const ndcYmin = getNDCY( cy.add( int( 1 ) ) );
 
-			const xMinNear = ndcXmin.mul( scaleNearX );
-			const xMaxNear = ndcXmax.mul( scaleNearX );
-			const xMinFar = ndcXmin.mul( scaleFarX );
-			const xMaxFar = ndcXmax.mul( scaleFarX );
-
-			const yMinNear = ndcYmin.mul( scaleNearY );
-			const yMaxNear = ndcYmax.mul( scaleNearY );
-			const yMinFar = ndcYmin.mul( scaleFarY );
-			const yMaxFar = ndcYmax.mul( scaleFarY );
+			// View-space Z bounds (negative)
+			const zNearCluster = getSliceDepthNode( cz ).negate();
+			const zFarCluster = getSliceDepthNode( cz.add( int( 1 ) ) ).negate();
 
 			// AABB of the 8 view-space corners (tile boundaries can straddle the view axis)
-			const aabbMinX = min( xMinNear, xMinFar );
-			const aabbMaxX = max( xMaxNear, xMaxFar );
-			const aabbMinY = min( yMinNear, yMinFar );
-			const aabbMaxY = max( yMaxNear, yMaxFar );
+			const xNearMin = getViewX( ndcXmin, zNearCluster );
+			const xNearMax = getViewX( ndcXmax, zNearCluster );
+			const xFarMin = getViewX( ndcXmin, zFarCluster );
+			const xFarMax = getViewX( ndcXmax, zFarCluster );
 
-			const aabbMin = vec3( aabbMinX, aabbMinY, zFarCluster );
-			const aabbMax = vec3( aabbMaxX, aabbMaxY, zNearCluster );
+			const yNearMin = getViewY( ndcYmin, zNearCluster );
+			const yNearMax = getViewY( ndcYmax, zNearCluster );
+			const yFarMin = getViewY( ndcYmin, zFarCluster );
+			const yFarMax = getViewY( ndcYmax, zFarCluster );
+
+			const aabbMin = vec3(
+				min( xNearMin, xNearMax, xFarMin, xFarMax ),
+				min( yNearMin, yNearMax, yFarMin, yFarMax ),
+				zFarCluster
+			);
+
+			const aabbMax = vec3(
+				max( xNearMin, xNearMax, xFarMin, xFarMax ),
+				max( yNearMin, yNearMax, yFarMin, yFarMax ),
+				zNearCluster
+			);
 
 			return { cz, aabbMin, aabbMax };
 
@@ -939,9 +1026,11 @@ class ClusteredLightsNode extends LightsNode {
 			// view-space depth from positionView (negative in front); take magnitude
 			const viewDepth = positionView.z.negate();
 
-			// exponential Z slice: tz = floor( log(depth/near) / log(far/near) * NZ )
+			// exponential Z slice: tz = floor( log(depth/near) / log(far/near) * NZ ), linear for orthographic cameras
 			const invLogFarOverNear = float( 1 ).div( log( this._cameraFar.div( this._cameraNear ) ) );
-			const sliceFloat = log( viewDepth.div( this._cameraNear ) ).mul( invLogFarOverNear ).mul( float( NZ ) );
+			const exponential = log( viewDepth.div( this._cameraNear ) ).mul( invLogFarOverNear );
+			const linear = viewDepth.sub( this._cameraNear ).div( this._cameraFar.sub( this._cameraNear ) );
+			const sliceFloat = select( this._orthographic.greaterThan( 0.5 ), linear, exponential ).mul( float( NZ ) );
 			const zSlice = clamp( sliceFloat.floor(), float( 0 ), float( NZ - 1 ) );
 
 			return int( screenTile.x )
