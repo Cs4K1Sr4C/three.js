@@ -468,6 +468,71 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'toJSON - every kind of array', ( assert ) => {
+
+			const same = ( a, b ) => a.length === b.length && Array.prototype.every.call( a, ( value, i ) => Object.is( value, b[ i ] ) );
+
+			const arrays = [
+				Float32Array.of( 1.5, - 0, NaN, Infinity, - Infinity, 0.1, - 2, 3e38, 1e-45 ),
+				Float64Array.of( 1.5, - 0, NaN, Infinity, - Infinity, 0.1, - 2, 1e308, 5e-324 ),
+				Int8Array.of( - 128, - 1, 0, 1, 127 ),
+				Uint8Array.of( 0, 1, 127, 128, 255 ),
+				Uint8ClampedArray.of( 0, 1, 127, 128, 255 ),
+				Int16Array.of( - 32768, - 1, 0, 1, 32767 ),
+				Uint16Array.of( 0, 1, 32767, 32768, 65535 ),
+				Int32Array.of( - 2147483648, - 1, 0, 1, 2147483647 ),
+				Uint32Array.of( 0, 1, 2147483647, 2147483648, 4294967295 ),
+				new Float32Array( 0 )
+			];
+
+			for ( const array of arrays ) {
+
+				const name = array.constructor.name + '( ' + array.length + ' ): ';
+				const json = new BufferAttribute( array, 1 ).toJSON();
+				const expected = Array.from( array );
+
+				assert.strictEqual( json.type, array.constructor.name, name + 'the type is the name of the constructor' );
+				assert.ok( Array.isArray( json.array ), name + 'the values are in a plain array' );
+				assert.ok( same( json.array, expected ), name + 'the values are those of the array, NaN, -0 and the infinities too' );
+				assert.ok( expected.every( ( value, i ) => i in json.array ), name + 'the array has no hole' );
+				assert.strictEqual( JSON.stringify( json.array ), JSON.stringify( expected ), name + 'the JSON text is the same' );
+
+			}
+
+			const instanced = new InstancedBufferAttribute( Float32Array.of( 1, 2, 3, 4 ), 2, false, 3 ).toJSON();
+
+			assert.deepEqual( instanced.array, [ 1, 2, 3, 4 ], 'the values of an instanced attribute' );
+			assert.strictEqual( instanced.meshPerAttribute, 3, 'meshPerAttribute of an instanced attribute' );
+
+		} );
+
+		QUnit.test( 'toJSON - the values are copied without Array.from()', ( assert ) => {
+
+			const from = Array.from;
+			let calls = 0;
+
+			Array.from = function () {
+
+				calls ++;
+
+				return from.apply( this, arguments );
+
+			};
+
+			try {
+
+				new BufferAttribute( new Float32Array( 12 ), 3 ).toJSON();
+
+			} finally {
+
+				Array.from = from;
+
+			}
+
+			assert.strictEqual( calls, 0, 'toJSON() does not go through Array.from(), which takes 30 ns per value' );
+
+		} );
+
 		// OTHERS
 		QUnit.test( 'count', ( assert ) => {
 
