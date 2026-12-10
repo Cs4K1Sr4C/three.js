@@ -10,6 +10,7 @@ import {
 	Float16BufferAttribute,
 	Float32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
+import { InstancedBufferAttribute } from '../../../../src/core/InstancedBufferAttribute.js';
 
 import { DynamicDrawUsage, StaticDrawUsage, FloatType } from '../../../../src/constants.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
@@ -254,6 +255,97 @@ export default QUnit.module( 'Core', () => {
 				assert.ok( attr.array[ i ] === attrCopy.array[ i ], 'array item is equal' );
 
 			}
+
+		} );
+
+		QUnit.test( 'clone - every kind of attribute', ( assert ) => {
+
+			const kinds = {
+				BufferAttribute: () => new BufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 3 ),
+				Int8BufferAttribute: () => new Int8BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 3, true ),
+				Uint8BufferAttribute: () => new Uint8BufferAttribute( [ 1, 2, 3, 4, 5, 255 ], 3, true ),
+				Uint8ClampedBufferAttribute: () => new Uint8ClampedBufferAttribute( [ 1, 2, 3, 4, 5, 255 ], 3 ),
+				Int16BufferAttribute: () => new Int16BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 2, true ),
+				Uint16BufferAttribute: () => new Uint16BufferAttribute( [ 1, 2, 3, 4, 5, 6 ], 1 ),
+				Int32BufferAttribute: () => new Int32BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 3 ),
+				Uint32BufferAttribute: () => new Uint32BufferAttribute( [ 1, 2, 3, 4, 5, 6 ], 3 ),
+				Float16BufferAttribute: () => new Float16BufferAttribute( [ 1, 0.5, 3, 4, 0.25, - 6 ], 3 ),
+				Float32BufferAttribute: () => new Float32BufferAttribute( [ 1, 0.1, 3, 4, 5, - 6.5 ], 3 ),
+				InstancedBufferAttribute: () => new InstancedBufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 2, false, 3 )
+			};
+
+			for ( const name in kinds ) {
+
+				const source = kinds[ name ]();
+				source.name = 'name';
+				source.usage = DynamicDrawUsage;
+				source.gpuType = 1015;
+
+				const result = source.clone();
+
+				assert.ok( result !== source, name + ': a new attribute' );
+				assert.strictEqual( result.constructor, source.constructor, name + ': the same class' );
+				assert.ok( result.array !== source.array, name + ': a new array' );
+				assert.strictEqual( result.array.constructor, source.array.constructor, name + ': the same kind of array' );
+				assert.deepEqual( Array.from( result.array ), Array.from( source.array ), name + ': the same values' );
+				assert.strictEqual( result.itemSize, source.itemSize, name + ': itemSize' );
+				assert.strictEqual( result.count, source.count, name + ': count' );
+				assert.strictEqual( result.normalized, source.normalized, name + ': normalized' );
+				assert.strictEqual( result.name, 'name', name + ': name' );
+				assert.strictEqual( result.usage, DynamicDrawUsage, name + ': usage' );
+				assert.strictEqual( result.gpuType, 1015, name + ': gpuType' );
+				assert.strictEqual( result._normalizationScale, source._normalizationScale, name + ': normalization scale' );
+				if ( source.isInstancedBufferAttribute ) assert.strictEqual( result.meshPerAttribute, 3, name + ': meshPerAttribute' );
+
+				result.array[ 0 ] = 99;
+				assert.notStrictEqual( source.array[ 0 ], 99, name + ': the arrays are independent' );
+
+			}
+
+		} );
+
+		QUnit.test( 'clone - the array is copied once', ( assert ) => {
+
+			// The constructors of the typed subclasses copy the array they are given, clone() used to hand them the whole array before copy() copied it again.
+
+			const OriginalFloat32Array = globalThis.Float32Array;
+			const OriginalUint16Array = globalThis.Uint16Array;
+			const copied = [];
+
+			const spy = ( Original ) => class extends Original {
+
+				constructor( ...args ) {
+
+					super( ...args );
+					if ( this.length > 0 ) copied.push( this.length );
+
+				}
+
+			};
+
+			const float32 = new Float32BufferAttribute( new Array( 3000 ).fill( 0.5 ), 3 );
+			const uint16 = new Uint16BufferAttribute( new Array( 3000 ).fill( 7 ), 1 );
+
+			let float32Clone, uint16Clone;
+
+			try {
+
+				globalThis.Float32Array = spy( OriginalFloat32Array );
+				globalThis.Uint16Array = spy( OriginalUint16Array );
+
+				float32Clone = float32.clone();
+				uint16Clone = uint16.clone();
+
+			} finally {
+
+				globalThis.Float32Array = OriginalFloat32Array;
+				globalThis.Uint16Array = OriginalUint16Array;
+
+			}
+
+			assert.deepEqual( copied, [], 'the constructors of the subclasses do not copy the array of the source' );
+			assert.strictEqual( float32Clone.array.length, 3000, 'the Float32 clone has the data' );
+			assert.strictEqual( uint16Clone.array.length, 3000, 'the Uint16 clone has the data' );
 
 		} );
 
