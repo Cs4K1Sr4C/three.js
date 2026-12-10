@@ -81,12 +81,19 @@ export function sampleDirectional( volume, directionalNode, uvw, level, directio
  * radiance) is interpolated from the three directional values closest to the cone direction.
  * Cones leaving the volume gather nothing.
  *
+ * If the normal of the surface a cone starts at is given, the samples of the cone are kept
+ * one and a half texels of their mip level above the tangent plane of the origin. A sample is
+ * interpolated from the texels around it, so a sample closer to the plane reads the texel the
+ * surface lies in. That texel is opaque along the normal on every mip level and holds the
+ * radiance of the surface, so wide and grazing cones made flat surfaces occlude and light
+ * themselves.
+ *
  * @param {VXGIVolume} volume - The volume to trace.
  * @param {Object} [options={}] - Options.
  * @param {?TextureNode} [options.radianceNode=null] - The radiance texture node to gather from. If `null`, only occlusion is computed.
  * @param {?Texture3DNode} [options.directionalNode=null] - The directional radiance texture node of the coarser levels, see {@link VXGIVolume#directionalRadiance}. If `null`, the coarser levels are gathered from the radiance node's mips.
  * @param {number} [options.maxSteps=128] - Upper bound of steps per cone.
- * @return {Function} A function `( origin, direction, tanHalfAngle, maxDistance, aoDistance = null ) => { color, alpha, ao }`. AO is only computed if `aoDistance` is given.
+ * @return {Function} A function `( origin, direction, tanHalfAngle, maxDistance, aoDistance = null, normal = null ) => { color, alpha, ao }`. AO is only computed if `aoDistance` is given. The samples keep their distance to the surface of the origin if its `normal` is given.
  */
 export function createConeTracer( volume, options = {} ) {
 
@@ -99,7 +106,7 @@ export function createConeTracer( volume, options = {} ) {
 	const maxLevel = volume.maxLevelNode;
 	const stepScale = volume.stepScale;
 
-	return ( origin, direction, tanHalfAngle, maxDistance, aoDistance = null ) => {
+	return ( origin, direction, tanHalfAngle, maxDistance, aoDistance = null, normal = null ) => {
 
 		const color = vec3( 0 ).toVar();
 		const alpha = float( 0 ).toVar();
@@ -115,6 +122,10 @@ export function createConeTracer( volume, options = {} ) {
 		// interpolation weights of the three directional opacity values (sum to one)
 
 		const directionWeights = direction.mul( direction ).toConst();
+
+		// the distance a sample advances above the tangent plane of the origin per unit of the cone distance
+
+		const rise = normal !== null ? dot( direction, normal ).toConst() : null;
 
 		// AO falloff 1 / ( 1 + r / aoDistance )
 
@@ -132,7 +143,13 @@ export function createConeTracer( volume, options = {} ) {
 
 				const diameter = max( t.mul( 2 ).mul( tanHalfAngle ), voxelSize ).toConst();
 				const lod = clamp( log2( diameter.div( voxelSize ) ), 0, maxLevel ).toConst();
-				const position = origin.add( direction.mul( t ) ).toConst();
+				const texel = voxelSize.mul( exp2( lod ) ).toConst();
+
+				let position = origin.add( direction.mul( t ) );
+
+				if ( normal !== null ) position = position.add( normal.mul( max( texel.mul( 1.5 ).sub( t.mul( rise ) ), 0 ) ) );
+
+				position = position.toConst();
 				const uvw = position.sub( boundsMin ).div( volumeSize ).toConst();
 
 				const opacity = opacityNode.sample( uvw ).level( lod ).toConst();
@@ -181,7 +198,7 @@ export function createConeTracer( volume, options = {} ) {
 
 				}
 
-				t.addAssign( voxelSize.mul( exp2( lod ) ).mul( stepScale ) );
+				t.addAssign( texel.mul( stepScale ) );
 
 			} );
 
@@ -230,7 +247,7 @@ export function gather( trace, origin, normal, coneCount, tanHalfAngle, maxDista
 
 		const direction = normalize( tangent.mul( cos( phi ).mul( sinTheta ) ).add( bitangent.mul( sin( phi ).mul( sinTheta ) ) ).add( normal.mul( cosTheta ) ) ).toConst();
 
-		const cone = trace( origin, direction, tanHalfAngle, maxDistance, aoDistance );
+		const cone = trace( origin, direction, tanHalfAngle, maxDistance, aoDistance, normal );
 
 		color.addAssign( cone.color );
 
