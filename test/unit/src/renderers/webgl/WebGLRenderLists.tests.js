@@ -26,6 +26,43 @@ export default QUnit.module( 'Renderers', () => {
 
 		} );
 
+		// Runs the callback with a wrapper around the comparator that Array.prototype.sort() receives. Sort only uses the sign of the result of
+		// a comparator, but a result that is not a small integer ( the difference of two distances ) is a number that V8 allocates on the heap.
+
+		function captureSort( callback ) {
+
+			const sort = Array.prototype.sort;
+			const result = { comparisons: 0, nonIntegerResults: 0 };
+
+			Array.prototype.sort = function ( comparator ) {
+
+				return sort.call( this, ( a, b ) => {
+
+					const value = comparator( a, b );
+
+					result.comparisons ++;
+					if ( Number.isInteger( value ) === false ) result.nonIntegerResults ++;
+
+					return value;
+
+				} );
+
+			};
+
+			try {
+
+				callback();
+
+			} finally {
+
+				Array.prototype.sort = sort;
+
+			}
+
+			return result;
+
+		}
+
 		QUnit.module( 'WebGLRenderList', () => {
 
 			QUnit.test( 'init', ( assert ) => {
@@ -273,6 +310,48 @@ export default QUnit.module( 'Renderers', () => {
 					[ 5, 4, 3, 2 ],
 					'The transparent sort is applied to the transparent items list.'
 				);
+
+			} );
+
+			QUnit.test( 'sort with the default comparators', ( assert ) => {
+
+				// The default comparators order the items of one material by their distance, then by their id. They have to return integers:
+				// the difference of two distances is a new number for every comparison, which is garbage in every frame.
+
+				const list = new WebGLRenderList();
+				const camera = new Camera();
+
+				const opaqueMaterial = { id: 1, transparent: false };
+				const transparentMaterial = { id: 2, transparent: true };
+
+				let seed = 1;
+				const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647;
+
+				// NaN is a distance without an order, the comparators have to treat it as they did with the difference of the distances ( as equal )
+				const distances = [ NaN, Infinity, - Infinity, 0, - 0, NaN, Infinity, - Infinity ];
+
+				// every other distance is on a coarse grid, which results in ties
+				for ( let i = 0; i < 64; i ++ ) distances.push( i % 2 === 0 ? Math.floor( random() * 6 ) * 0.7 : random() * 4 - 2 );
+
+				distances.forEach( ( z, i ) => {
+
+					const item = { id: i + 1, renderOrder: 0 };
+
+					list.push( item, {}, opaqueMaterial, 0, z, {}, camera );
+					list.push( item, {}, transparentMaterial, 0, z, {}, camera );
+
+				} );
+
+				// the order with the difference of the distances
+				const expectedOpaque = list.opaque.slice().sort( ( a, b ) => a.z !== b.z ? a.z - b.z : a.id - b.id ).map( item => item.id );
+				const expectedTransparent = list.transparent.slice().sort( ( a, b ) => a.z !== b.z ? b.z - a.z : a.id - b.id ).map( item => item.id );
+
+				const result = captureSort( () => list.sort() );
+
+				assert.ok( result.comparisons > 100, 'The default comparators were used.' );
+				assert.strictEqual( result.nonIntegerResults, 0, 'The default comparators return integers.' );
+				assert.deepEqual( list.opaque.map( item => item.id ), expectedOpaque, 'The opaque items are sorted front to back.' );
+				assert.deepEqual( list.transparent.map( item => item.id ), expectedTransparent, 'The transparent items are sorted back to front.' );
 
 			} );
 
