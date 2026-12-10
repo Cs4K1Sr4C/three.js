@@ -715,7 +715,9 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	clone() {
 
-		return new this.constructor( this.array, this.itemSize ).copy( this );
+		// the constructors of the typed subclasses copy the array they are given and copy() replaces it, so give them an empty one
+
+		return new this.constructor( new this.array.constructor( 0 ), this.itemSize ).copy( this );
 
 	}
 
