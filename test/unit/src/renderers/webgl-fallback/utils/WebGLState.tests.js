@@ -3,8 +3,14 @@ import WebGLState from '../../../../../../src/renderers/webgl-fallback/utils/Web
 const UNIFORM_BUFFER = 35345;
 const TRANSFORM_FEEDBACK_BUFFER = 35982;
 
-// A WebGLState on a context that only records the calls of bindBufferBase(). Every other function of the context does nothing and
-// every constant is 0, which is all that the constructor and reset() need.
+// WebGLState keeps the constants of the blend equations and factors in tables that every constructor refills and that all the
+// instances share, so a state that was created before these tests blends with whatever the context of the last constructor
+// reports. The constants of the context below are the real ones where they exist.
+
+const CONSTANTS = typeof WebGL2RenderingContext !== 'undefined' ? WebGL2RenderingContext : {};
+
+// A WebGLState on a context that only records the calls of bindBufferBase(). Every other function of the context does nothing,
+// which is all that the constructor and reset() need.
 
 function createState() {
 
@@ -20,7 +26,14 @@ function createState() {
 		getParameter: ( name ) => name === 34930 ? 16 : [ 0, 0, 4, 4 ],
 		bindBufferBase: ( target, index, buffer ) => calls.push( [ target, index, buffer ] )
 	}, {
-		get: ( target, name ) => name in target ? target[ name ] : typeof name === 'string' && name === name.toUpperCase() ? 0 : () => {}
+		get: ( target, name ) => {
+
+			if ( name in target ) return target[ name ];
+			if ( typeof name === 'string' && name === name.toUpperCase() ) return CONSTANTS[ name ] || 0;
+
+			return () => {};
+
+		}
 	} );
 
 	const state = new WebGLState( { gl, renderer: { reversedDepthBuffer: false } } );
