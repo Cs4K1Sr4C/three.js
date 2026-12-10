@@ -253,6 +253,7 @@ import './src/renderers/common/RenderPipeline.tests.js';
 import './src/renderers/common/Renderer.tests.js';
 import './src/renderers/common/nodes/NodeManager.getCacheNode.tests.js';
 import './src/renderers/common/Renderer.canvasTarget.tests.js';
+import './src/renderers/common/Renderer.compileAsync.tests.js';
 
 //src/renderers/shaders
 import './src/renderers/shaders/ShaderChunk.tests.js';
