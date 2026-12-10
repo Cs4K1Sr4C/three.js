@@ -1420,9 +1420,18 @@ class BufferGeometry extends EventDispatcher {
 
 		if ( index !== null ) {
 
+			const source = index.array;
+			const array = new Array( source.length );
+
+			for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+				array[ i ] = source[ i ];
+
+			}
+
 			data.data.index = {
-				type: index.array.constructor.name,
-				array: Array.prototype.slice.call( index.array )
+				type: source.constructor.name,
+				array: array
 			};
 
 		}
