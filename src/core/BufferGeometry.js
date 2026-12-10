@@ -729,10 +729,28 @@ class BufferGeometry extends EventDispatcher {
 
 			const l = Math.min( points.length, positionAttribute.count ); // make sure data do not exceed buffer size
 
-			for ( let i = 0; i < l; i ++ ) {
+			if ( isFloat32Vector3( positionAttribute ) ) {
 
-				const point = points[ i ];
-				positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+				const array = positionAttribute.array;
+
+				for ( let i = 0, j = 0; i < l; i ++, j += 3 ) {
+
+					const point = points[ i ];
+
+					array[ j ] = point.x;
+					array[ j + 1 ] = point.y;
+					array[ j + 2 ] = point.z || 0;
+
+				}
+
+			} else {
+
+				for ( let i = 0; i < l; i ++ ) {
+
+					const point = points[ i ];
+					positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+
+				}
 
 			}
 
