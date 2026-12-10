@@ -3,12 +3,14 @@ import { BufferGeometry } from '../../../../src/core/BufferGeometry.js';
 import {
 	BufferAttribute,
 	Float16BufferAttribute,
+	Float32BufferAttribute,
 	Int16BufferAttribute,
 	Uint16BufferAttribute,
 	Uint32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
 import { InterleavedBuffer } from '../../../../src/core/InterleavedBuffer.js';
 import { InterleavedBufferAttribute } from '../../../../src/core/InterleavedBufferAttribute.js';
+import { Vector2 } from '../../../../src/math/Vector2.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
 import { Matrix3 } from '../../../../src/math/Matrix3.js';
@@ -846,6 +848,283 @@ export default QUnit.module( 'Core', () => {
 				assert.ok( arraysIdentical( a, b ), 'Both paths normalize vector ' + i + ' identically' );
 
 			}
+
+		} );
+
+		QUnit.test( 'computeTangents', ( assert ) => {
+
+			// a quad in the xy plane, u along x and v along y: the tangents point along +x and the bitangents along +y
+
+			const quad = ( flip ) => {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new Float32BufferAttribute( [ 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 ], 3 ) );
+				geometry.setAttribute( 'normal', new Float32BufferAttribute( [ 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 ], 3 ) );
+				geometry.setAttribute( 'uv', new Float32BufferAttribute( flip ? [ 0, 1, 1, 1, 1, 0, 0, 0 ] : [ 0, 0, 1, 0, 1, 1, 0, 1 ], 2 ) );
+				geometry.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
+				geometry.computeTangents();
+
+				return geometry.getAttribute( 'tangent' );
+
+			};
+
+			assert.deepEqual( Array.from( quad( false ).array ), [ 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1 ], 'tangents along u with the handedness +1' );
+			assert.deepEqual( Array.from( quad( true ).array ), [ 1, 0, 0, - 1, 1, 0, 0, - 1, 1, 0, 0, - 1, 1, 0, 0, - 1 ], 'tangents along u with the handedness -1 when v points the other way' );
+
+		} );
+
+		QUnit.test( 'computeTangents - the same tangents as with the accessors', ( assert ) => {
+
+			// the algorithm of the Vector3 based implementation that read every value through the accessors
+
+			const computeTangentsReference = ( geometry ) => {
+
+				const index = geometry.index;
+				const positionAttribute = geometry.attributes.position;
+				const normalAttribute = geometry.attributes.normal;
+				const uvAttribute = geometry.attributes.uv;
+
+				let tangentAttribute = geometry.getAttribute( 'tangent' );
+
+				if ( tangentAttribute === undefined || tangentAttribute.count !== positionAttribute.count ) {
+
+					tangentAttribute = new BufferAttribute( new Float32Array( 4 * positionAttribute.count ), 4 );
+					geometry.setAttribute( 'tangent', tangentAttribute );
+
+				}
+
+				const tan1 = [], tan2 = [];
+				const used = new Uint8Array( positionAttribute.count );
+
+				for ( let i = 0; i < positionAttribute.count; i ++ ) {
+
+					tan1[ i ] = new Vector3();
+					tan2[ i ] = new Vector3();
+
+				}
+
+				const vA = new Vector3(), vB = new Vector3(), vC = new Vector3();
+				const uvA = new Vector2(), uvB = new Vector2(), uvC = new Vector2();
+				const sdir = new Vector3(), tdir = new Vector3();
+
+				const handleTriangle = ( a, b, c ) => {
+
+					used[ a ] = used[ b ] = used[ c ] = 1;
+
+					vA.fromBufferAttribute( positionAttribute, a );
+					vB.fromBufferAttribute( positionAttribute, b );
+					vC.fromBufferAttribute( positionAttribute, c );
+
+					uvA.fromBufferAttribute( uvAttribute, a );
+					uvB.fromBufferAttribute( uvAttribute, b );
+					uvC.fromBufferAttribute( uvAttribute, c );
+
+					vB.sub( vA );
+					vC.sub( vA );
+
+					uvB.sub( uvA );
+					uvC.sub( uvA );
+
+					const r = 1.0 / ( uvB.x * uvC.y - uvC.x * uvB.y );
+
+					if ( ! isFinite( r ) ) return;
+
+					sdir.copy( vB ).multiplyScalar( uvC.y ).addScaledVector( vC, - uvB.y ).multiplyScalar( r );
+					tdir.copy( vC ).multiplyScalar( uvB.x ).addScaledVector( vB, - uvC.x ).multiplyScalar( r );
+
+					tan1[ a ].add( sdir );
+					tan1[ b ].add( sdir );
+					tan1[ c ].add( sdir );
+
+					tan2[ a ].add( tdir );
+					tan2[ b ].add( tdir );
+					tan2[ c ].add( tdir );
+
+				};
+
+				const groups = geometry.groups.length === 0 ? [ { start: 0, count: index.count } ] : geometry.groups;
+
+				for ( const group of groups ) {
+
+					for ( let j = group.start, jl = Math.min( index.count, group.start + group.count ); j < jl; j += 3 ) {
+
+						handleTriangle( index.getX( j ), index.getX( j + 1 ), index.getX( j + 2 ) );
+
+					}
+
+				}
+
+				const tmp = new Vector3(), tmp2 = new Vector3(), n = new Vector3(), n2 = new Vector3();
+
+				for ( let v = 0; v < positionAttribute.count; v ++ ) {
+
+					if ( ! used[ v ] ) continue;
+
+					n.fromBufferAttribute( normalAttribute, v );
+					n2.copy( n );
+
+					const t = tan1[ v ];
+
+					tmp.copy( t );
+					tmp.sub( n.multiplyScalar( n.dot( t ) ) ).normalize();
+
+					if ( tmp.lengthSq() === 0 ) {
+
+						if ( Math.abs( n2.x ) < 0.9 ) tmp.set( 1, 0, 0 ); else tmp.set( 0, 1, 0 );
+
+						tmp.crossVectors( n2, tmp ).normalize();
+
+					}
+
+					tmp2.crossVectors( n2, t );
+
+					tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, ( tmp2.dot( tan2[ v ] ) < 0.0 ) ? - 1.0 : 1.0 );
+
+				}
+
+			};
+
+			const create = ( variant ) => {
+
+				let seed = 20240607;
+				const random = () => ( seed = ( seed * 1664525 + 1013904223 ) >>> 0 ) / 4294967296;
+
+				const count = 3 + Math.floor( random() * 60 );
+				const position = Array.from( { length: count * 3 }, () => ( random() - 0.5 ) * 20 );
+				const normal = [];
+
+				for ( let i = 0; i < count; i ++ ) {
+
+					const x = random() - 0.5, y = random() - 0.5, z = random() - 0.5, length = Math.hypot( x, y, z );
+					normal.push( x / length, y / length, z / length );
+
+				}
+
+				const uv = Array.from( { length: count * 2 }, () => random() );
+				const indices = Array.from( { length: count * 3 }, () => Math.floor( random() * count ) );
+
+				if ( variant === 'degenerate uvs' ) for ( let i = 0; i + 2 < count; i += 3 ) uv[ i * 2 ] = uv[ i * 2 + 2 ] = uv[ i * 2 + 4 ] = 0.5;
+				if ( variant === 'zero normals and normals along x' ) for ( let i = 0; i < count; i += 2 ) normal.splice( i * 3, 3, ...( i % 4 ? [ 0, 0, 0 ] : [ 1, 0, 0 ] ) );
+				if ( variant === 'tiny positions' ) for ( let i = 0; i < position.length; i ++ ) position[ i ] *= 1e-20;
+				if ( variant === 'NaN and Infinity' ) {
+
+					position[ 4 ] = NaN; uv[ 5 ] = Infinity;
+
+				}
+
+				const geometry = new BufferGeometry();
+				const float32 = ( array, itemSize ) => new Float32BufferAttribute( array, itemSize );
+
+				geometry.setAttribute( 'position', float32( position, 3 ) );
+				geometry.setAttribute( 'normal', float32( normal, 3 ) );
+				geometry.setAttribute( 'uv', float32( uv, 2 ) );
+				geometry.setIndex( new BufferAttribute( variant === 'Uint32 index' ? new Uint32Array( indices ) : new Uint16Array( indices ), 1 ) );
+
+				if ( variant === 'Float64 positions' ) geometry.setAttribute( 'position', new BufferAttribute( new Float64Array( position ), 3 ) );
+				if ( variant === 'normalized Int16 normals' ) geometry.setAttribute( 'normal', new BufferAttribute( new Int16Array( normal.map( ( x ) => Math.round( x * 32767 ) ) ), 3, true ) );
+				if ( variant === 'normalized Uint16 uvs' ) geometry.setAttribute( 'uv', new BufferAttribute( new Uint16Array( uv.map( ( x ) => Math.round( x * 65535 ) ) ), 2, true ) );
+				if ( variant === 'positions with an item size of 4' ) geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( count * 4 ).map( ( _, i ) => i % 4 === 3 ? 1 : position[ i - Math.floor( i / 4 ) ] ), 4 ) );
+				if ( variant === 'groups' ) {
+
+					geometry.addGroup( 0, 30, 0 ); geometry.addGroup( 60, 99999, 1 );
+
+				}
+
+				if ( variant === 'tangents of a Float32 attribute' ) geometry.setAttribute( 'tangent', float32( new Array( count * 4 ).fill( 7 ), 4 ) );
+				if ( variant === 'tangents of a normalized Int16 attribute' ) geometry.setAttribute( 'tangent', new BufferAttribute( new Int16Array( count * 4 ), 4, true ) );
+				if ( variant === 'tangents with a wrong count' ) geometry.setAttribute( 'tangent', float32( new Array( 8 ).fill( 7 ), 4 ) );
+
+				if ( variant === 'interleaved' ) {
+
+					const data = new Float32Array( count * 8 );
+
+					for ( let i = 0; i < count; i ++ ) {
+
+						data.set( position.slice( i * 3, i * 3 + 3 ), i * 8 );
+						data.set( normal.slice( i * 3, i * 3 + 3 ), i * 8 + 3 );
+						data.set( uv.slice( i * 2, i * 2 + 2 ), i * 8 + 6 );
+
+					}
+
+					const buffer = new InterleavedBuffer( data, 8 );
+
+					geometry.setAttribute( 'position', new InterleavedBufferAttribute( buffer, 3, 0 ) );
+					geometry.setAttribute( 'normal', new InterleavedBufferAttribute( buffer, 3, 3 ) );
+					geometry.setAttribute( 'uv', new InterleavedBufferAttribute( buffer, 2, 6 ) );
+
+				}
+
+				return geometry;
+
+			};
+
+			const variants = [
+				'Float32', 'Uint32 index', 'groups', 'degenerate uvs', 'zero normals and normals along x', 'tiny positions', 'NaN and Infinity',
+				'Float64 positions', 'normalized Int16 normals', 'normalized Uint16 uvs', 'positions with an item size of 4', 'interleaved',
+				'tangents of a Float32 attribute', 'tangents of a normalized Int16 attribute', 'tangents with a wrong count'
+			];
+
+			for ( const variant of variants ) {
+
+				const expected = create( variant );
+				computeTangentsReference( expected );
+
+				const actual = create( variant );
+				actual.computeTangents();
+
+				const e = expected.getAttribute( 'tangent' ), a = actual.getAttribute( 'tangent' );
+
+				assert.ok( a.array.constructor === e.array.constructor && a.itemSize === 4 && a.normalized === e.normalized && a.count === e.count, variant + ': the tangent attribute' );
+				assert.ok( Array.prototype.some.call( e.array, ( value ) => value !== 0 ), variant + ': the tangents are not all zero' );
+				assert.ok( Array.prototype.every.call( e.array, ( value, i ) => Object.is( value, a.array[ i ] ) ), variant + ': every tangent has the value of the accessors, NaN included' );
+
+			}
+
+		} );
+
+		QUnit.test( 'computeTangents - Float32 attributes are read and written without the accessors', ( assert ) => {
+
+			const accessors = [ 'getX', 'getY', 'getZ', 'getW', 'setX', 'setY', 'setZ', 'setW', 'setXY', 'setXYZ', 'setXYZW' ];
+
+			const calls = ( Type ) => {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new BufferAttribute( new Type( [ 0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0 ] ), 3 ) );
+				geometry.setAttribute( 'normal', new Float32BufferAttribute( [ 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 ], 3 ) );
+				geometry.setAttribute( 'uv', new Float32BufferAttribute( [ 0, 0, 1, 0, 1, 1, 0, 1 ], 2 ) );
+				geometry.setAttribute( 'tangent', new Float32BufferAttribute( new Array( 16 ).fill( 0 ), 4 ) );
+				geometry.setIndex( [ 0, 1, 2, 0, 2, 3 ] );
+
+				let count = 0;
+
+				for ( const name of [ 'position', 'normal', 'uv', 'tangent' ] ) {
+
+					const attribute = geometry.getAttribute( name );
+
+					for ( const method of accessors ) {
+
+						const original = attribute[ method ];
+
+						attribute[ method ] = function () {
+
+							count ++;
+
+							return original.apply( this, arguments );
+
+						};
+
+					}
+
+				}
+
+				geometry.computeTangents();
+
+				return count;
+
+			};
+
+			assert.strictEqual( calls( Float32Array ), 0, 'a geometry of Float32 attributes does not call the accessors' );
+			assert.ok( calls( Float64Array ) > 0, 'other kinds of arrays still go through the accessors' );
 
 		} );
 
