@@ -21,6 +21,81 @@ const _vector = /*@__PURE__*/ new Vector3();
 const _min = /*@__PURE__*/ new Vector3();
 const _max = /*@__PURE__*/ new Vector3();
 
+// Plain Float32 vec3 attributes are read and written through their arrays directly, all other
+// attributes (interleaved, normalized, packed, ...) through their accessors.
+
+function isFloat32Vector3( attribute ) {
+
+	return attribute.isBufferAttribute === true && attribute.itemSize === 3 && attribute.array instanceof Float32Array;
+
+}
+
+// Adds the face normals to the vertex normals. Performs the same operations in the same order as the
+// Vector3 based implementation in computeVertexNormals() so that both paths produce identical results.
+
+function addFaceNormals( positionAttribute, normalAttribute, index ) {
+
+	const positions = positionAttribute.array;
+	const normals = normalAttribute.array;
+
+	if ( index ) {
+
+		const indices = index.array;
+
+		for ( let i = 0, il = index.count; i < il; i += 3 ) {
+
+			const a = indices[ i ] * 3;
+			const b = indices[ i + 1 ] * 3;
+			const c = indices[ i + 2 ] * 3;
+
+			const bx = positions[ b ], by = positions[ b + 1 ], bz = positions[ b + 2 ];
+
+			const cbx = positions[ c ] - bx, cby = positions[ c + 1 ] - by, cbz = positions[ c + 2 ] - bz;
+			const abx = positions[ a ] - bx, aby = positions[ a + 1 ] - by, abz = positions[ a + 2 ] - bz;
+
+			const x = cby * abz - cbz * aby;
+			const y = cbz * abx - cbx * abz;
+			const z = cbx * aby - cby * abx;
+
+			normals[ a ] += x;
+			normals[ a + 1 ] += y;
+			normals[ a + 2 ] += z;
+
+			normals[ b ] += x;
+			normals[ b + 1 ] += y;
+			normals[ b + 2 ] += z;
+
+			normals[ c ] += x;
+			normals[ c + 1 ] += y;
+			normals[ c + 2 ] += z;
+
+		}
+
+	} else {
+
+		// non-indexed elements (unconnected triangle soup)
+
+		for ( let i = 0, il = positionAttribute.count * 3; i < il; i += 9 ) {
+
+			const bx = positions[ i + 3 ], by = positions[ i + 4 ], bz = positions[ i + 5 ];
+
+			const cbx = positions[ i + 6 ] - bx, cby = positions[ i + 7 ] - by, cbz = positions[ i + 8 ] - bz;
+			const abx = positions[ i ] - bx, aby = positions[ i + 1 ] - by, abz = positions[ i + 2 ] - bz;
+
+			const x = cby * abz - cbz * aby;
+			const y = cbz * abx - cbx * abz;
+			const z = cbx * aby - cby * abx;
+
+			normals[ i ] = normals[ i + 3 ] = normals[ i + 6 ] = x;
+			normals[ i + 1 ] = normals[ i + 4 ] = normals[ i + 7 ] = y;
+			normals[ i + 2 ] = normals[ i + 5 ] = normals[ i + 8 ] = z;
+
+		}
+
+	}
+
+}
+
 /**
  * A representation of mesh, line, or point geometry. Includes vertex
  * positions, face indices, normals, colors, UVs, and custom attributes
@@ -1029,6 +1104,12 @@ class BufferGeometry extends EventDispatcher {
 				normalAttribute = new BufferAttribute( new Float32Array( positionAttribute.count * 3 ), 3 );
 				this.setAttribute( 'normal', normalAttribute );
 
+			} else if ( isFloat32Vector3( normalAttribute ) ) {
+
+				// reset existing normals to zero
+
+				normalAttribute.array.fill( 0, 0, normalAttribute.count * 3 );
+
 			} else {
 
 				// reset existing normals to zero
@@ -1038,6 +1119,18 @@ class BufferGeometry extends EventDispatcher {
 					normalAttribute.setXYZ( i, 0, 0, 0 );
 
 				}
+
+			}
+
+			if ( isFloat32Vector3( positionAttribute ) && isFloat32Vector3( normalAttribute ) ) {
+
+				addFaceNormals( positionAttribute, normalAttribute, index );
+
+				this.normalizeNormals();
+
+				normalAttribute.needsUpdate = true;
+
+				return;
 
 			}
 
@@ -1114,6 +1207,28 @@ class BufferGeometry extends EventDispatcher {
 	normalizeNormals() {
 
 		const normals = this.attributes.normal;
+
+		if ( isFloat32Vector3( normals ) ) {
+
+			const array = normals.array;
+
+			for ( let i = 0, il = normals.count * 3; i < il; i += 3 ) {
+
+				const x = array[ i ], y = array[ i + 1 ], z = array[ i + 2 ];
+
+				// same as Vector3.normalize()
+
+				const scale = 1 / ( Math.sqrt( x * x + y * y + z * z ) || 1 );
+
+				array[ i ] = x * scale;
+				array[ i + 1 ] = y * scale;
+				array[ i + 2 ] = z * scale;
+
+			}
+
+			return;
+
+		}
 
 		for ( let i = 0, il = normals.count; i < il; i ++ ) {
 
