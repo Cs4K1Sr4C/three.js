@@ -4,6 +4,7 @@ import {
 	BufferAttribute,
 	Float16BufferAttribute,
 	Float32BufferAttribute,
+	Int16BufferAttribute,
 	Uint16BufferAttribute,
 	Uint32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
@@ -17,8 +18,23 @@ import { Sphere } from '../../../../src/math/Sphere.js';
 import { x, y, z } from '../../utils/math-constants.js';
 import { EventDispatcher } from '../../../../src/core/EventDispatcher.js';
 import { StaticDrawUsage, FloatType } from '../../../../src/constants.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 
 const DegToRad = Math.PI / 180;
+
+function arraysIdentical( a, b ) {
+
+	if ( a.length !== b.length ) return false;
+
+	for ( let i = 0; i < a.length; i ++ ) {
+
+		if ( ! Object.is( a[ i ], b[ i ] ) ) return false;
+
+	}
+
+	return true;
+
+}
 
 function bufferAttributeEquals( a, b, tolerance ) {
 
@@ -344,6 +360,140 @@ export default QUnit.module( 'Core', () => {
 			assert.ok( pos[ 0 ] === - 2.5 && pos[ 1 ] === - 2.5 && pos[ 2 ] === - 2.5 &&
 				pos[ 3 ] === - 0.5 && pos[ 4 ] === - 0.5 && pos[ 5 ] === - 0.5 &&
 				pos[ 6 ] === 2.5 && pos[ 7 ] === 2.5 && pos[ 8 ] === 2.5, 'vertices were replaced by boundingBox dimensions' );
+
+		} );
+
+		QUnit.test( 'setFromPoints', ( assert ) => {
+
+			const geometry = new BufferGeometry().setFromPoints( [ new Vector3( 1, 2, 3 ), new Vector2( 4, 5 ) ] );
+			const position = geometry.getAttribute( 'position' );
+
+			assert.ok( position.array instanceof Float32Array && position.itemSize === 3, 'The first call creates a Float32 position attribute with three components' );
+			assert.deepEqual( Array.from( position.array ), [ 1, 2, 3, 4, 5, 0 ], 'A point without z gets 0' );
+
+			const version = position.version;
+
+			geometry.setFromPoints( [ new Vector3( 6, 7, 8 ) ] );
+
+			assert.strictEqual( geometry.getAttribute( 'position' ), position, 'A later call writes into the position attribute' );
+			assert.deepEqual( Array.from( position.array ), [ 6, 7, 8, 4, 5, 0 ], 'The vertices after the last point keep their values' );
+			assert.strictEqual( position.version, version + 1, 'The attribute is uploaded again' );
+
+		} );
+
+		QUnit.test( 'setFromPoints - the same values as the accessors in every kind of position attribute', ( assert ) => {
+
+			// the values that a typed array stores differently from a number, and points without z
+			const points = [
+				new Vector3( 1.5, - 2.25, 3.125 ),
+				new Vector2( 0.1, 0.2 ),
+				new Vector3( - 0, 0.3, - 0 ),
+				new Vector3( NaN, Infinity, - Infinity ),
+				new Vector3( 1e40, - 1e-50, 16777217 ),
+				new Vector3( 0.5, 0.25, NaN ),
+				new Vector3( 300, - 300, 0.5 ),
+				new Vector3( 0.123456789, 1 / 3, - 2 / 3 )
+			];
+
+			const attributes = {
+				'Float32': count => new Float32BufferAttribute( new Float32Array( count * 3 ).fill( 7 ), 3 ),
+				'normalized Float32': count => new BufferAttribute( new Float32Array( count * 3 ).fill( 7 ), 3, true ),
+				'Float16': count => new Float16BufferAttribute( new Array( count * 3 ).fill( 7 ), 3 ),
+				'Float64': count => new BufferAttribute( new Float64Array( count * 3 ).fill( 7 ), 3 ),
+				'Int16': count => new Int16BufferAttribute( new Int16Array( count * 3 ).fill( 7 ), 3 ),
+				'normalized Int16': count => new Int16BufferAttribute( new Int16Array( count * 3 ).fill( 7 ), 3, true ),
+				'Uint16': count => new Uint16BufferAttribute( new Uint16Array( count * 3 ).fill( 7 ), 3 ),
+				'Float32 with four components': count => new Float32BufferAttribute( new Float32Array( count * 4 ).fill( 7 ), 4 ),
+				'interleaved Float32': count => new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( count * 5 ).fill( 7 ), 5 ), 3, 1 )
+			};
+
+			const read = ( attribute ) => attribute.isInterleavedBufferAttribute === true ? attribute.data.array : attribute.array;
+
+			const consoleFunction = getConsoleFunction();
+			let warnings = 0;
+
+			setConsoleFunction( () => warnings ++ );
+
+			try {
+
+				// as many vertices as points, more vertices than points, fewer vertices than points
+				for ( const count of [ points.length, points.length + 3, points.length - 3 ] ) {
+
+					for ( const name in attributes ) {
+
+						const message = name + ' with ' + count + ' vertices: ';
+						const expected = attributes[ name ]( count );
+						const actual = attributes[ name ]( count );
+
+						// the same loop with the accessors, the vertices that no point reaches stay as they are
+						for ( let i = 0, l = Math.min( points.length, count ); i < l; i ++ ) {
+
+							expected.setXYZ( i, points[ i ].x, points[ i ].y, points[ i ].z || 0 );
+
+						}
+
+						const geometry = new BufferGeometry();
+						geometry.setAttribute( 'position', actual );
+
+						const version = actual.isInterleavedBufferAttribute === true ? actual.data.version : actual.version;
+						warnings = 0;
+
+						assert.strictEqual( geometry.setFromPoints( points ), geometry, message + 'returns the geometry' );
+
+						assert.ok( arraysIdentical( read( actual ), read( expected ) ), message + 'same values as the accessors' );
+						assert.strictEqual( warnings, count < points.length ? 1 : 0, message + 'warns when the buffer is too small' );
+						assert.strictEqual( ( actual.isInterleavedBufferAttribute === true ? actual.data.version : actual.version ), version + 1, message + 'is uploaded again' );
+
+					}
+
+				}
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
+
+			}
+
+		} );
+
+		QUnit.test( 'setFromPoints - a Float32 position attribute is written without the accessors', ( assert ) => {
+
+			const points = [ new Vector3( 1, 2, 3 ), new Vector3( 4, 5, 6 ), new Vector3( 7, 8, 9 ) ];
+			const accessors = [ 'setX', 'setY', 'setZ', 'setXY', 'setXYZ', 'setXYZW' ];
+
+			const calls = ( attribute ) => {
+
+				let count = 0;
+
+				for ( const method of accessors ) {
+
+					const original = attribute[ method ];
+
+					attribute[ method ] = function () {
+
+						count ++;
+
+						return original.apply( this, arguments );
+
+					};
+
+				}
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', attribute );
+				geometry.setFromPoints( points );
+
+				return count;
+
+			};
+
+			assert.strictEqual( calls( new Float32BufferAttribute( 9, 3 ) ), 0, 'Float32 does not call the accessors' );
+			assert.strictEqual( calls( new BufferAttribute( new Float32Array( 9 ), 3, true ) ), 0, 'normalized Float32 does not call the accessors' );
+
+			assert.strictEqual( calls( new BufferAttribute( new Float64Array( 9 ), 3 ) ), 3, 'Float64 still goes through the accessors' );
+			assert.strictEqual( calls( new Int16BufferAttribute( new Int16Array( 9 ), 3, true ) ), 3, 'normalized Int16 still goes through the accessors' );
+			assert.strictEqual( calls( new Float32BufferAttribute( 12, 4 ) ), 3, 'Float32 with four components still goes through the accessors' );
+			assert.strictEqual( calls( new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 12 ), 4 ), 3, 0 ) ), 3, 'an interleaved attribute still goes through the accessors' );
 
 		} );
 
