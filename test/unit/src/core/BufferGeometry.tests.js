@@ -6,6 +6,8 @@ import {
 	Uint16BufferAttribute,
 	Uint32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
+import { InterleavedBuffer } from '../../../../src/core/InterleavedBuffer.js';
+import { InterleavedBufferAttribute } from '../../../../src/core/InterleavedBufferAttribute.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
 import { Quaternion } from '../../../../src/math/Quaternion.js';
@@ -15,6 +17,84 @@ import { EventDispatcher } from '../../../../src/core/EventDispatcher.js';
 import { StaticDrawUsage, FloatType } from '../../../../src/constants.js';
 
 const DegToRad = Math.PI / 180;
+
+function arraysIdentical( a, b ) {
+
+	if ( a.length !== b.length ) return false;
+
+	for ( let i = 0; i < a.length; i ++ ) {
+
+		if ( ! Object.is( a[ i ], b[ i ] ) ) return false;
+
+	}
+
+	return true;
+
+}
+
+// A bumpy grid of triangles, either with shared vertices or as unconnected triangles. The positions are
+// stored as a plain Float32 attribute or interleaved with uvs, which can only be read via the accessors.
+
+function createGridGeometry( size, indexed, interleaved ) {
+
+	const grid = [];
+
+	for ( let j = 0; j <= size; j ++ ) {
+
+		for ( let i = 0; i <= size; i ++ ) {
+
+			grid.push( i + 0.1 * Math.sin( 7 * j ), 0.5 * Math.sin( i * 1.3 ) * Math.cos( j * 0.7 ), j + 0.1 * Math.cos( 5 * i ) );
+
+		}
+
+	}
+
+	const indices = [];
+
+	for ( let j = 0; j < size; j ++ ) {
+
+		for ( let i = 0; i < size; i ++ ) {
+
+			const a = j * ( size + 1 ) + i, b = a + 1, c = a + size + 1, d = c + 1;
+
+			indices.push( a, c, b, b, c, d );
+
+		}
+
+	}
+
+	let vertices = grid;
+
+	if ( indexed === false ) {
+
+		vertices = [];
+
+		for ( const index of indices ) vertices.push( grid[ index * 3 ], grid[ index * 3 + 1 ], grid[ index * 3 + 2 ] );
+
+	}
+
+	const geometry = new BufferGeometry();
+
+	if ( interleaved ) {
+
+		const count = vertices.length / 3;
+		const data = new Float32Array( count * 5 );
+
+		for ( let i = 0; i < count; i ++ ) data.set( [ vertices[ i * 3 ], vertices[ i * 3 + 1 ], vertices[ i * 3 + 2 ], 0.5, 0.25 ], i * 5 );
+
+		geometry.setAttribute( 'position', new InterleavedBufferAttribute( new InterleavedBuffer( data, 5 ), 3, 0 ) );
+
+	} else {
+
+		geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( vertices ), 3 ) );
+
+	}
+
+	if ( indexed ) geometry.setIndex( indices );
+
+	return geometry;
+
+}
 
 function bufferAttributeEquals( a, b, tolerance ) {
 
@@ -500,6 +580,127 @@ export default QUnit.module( 'Core', () => {
 			a.setIndex( index );
 			a.computeVertexNormals();
 			assert.ok( bufferAttributeEquals( flippedNormals, a.getAttribute( 'normal' ) ), 'Indexed geometry: computed normals are correct' );
+
+		} );
+
+		QUnit.test( 'computeVertexNormals (Float32 attributes match the accessor path)', ( assert ) => {
+
+			// interleaved positions are read via the accessors, plain Float32 attributes directly from their arrays
+
+			for ( const indexed of [ true, false ] ) {
+
+				const direct = createGridGeometry( 6, indexed, false );
+				const accessors = createGridGeometry( 6, indexed, true );
+
+				direct.computeVertexNormals();
+				accessors.computeVertexNormals();
+
+				assert.ok(
+					arraysIdentical( direct.getAttribute( 'normal' ).array, accessors.getAttribute( 'normal' ).array ),
+					( indexed ? 'Indexed' : 'Non-indexed' ) + ' geometry: both paths compute identical normals'
+				);
+
+				// existing interleaved normals are reset and written via the accessors
+				const interleavedNormals = createGridGeometry( 6, indexed, false );
+				const count = interleavedNormals.getAttribute( 'position' ).count;
+				const normal = new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( count * 4 ).fill( 7 ), 4 ), 3, 1 );
+
+				interleavedNormals.setAttribute( 'normal', normal );
+				interleavedNormals.computeVertexNormals();
+
+				const expected = direct.getAttribute( 'normal' );
+				let identical = true;
+
+				for ( let i = 0; i < count; i ++ ) {
+
+					identical = identical && Object.is( normal.getX( i ), expected.getX( i ) ) && Object.is( normal.getY( i ), expected.getY( i ) ) && Object.is( normal.getZ( i ), expected.getZ( i ) );
+
+				}
+
+				assert.ok( identical, ( indexed ? 'Indexed' : 'Non-indexed' ) + ' geometry: interleaved normals are identical as well' );
+
+			}
+
+		} );
+
+		QUnit.test( 'computeVertexNormals (replaces existing normals)', ( assert ) => {
+
+			for ( const indexed of [ true, false ] ) {
+
+				const expected = createGridGeometry( 6, indexed, false );
+				expected.computeVertexNormals();
+
+				const geometry = createGridGeometry( 6, indexed, false );
+				const normal = new BufferAttribute( new Float32Array( geometry.getAttribute( 'position' ).array.length ).fill( 7 ), 3 );
+				geometry.setAttribute( 'normal', normal );
+
+				const version = normal.version;
+
+				geometry.computeVertexNormals();
+
+				assert.strictEqual( geometry.getAttribute( 'normal' ), normal, 'The existing normal attribute is reused' );
+				assert.ok( normal.version > version, 'The normal attribute is flagged for upload' );
+				assert.ok(
+					arraysIdentical( normal.array, expected.getAttribute( 'normal' ).array ),
+					( indexed ? 'Indexed' : 'Non-indexed' ) + ' geometry: previous normals do not leak into the result'
+				);
+
+			}
+
+		} );
+
+		QUnit.test( 'computeVertexNormals (half float positions)', ( assert ) => {
+
+			// positions that are not stored as Float32 are read via the accessors
+
+			const geometry = new BufferGeometry();
+			geometry.setAttribute( 'position', new Float16BufferAttribute( [ 1, 0, 0, 0, 2, 0, 0, 0, 4 ], 3 ) );
+			geometry.computeVertexNormals();
+
+			const length = Math.sqrt( 8 * 8 + 4 * 4 + 2 * 2 );
+			const normal = geometry.getAttribute( 'normal' );
+
+			for ( let i = 0; i < 3; i ++ ) {
+
+				assert.ok(
+					Math.abs( normal.getX( i ) - 8 / length ) < 1e-6 && Math.abs( normal.getY( i ) - 4 / length ) < 1e-6 && Math.abs( normal.getZ( i ) - 2 / length ) < 1e-6,
+					'The normal of vertex ' + i + ' is computed from the decoded positions'
+				);
+
+			}
+
+		} );
+
+		QUnit.test( 'normalizeNormals', ( assert ) => {
+
+			const values = [ 3, 0, 4, 0, 0, 0, 0.5, 0.5, 0.5, 1e-30, 0, 0, - 2e20, 1e20, 0, 0, 0, - 9 ];
+
+			const direct = new BufferGeometry();
+			direct.setAttribute( 'normal', new BufferAttribute( new Float32Array( values ), 3 ) );
+			direct.normalizeNormals();
+
+			// interleaved normals are processed via the accessors
+			const data = new Float32Array( values.length / 3 * 4 );
+			for ( let i = 0; i < values.length / 3; i ++ ) data.set( values.slice( i * 3, i * 3 + 3 ), i * 4 );
+
+			const accessors = new BufferGeometry();
+			accessors.setAttribute( 'normal', new InterleavedBufferAttribute( new InterleavedBuffer( data, 4 ), 3, 0 ) );
+			accessors.normalizeNormals();
+
+			const normal = direct.getAttribute( 'normal' );
+
+			assert.ok( Math.abs( normal.getX( 0 ) - 0.6 ) < 1e-6 && Math.abs( normal.getZ( 0 ) - 0.8 ) < 1e-6, 'Vectors are scaled to a length of one' );
+			assert.ok( normal.getX( 1 ) === 0 && normal.getY( 1 ) === 0 && normal.getZ( 1 ) === 0, 'Zero vectors stay zero' );
+			assert.ok( Math.abs( normal.getZ( 5 ) + 1 ) < 1e-6, 'Vectors are scaled to a length of one' );
+
+			for ( let i = 0; i < 6; i ++ ) {
+
+				const a = [ normal.getX( i ), normal.getY( i ), normal.getZ( i ) ];
+				const b = [ accessors.getAttribute( 'normal' ).getX( i ), accessors.getAttribute( 'normal' ).getY( i ), accessors.getAttribute( 'normal' ).getZ( i ) ];
+
+				assert.ok( arraysIdentical( a, b ), 'Both paths normalize vector ' + i + ' identically' );
+
+			}
 
 		} );
 
