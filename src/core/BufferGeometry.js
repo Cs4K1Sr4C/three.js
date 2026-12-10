@@ -782,11 +782,37 @@ class BufferGeometry extends EventDispatcher {
 
 			let maxRadiusSq = 0;
 
-			for ( let i = 0, il = position.count; i < il; i ++ ) {
+			const interleaved = position.isInterleavedBufferAttribute === true;
+			const array = interleaved ? position.data.array : position.array;
 
-				_vector.fromBufferAttribute( position, i );
+			if ( array instanceof Float32Array && position.itemSize === 3 ) {
 
-				maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector ) );
+				// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+				const stride = interleaved ? position.data.stride : 3;
+				const offset = interleaved ? position.offset : 0;
+
+				for ( let i = 0, il = position.count; i < il; i ++ ) {
+
+					const j = i * stride + offset;
+
+					_vector.x = array[ j ];
+					_vector.y = array[ j + 1 ];
+					_vector.z = array[ j + 2 ];
+
+					maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector ) );
+
+				}
+
+			} else {
+
+				for ( let i = 0, il = position.count; i < il; i ++ ) {
+
+					_vector.fromBufferAttribute( position, i );
+
+					maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector ) );
+
+				}
 
 			}
 
