@@ -87,6 +87,62 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'dispatchEvent - an event that is dispatched again from a listener', ( assert ) => {
+
+			const a = new EventDispatcher();
+			const b = new EventDispatcher();
+			const event = { type: 'test' };
+			const log = [];
+
+			const name = ( target ) => target === a ? 'a' : target === b ? 'b' : String( target );
+
+			let nested = false;
+
+			a.addEventListener( 'test', ( e ) => {
+
+				log.push( 'a1 ' + name( e.target ) );
+
+				if ( nested === false ) {
+
+					nested = true;
+
+					b.dispatchEvent( event );
+					log.push( 'a1 after b ' + name( e.target ) );
+
+					a.dispatchEvent( event );
+					log.push( 'a1 after a ' + name( e.target ) );
+
+				}
+
+			} );
+
+			a.addEventListener( 'test', ( e ) => {
+
+				log.push( 'a2 ' + name( e.target ) );
+
+			} );
+
+			b.addEventListener( 'test', ( e ) => {
+
+				log.push( 'b ' + name( e.target ) );
+
+			} );
+
+			assert.strictEqual( event.target, undefined, 'The event has no target before the first dispatch.' );
+
+			a.dispatchEvent( event );
+
+			assert.deepEqual( log, [ 'a1 a', 'b b', 'a1 after b a', 'a1 a', 'a2 a', 'a1 after a a', 'a2 a' ],
+				'Every listener sees the dispatcher that is calling it, also after a nested dispatch.' );
+			assert.strictEqual( event.target, null, 'The target is null after the dispatch.' );
+
+			const unheard = { type: 'unheard' };
+			a.dispatchEvent( unheard );
+
+			assert.strictEqual( unheard.target, undefined, 'An event without listeners is not changed.' );
+
+		} );
+
 	} );
 
 } );

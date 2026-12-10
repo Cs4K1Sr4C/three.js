@@ -472,6 +472,156 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'added and removed keep their target when a listener adds or removes another object', ( assert ) => {
+
+			const log = [];
+			const name = ( target ) => target === null ? 'null' : target.name;
+
+			const object = new Object3D();
+			const nested = new Object3D();
+			const otherParent = new Object3D();
+			const parent = new Object3D();
+
+			object.name = 'object';
+			nested.name = 'nested';
+
+			nested.addEventListener( 'added', ( event ) => log.push( 'nested added ' + name( event.target ) ) );
+			nested.addEventListener( 'removed', ( event ) => log.push( 'nested removed ' + name( event.target ) ) );
+
+			// added
+
+			object.addEventListener( 'added', ( event ) => {
+
+				log.push( 'one ' + name( event.target ) );
+
+				if ( nested.parent === null ) {
+
+					otherParent.add( nested );
+					log.push( 'one after add() ' + name( event.target ) );
+
+				}
+
+			} );
+
+			object.addEventListener( 'added', ( event ) => log.push( 'two ' + name( event.target ) ) );
+
+			parent.add( object );
+
+			assert.deepEqual( log, [ 'one object', 'nested added nested', 'one after add() object', 'two object' ],
+				'The listener that follows the one that adds an object sees the target of the added event.' );
+
+			// removed
+
+			log.length = 0;
+
+			object.addEventListener( 'removed', ( event ) => {
+
+				log.push( 'one ' + name( event.target ) );
+
+				if ( nested.parent !== null ) {
+
+					otherParent.remove( nested );
+					log.push( 'one after remove() ' + name( event.target ) );
+
+				}
+
+			} );
+
+			object.addEventListener( 'removed', ( event ) => log.push( 'two ' + name( event.target ) ) );
+
+			parent.remove( object );
+
+			assert.deepEqual( log, [ 'one object', 'nested removed nested', 'one after remove() object', 'two object' ],
+				'The listener that follows the one that removes an object sees the target of the removed event.' );
+
+		} );
+
+		QUnit.test( 'childadded keeps its child when a listener adds another object', ( assert ) => {
+
+			for ( const method of [ 'add', 'attach' ] ) {
+
+				for ( const nestedMethod of [ 'add', 'attach' ] ) {
+
+					const parent = new Object3D();
+					const first = new Object3D();
+					const second = new Object3D();
+					const log = [];
+
+					first.name = 'first';
+					second.name = 'second';
+
+					const name = ( child ) => child === null ? 'null' : child.name;
+
+					parent.addEventListener( 'childadded', ( event ) => {
+
+						log.push( 'one ' + name( event.child ) );
+
+						if ( second.parent === null ) {
+
+							parent[ nestedMethod ]( second );
+							log.push( 'one after ' + nestedMethod + '() ' + name( event.child ) );
+
+						}
+
+					} );
+
+					parent.addEventListener( 'childadded', ( event ) => log.push( 'two ' + name( event.child ) ) );
+
+					parent[ method ]( first );
+
+					assert.deepEqual( log, [ 'one first', 'one second', 'two second', 'one after ' + nestedMethod + '() first', 'two first' ],
+						method + '() and ' + nestedMethod + '(): the listener that follows the one that adds an object sees the child that was added first.' );
+
+				}
+
+			}
+
+		} );
+
+		QUnit.test( 'childremoved keeps its child when a listener removes another object', ( assert ) => {
+
+			for ( const method of [ 'remove', 'clear' ] ) {
+
+				for ( const nestedMethod of [ 'remove', 'clear' ] ) {
+
+					const parent = new Object3D();
+					const a = new Object3D();
+					const b = new Object3D();
+					const log = [];
+
+					a.name = 'a';
+					b.name = 'b';
+					parent.add( a, b );
+
+					const name = ( child ) => child === null ? 'null' : child.name;
+
+					parent.addEventListener( 'childremoved', ( event ) => {
+
+						log.push( 'one ' + name( event.child ) );
+
+						if ( b.parent !== null ) {
+
+							parent[ nestedMethod ]( b );
+							log.push( 'one after ' + nestedMethod + '() ' + name( event.child ) );
+
+						}
+
+					} );
+
+					parent.addEventListener( 'childremoved', ( event ) => log.push( 'two ' + name( event.child ) ) );
+
+					parent[ method ]( a );
+
+					assert.deepEqual( log, [ 'one a', 'one b', 'two b', 'one after ' + nestedMethod + '() a', 'two a' ],
+						method + '() and ' + nestedMethod + '(): the listener that follows the one that removes an object sees the child that was removed first.' );
+					assert.strictEqual( parent.children.length, 0, method + '() and ' + nestedMethod + '(): both children were removed.' );
+
+				}
+
+			}
+
+		} );
+
 		QUnit.test( 'remove() does not search for the last child', ( assert ) => {
 
 			const count = 2000;
