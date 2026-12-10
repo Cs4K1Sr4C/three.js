@@ -12859,7 +12859,47 @@ class Object3D extends EventDispatcher {
 	 */
 	clear() {
 
-		return this.remove( ... this.children );
+		const children = this.children;
+		const objects = children.slice();
+
+		// The children are removed in order. Reversing them lets each child be
+		// removed from the end of the array, which is much faster than from its start.
+
+		children.reverse();
+
+		try {
+
+			for ( let i = 0; i < objects.length; i ++ ) {
+
+				const object = objects[ i ];
+				const index = children.lastIndexOf( object );
+
+				if ( index !== - 1 ) {
+
+					object.parent = null;
+					children.splice( index, 1 );
+
+					object.dispatchEvent( _removedEvent );
+
+					_childremovedEvent.child = object;
+					this.dispatchEvent( _childremovedEvent );
+					_childremovedEvent.child = null;
+
+				}
+
+			}
+
+		} catch ( error ) {
+
+			// keep the order of the children that were not removed
+
+			children.reverse();
+
+			throw error;
+
+		}
+
+		return this;
 
 	}
 
@@ -16124,6 +16164,32 @@ class Box3 {
 
 		this.makeEmpty();
 
+		const interleaved = attribute.isInterleavedBufferAttribute === true;
+		const array = interleaved ? attribute.data.array : attribute.array;
+
+		if ( array instanceof Float32Array && attribute.itemSize === 3 ) {
+
+			// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = interleaved ? attribute.data.stride : 3;
+			const offset = interleaved ? attribute.offset : 0;
+
+			for ( let i = 0, il = attribute.count; i < il; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector$b.x = array[ j ];
+				_vector$b.y = array[ j + 1 ];
+				_vector$b.z = array[ j + 2 ];
+
+				this.expandByPoint( _vector$b );
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, il = attribute.count; i < il; i ++ ) {
 
 			this.expandByPoint( _vector$b.fromBufferAttribute( attribute, i ) );
@@ -17151,6 +17217,32 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	applyMatrix4( m ) {
 
+		const array = this.array;
+
+		if ( array instanceof Float32Array && this.itemSize === 3 ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * 3;
+
+				_vector$a.x = array[ j ];
+				_vector$a.y = array[ j + 1 ];
+				_vector$a.z = array[ j + 2 ];
+
+				_vector$a.applyMatrix4( m );
+
+				array[ j ] = _vector$a.x;
+				array[ j + 1 ] = _vector$a.y;
+				array[ j + 2 ] = _vector$a.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
 			_vector$a.fromBufferAttribute( this, i );
@@ -17173,6 +17265,32 @@ class BufferAttribute extends EventDispatcher {
 	 * @return {BufferAttribute} A reference to this instance.
 	 */
 	applyNormalMatrix( m ) {
+
+		const array = this.array;
+
+		if ( array instanceof Float32Array && this.itemSize === 3 ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * 3;
+
+				_vector$a.x = array[ j ];
+				_vector$a.y = array[ j + 1 ];
+				_vector$a.z = array[ j + 2 ];
+
+				_vector$a.applyNormalMatrix( m );
+
+				array[ j ] = _vector$a.x;
+				array[ j + 1 ] = _vector$a.y;
+				array[ j + 2 ] = _vector$a.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
@@ -18220,6 +18338,81 @@ const _vector$9 = /*@__PURE__*/ new Vector3();
 const _min = /*@__PURE__*/ new Vector3();
 const _max = /*@__PURE__*/ new Vector3();
 
+// Plain Float32 vec3 attributes are read and written through their arrays directly, all other
+// attributes (interleaved, normalized, packed, ...) through their accessors.
+
+function isFloat32Vector3( attribute ) {
+
+	return attribute.isBufferAttribute === true && attribute.itemSize === 3 && attribute.array instanceof Float32Array;
+
+}
+
+// Adds the face normals to the vertex normals. Performs the same operations in the same order as the
+// Vector3 based implementation in computeVertexNormals() so that both paths produce identical results.
+
+function addFaceNormals( positionAttribute, normalAttribute, index ) {
+
+	const positions = positionAttribute.array;
+	const normals = normalAttribute.array;
+
+	if ( index ) {
+
+		const indices = index.array;
+
+		for ( let i = 0, il = index.count; i < il; i += 3 ) {
+
+			const a = indices[ i ] * 3;
+			const b = indices[ i + 1 ] * 3;
+			const c = indices[ i + 2 ] * 3;
+
+			const bx = positions[ b ], by = positions[ b + 1 ], bz = positions[ b + 2 ];
+
+			const cbx = positions[ c ] - bx, cby = positions[ c + 1 ] - by, cbz = positions[ c + 2 ] - bz;
+			const abx = positions[ a ] - bx, aby = positions[ a + 1 ] - by, abz = positions[ a + 2 ] - bz;
+
+			const x = cby * abz - cbz * aby;
+			const y = cbz * abx - cbx * abz;
+			const z = cbx * aby - cby * abx;
+
+			normals[ a ] += x;
+			normals[ a + 1 ] += y;
+			normals[ a + 2 ] += z;
+
+			normals[ b ] += x;
+			normals[ b + 1 ] += y;
+			normals[ b + 2 ] += z;
+
+			normals[ c ] += x;
+			normals[ c + 1 ] += y;
+			normals[ c + 2 ] += z;
+
+		}
+
+	} else {
+
+		// non-indexed elements (unconnected triangle soup)
+
+		for ( let i = 0, il = positionAttribute.count * 3; i < il; i += 9 ) {
+
+			const bx = positions[ i + 3 ], by = positions[ i + 4 ], bz = positions[ i + 5 ];
+
+			const cbx = positions[ i + 6 ] - bx, cby = positions[ i + 7 ] - by, cbz = positions[ i + 8 ] - bz;
+			const abx = positions[ i ] - bx, aby = positions[ i + 1 ] - by, abz = positions[ i + 2 ] - bz;
+
+			const x = cby * abz - cbz * aby;
+			const y = cbz * abx - cbx * abz;
+			const z = cbx * aby - cby * abx;
+
+			normals[ i ] = normals[ i + 3 ] = normals[ i + 6 ] = x;
+			normals[ i + 1 ] = normals[ i + 4 ] = normals[ i + 7 ] = y;
+			normals[ i + 2 ] = normals[ i + 5 ] = normals[ i + 8 ] = z;
+
+		}
+
+	}
+
+}
+
 /**
  * A representation of mesh, line, or point geometry. Includes vertex
  * positions, face indices, normals, colors, UVs, and custom attributes
@@ -18981,11 +19174,37 @@ class BufferGeometry extends EventDispatcher {
 
 			let maxRadiusSq = 0;
 
-			for ( let i = 0, il = position.count; i < il; i ++ ) {
+			const interleaved = position.isInterleavedBufferAttribute === true;
+			const array = interleaved ? position.data.array : position.array;
 
-				_vector$9.fromBufferAttribute( position, i );
+			if ( array instanceof Float32Array && position.itemSize === 3 ) {
 
-				maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector$9 ) );
+				// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+				const stride = interleaved ? position.data.stride : 3;
+				const offset = interleaved ? position.offset : 0;
+
+				for ( let i = 0, il = position.count; i < il; i ++ ) {
+
+					const j = i * stride + offset;
+
+					_vector$9.x = array[ j ];
+					_vector$9.y = array[ j + 1 ];
+					_vector$9.z = array[ j + 2 ];
+
+					maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector$9 ) );
+
+				}
+
+			} else {
+
+				for ( let i = 0, il = position.count; i < il; i ++ ) {
+
+					_vector$9.fromBufferAttribute( position, i );
+
+					maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector$9 ) );
+
+				}
 
 			}
 
@@ -19228,6 +19447,12 @@ class BufferGeometry extends EventDispatcher {
 				normalAttribute = new BufferAttribute( new Float32Array( positionAttribute.count * 3 ), 3 );
 				this.setAttribute( 'normal', normalAttribute );
 
+			} else if ( isFloat32Vector3( normalAttribute ) ) {
+
+				// reset existing normals to zero
+
+				normalAttribute.array.fill( 0, 0, normalAttribute.count * 3 );
+
 			} else {
 
 				// reset existing normals to zero
@@ -19237,6 +19462,18 @@ class BufferGeometry extends EventDispatcher {
 					normalAttribute.setXYZ( i, 0, 0, 0 );
 
 				}
+
+			}
+
+			if ( isFloat32Vector3( positionAttribute ) && isFloat32Vector3( normalAttribute ) ) {
+
+				addFaceNormals( positionAttribute, normalAttribute, index );
+
+				this.normalizeNormals();
+
+				normalAttribute.needsUpdate = true;
+
+				return;
 
 			}
 
@@ -19313,6 +19550,28 @@ class BufferGeometry extends EventDispatcher {
 	normalizeNormals() {
 
 		const normals = this.attributes.normal;
+
+		if ( isFloat32Vector3( normals ) ) {
+
+			const array = normals.array;
+
+			for ( let i = 0, il = normals.count * 3; i < il; i += 3 ) {
+
+				const x = array[ i ], y = array[ i + 1 ], z = array[ i + 2 ];
+
+				// same as Vector3.normalize()
+
+				const scale = 1 / ( Math.sqrt( x * x + y * y + z * z ) || 1 );
+
+				array[ i ] = x * scale;
+				array[ i + 1 ] = y * scale;
+				array[ i + 2 ] = z * scale;
+
+			}
+
+			return;
+
+		}
 
 		for ( let i = 0, il = normals.count; i < il; i ++ ) {
 
