@@ -1007,6 +1007,65 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'toJSON - the index of every kind of array', ( assert ) => {
+
+			const same = ( a, b ) => a.length === b.length && Array.prototype.every.call( a, ( value, i ) => Object.is( value, b[ i ] ) );
+
+			const arrays = [
+				Uint8Array.of( 0, 1, 2, 255 ),
+				Uint16Array.of( 0, 1, 2, 65535 ),
+				Uint32Array.of( 0, 1, 70000, 4294967295 ),
+				Int16Array.of( 0, 1, 2, 32767 ),
+				new Uint16Array( 0 )
+			];
+
+			for ( const array of arrays ) {
+
+				const name = array.constructor.name + '( ' + array.length + ' ): ';
+				const geometry = new BufferGeometry();
+				geometry.setIndex( new BufferAttribute( array, 1 ) );
+
+				const index = geometry.toJSON().data.index;
+
+				assert.deepEqual( Object.keys( index ), [ 'type', 'array' ], name + 'the index has a type and an array' );
+				assert.strictEqual( index.type, array.constructor.name, name + 'the type is the name of the constructor' );
+				assert.ok( Array.isArray( index.array ) && same( index.array, Array.from( array ) ), name + 'the values are in a plain array' );
+				assert.ok( Array.from( array ).every( ( value, i ) => i in index.array ), name + 'the array has no hole' );
+
+			}
+
+		} );
+
+		QUnit.test( 'toJSON - the index is copied without Array.prototype.slice()', ( assert ) => {
+
+			const geometry = new BufferGeometry();
+			geometry.setIndex( new BufferAttribute( new Uint32Array( 300 ), 1 ) );
+
+			const slice = Array.prototype.slice;
+			let calls = 0;
+
+			Array.prototype.slice = function () {
+
+				calls ++;
+
+				return slice.apply( this, arguments );
+
+			};
+
+			try {
+
+				geometry.toJSON();
+
+			} finally {
+
+				Array.prototype.slice = slice;
+
+			}
+
+			assert.strictEqual( calls, 0, 'toJSON() does not go through Array.prototype.slice(), which takes 26 ns per index' );
+
+		} );
+
 		QUnit.test( 'dispose', ( assert ) => {
 
 			assert.expect( 0 );
