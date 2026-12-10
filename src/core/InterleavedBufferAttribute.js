@@ -123,6 +123,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyMatrix4( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.data.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.applyMatrix4( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.data.count; i < l; i ++ ) {
 
 			_vector.fromBufferAttribute( this, i );
@@ -146,6 +175,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyNormalMatrix( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.applyNormalMatrix( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
 			_vector.fromBufferAttribute( this, i );
@@ -168,6 +226,35 @@ class InterleavedBufferAttribute {
 	 * @return {InterleavedBufferAttribute} A reference to this instance.
 	 */
 	transformDirection( m ) {
+
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.transformDirection( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
