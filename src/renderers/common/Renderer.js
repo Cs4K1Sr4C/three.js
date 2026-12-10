@@ -849,6 +849,16 @@ class Renderer {
 		this._precompilationState = null;
 
 		/**
+		 * Whether `render()` and `clear()` precompile instead of drawing. `compileAsync()` sets it while the
+		 * shadow nodes of a scene update their shadow maps, see `_precompileShadows()`.
+		 *
+		 * @private
+		 * @type {boolean}
+		 * @default false
+		 */
+		this._redirectRenders = false;
+
+		/**
 		 * The compute nodes being compiled by `compileComputeAsync()`, mapped to the node
 		 * version being compiled and its compilation, so later calls can wait on it.
 		 *
@@ -1158,6 +1168,7 @@ class Renderer {
 
 		const scheduler = new CompileScheduler();
 		const compilingPipelines = new Set();
+		const precompiledShadowNodes = new Set();
 
 		const onLoaded = () => {
 
@@ -1197,7 +1208,9 @@ class Renderer {
 
 			try {
 
-				this._precompileObject( item.object, item.material, item.scene, item.camera, item.lightsNode, item.group, item.clippingContext, item.passId );
+				const renderObject = this._precompileObject( item.object, item.material, item.scene, item.camera, item.lightsNode, item.group, item.clippingContext, item.passId );
+
+				this._precompileShadows( renderObject, precompiledShadowNodes );
 
 			} finally {
 
@@ -1290,8 +1303,8 @@ class Renderer {
 
 		this.drawingPipeline.begin( camera, renderContext );
 
-		// Use sceneRef for render list to ensure lightsNode matches between compileAsync and render
-		const renderList = this._renderLists.get( sceneRef, camera, this.lighting );
+		// Use the scene that render() uses for the render list to ensure lightsNode matches between compileAsync and render
+		const renderList = this._renderLists.get( targetScene === scene ? scene : sceneRef, camera, this.lighting );
 		this.drawingPipeline.beginRenderList( renderList );
 
 		this.drawingPipeline.project( scene, camera, 0, renderList, renderContext.clippingContext );
@@ -1390,6 +1403,72 @@ class Renderer {
 		this._nodes.updateAfter( renderObject );
 
 		return renderObject;
+
+	}
+
+	/**
+	 * Precompiles a nested render, e.g. the render of a shadow map: projects the scene with the given
+	 * camera like `render()` does and prepares its objects, without drawing them. The pipelines are
+	 * compiled together with the ones of the work item that causes the render.
+	 *
+	 * @private
+	 * @param {Object3D} scene - The scene or 3D object to precompile.
+	 * @param {Camera} camera - The camera that is used to render the scene.
+	 */
+	_precompileRender( scene, camera ) {
+
+		const precompilationState = this._getPrecompilationState();
+		precompilationState.pipelinePromises = this._precompilationState.pipelinePromises;
+
+		this.lighting.beginRender( scene );
+
+		this._beginPreCompile( precompilationState );
+
+		try {
+
+			this._precompileScene( scene, camera, null, this._precompileObject, this._renderObjectFunction || this.renderObject );
+
+		} finally {
+
+			this._finishPreCompile();
+
+			this.lighting.finishRender( scene );
+
+		}
+
+	}
+
+	/**
+	 * Precompiles the shadow maps that the given render object receives. The shadow nodes render their
+	 * shadow map when an object that receives it is drawn, which `compileAsync()` does not do. They are
+	 * asked to update their shadow map instead, with the renders redirected to `_precompileRender()`,
+	 * so the pipelines of the shadow pass are compiled with the ones of the scene.
+	 *
+	 * @private
+	 * @param {RenderObject} renderObject - The render object.
+	 * @param {Set<Node>} precompiledShadowNodes - The shadow nodes that have been precompiled already.
+	 */
+	_precompileShadows( renderObject, precompiledShadowNodes ) {
+
+		for ( const node of renderObject.getNodeBuilderState().updateBeforeNodes ) {
+
+			if ( node.isShadowBaseNode !== true || precompiledShadowNodes.has( node ) ) continue;
+
+			precompiledShadowNodes.add( node );
+
+			this._redirectRenders = true;
+
+			try {
+
+				node.updateShadow( this._nodes.getNodeFrameForRender( renderObject ) );
+
+			} finally {
+
+				this._redirectRenders = false;
+
+			}
+
+		}
 
 	}
 
@@ -2153,6 +2232,14 @@ class Renderer {
 	_renderScene( scene, camera, useFrameBufferTarget = true ) {
 
 		if ( this._isDeviceLost === true ) return;
+
+		if ( this._redirectRenders === true ) {
+
+			this._precompileRender( scene, camera );
+
+			return;
+
+		}
 
 		if ( this.shadowMap.type === PCFSoftShadowMap ) {
 
@@ -2983,6 +3070,8 @@ class Renderer {
 			throw new Error( 'THREE.Renderer: .clear() called before the backend is initialized. Use "await renderer.init();" before using this method.' );
 
 		}
+
+		if ( this._redirectRenders === true ) return;
 
 		const renderTarget = this._renderTarget || this._getFrameBufferTarget();
 
