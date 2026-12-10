@@ -805,10 +805,19 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	toJSON() {
 
+		const source = this.array;
+		const array = new Array( source.length );
+
+		for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+			array[ i ] = source[ i ];
+
+		}
+
 		const data = {
 			itemSize: this.itemSize,
-			type: this.array.constructor.name,
-			array: Array.from( this.array ),
+			type: source.constructor.name,
+			array: array,
 			normalized: this.normalized
 		};
 
