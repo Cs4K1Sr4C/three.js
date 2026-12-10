@@ -834,12 +834,16 @@ class Object3D extends EventDispatcher {
 
 		}
 
-		const index = this.children.indexOf( object );
+		// look at the last child first, a group that is taken apart from the back would search its whole array for every child
+
+		const children = this.children;
+		const last = children.length - 1;
+		const index = ( last >= 0 && children[ last ] === object ) ? last : children.indexOf( object );
 
 		if ( index !== - 1 ) {
 
 			object.parent = null;
-			this.children.splice( index, 1 );
+			children.splice( index, 1 );
 
 			object.dispatchEvent( _removedEvent );
 
