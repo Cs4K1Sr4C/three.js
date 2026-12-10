@@ -263,7 +263,16 @@ class InterleavedBuffer {
 
 		if ( data.arrayBuffers[ key ] === undefined ) {
 
-			data.arrayBuffers[ key ] = Array.from( new Uint32Array( this.array.slice( 0 ).buffer ) );
+			const words = new Uint32Array( this.array.slice( 0 ).buffer );
+			const array = new Array( words.length );
+
+			for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+				array[ i ] = words[ i ];
+
+			}
+
+			data.arrayBuffers[ key ] = array;
 
 		}
 
