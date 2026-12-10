@@ -23,7 +23,7 @@ export class ClusteredLighting extends Lighting {
 	 *
 	 * @param {number} [maxLights=1024] - Maximum number of point and spot lights.
 	 * @param {number} [tileSize=32] - Screen tile size in pixels (cluster XY size).
-	 * @param {number} [zSlices=24] - Number of exponential depth slices.
+	 * @param {number} [zSlices=24] - Number of depth slices (exponential, linear for orthographic cameras).
 	 * @param {number} [maxLightsPerCluster=64] - Per-cluster light-list capacity.
 	 */
 	constructor( maxLights = 1024, tileSize = 32, zSlices = 24, maxLightsPerCluster = 64 ) {
