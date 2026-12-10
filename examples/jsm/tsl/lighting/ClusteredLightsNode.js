@@ -258,7 +258,7 @@ class ClusteredLightsNode extends LightsNode {
 
 				const vz = viewZ[ order[ i ] ];
 				const r = data[ lineSize * BOUNDS_ROW + i * 4 + 3 ];
-				const radius = r >= 0 ? r : far;
+				const radius = r >= 0 ? r : Infinity;
 
 				// Bounding sphere Z: [vz - radius, vz + radius]
 				// Slice Z: [sliceFar, sliceNear] (both negative, sliceFar < sliceNear)
