@@ -253,6 +253,7 @@ import './src/renderers/common/RenderPipeline.tests.js';
 import './src/renderers/common/Renderer.tests.js';
 import './src/renderers/common/nodes/NodeManager.getCacheNode.tests.js';
 import './src/renderers/common/Renderer.canvasTarget.tests.js';
+import './src/renderers/common/RenderList.tests.js';
 import './src/renderers/common/Renderer.compileAsync.tests.js';
 
 //src/renderers/shaders
@@ -274,6 +275,7 @@ import './src/renderers/webgl-fallback/WebGLBackend.tests.js';
 import './src/renderers/webgl-fallback/WebGLBackend.clear.tests.js';
 
 //src/renderers/webgl-fallback
+import './src/renderers/webgl-fallback/utils/WebGLState.tests.js';
 import './src/renderers/webgl-fallback/utils/WebGLTextureUtils.tests.js';
 
 //src/renderers/webgpu
