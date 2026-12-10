@@ -246,6 +246,7 @@ import './src/renderers/common/nodes/NodeManager.getCacheNode.tests.js';
 import './src/renderers/common/ClippingContext.tests.js';
 import './src/renderers/common/Info.tests.js';
 import './src/renderers/common/RenderContexts.tests.js';
+import './src/renderers/common/RenderList.tests.js';
 import './src/renderers/common/RenderPipeline.tests.js';
 import './src/renderers/common/Renderer.canvasTarget.tests.js';
 import './src/renderers/common/Renderer.compute.tests.js';
