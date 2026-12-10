@@ -12,6 +12,10 @@ import {
 } from '../../../../src/core/BufferAttribute.js';
 
 import { DynamicDrawUsage, StaticDrawUsage, FloatType } from '../../../../src/constants.js';
+import { Vector3 } from '../../../../src/math/Vector3.js';
+import { Matrix3 } from '../../../../src/math/Matrix3.js';
+import { Matrix4 } from '../../../../src/math/Matrix4.js';
+import { Quaternion } from '../../../../src/math/Quaternion.js';
 
 export default QUnit.module( 'Core', () => {
 
@@ -158,6 +162,73 @@ export default QUnit.module( 'Core', () => {
 			a.setXYZW( 0, - 1, - 2, - 3, - 4 );
 
 			assert.deepEqual( a.array, expected, 'Check for the correct values' );
+
+		} );
+
+		QUnit.test( 'applyMatrix4/applyNormalMatrix', ( assert ) => {
+
+			const identical = ( a, b ) => {
+
+				if ( a.length !== b.length ) return false;
+
+				for ( let i = 0; i < a.length; i ++ ) if ( ! Object.is( a[ i ], b[ i ] ) ) return false;
+
+				return true;
+
+			};
+
+			// the result of the accessors: read a vector, transform it and write it back
+			const reference = ( attribute, apply ) => {
+
+				const result = attribute.clone();
+				const v = new Vector3();
+
+				for ( let i = 0; i < result.count; i ++ ) {
+
+					apply( v.fromBufferAttribute( result, i ) );
+					result.setXYZ( i, v.x, v.y, v.z );
+
+				}
+
+				return result.array;
+
+			};
+
+			let seed = 7;
+			const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647 - 0.5;
+
+			const matrix = new Matrix4().compose( new Vector3( 1, - 2, 3 ), new Quaternion( 0.1, 0.2, 0.3, 0.9 ).normalize(), new Vector3( 1.5, 0.5, 2 ) );
+			const perspective = new Matrix4().makePerspective( - 1, 1, 1, - 1, 0.5, 100 );
+			const normalMatrix = new Matrix3().getNormalMatrix( matrix );
+
+			const floats = new Float32Array( 3 * 300 ).map( () => random() * 100 );
+			floats[ 5 ] = NaN;
+			floats[ 7 ] = - 0;
+			floats[ 11 ] = Infinity;
+
+			const attributes = {
+				'float32': new BufferAttribute( floats, 3 ),
+				'normalized float32': new BufferAttribute( floats, 3, true ),
+				'float64': new BufferAttribute( new Float64Array( floats ), 3 ),
+				'normalized int16': new Int16BufferAttribute( new Int16Array( 3 * 300 ).map( () => random() * 60000 ), 3, true ),
+				'four components': new BufferAttribute( new Float32Array( 4 * 300 ).map( () => random() * 100 ), 4 ),
+				'one value left over at the end': new BufferAttribute( floats.slice( 0, 3 * 100 + 1 ), 3 ),
+				'two values left over at the end': new BufferAttribute( floats.slice( 0, 3 * 100 + 2 ), 3 )
+			};
+
+			for ( const name in attributes ) {
+
+				const attribute = attributes[ name ];
+
+				assert.ok( identical( attribute.clone().applyMatrix4( matrix ).array, reference( attribute, v => v.applyMatrix4( matrix ) ) ), name + ': applyMatrix4() writes what the accessors write' );
+				assert.ok( identical( attribute.clone().applyMatrix4( perspective ).array, reference( attribute, v => v.applyMatrix4( perspective ) ) ), name + ': applyMatrix4() with a projection writes what the accessors write' );
+				assert.ok( identical( attribute.clone().applyNormalMatrix( normalMatrix ).array, reference( attribute, v => v.applyNormalMatrix( normalMatrix ) ) ), name + ': applyNormalMatrix() writes what the accessors write' );
+
+			}
+
+			const moved = new BufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 3 ).applyMatrix4( new Matrix4().makeTranslation( 10, 20, 30 ) );
+			assert.deepEqual( Array.from( moved.array ), [ 11, 22, 33, 14, 25, 36 ], 'applyMatrix4() translates the vectors in place' );
+			assert.strictEqual( moved.applyMatrix4( new Matrix4() ), moved, 'applyMatrix4() returns the attribute' );
 
 		} );
 
