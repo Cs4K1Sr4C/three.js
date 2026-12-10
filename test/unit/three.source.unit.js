@@ -273,6 +273,7 @@ import './src/renderers/webgl-fallback/WebGLBackend.tests.js';
 import './src/renderers/webgl-fallback/WebGLBackend.clear.tests.js';
 
 //src/renderers/webgl-fallback
+import './src/renderers/webgl-fallback/utils/WebGLState.tests.js';
 import './src/renderers/webgl-fallback/utils/WebGLTextureUtils.tests.js';
 
 //src/renderers/webgpu
