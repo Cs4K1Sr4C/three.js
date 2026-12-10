@@ -87,6 +87,32 @@ class Box3 {
 
 		this.makeEmpty();
 
+		const interleaved = attribute.isInterleavedBufferAttribute === true;
+		const array = interleaved ? attribute.data.array : attribute.array;
+
+		if ( array instanceof Float32Array && attribute.itemSize === 3 ) {
+
+			// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = interleaved ? attribute.data.stride : 3;
+			const offset = interleaved ? attribute.offset : 0;
+
+			for ( let i = 0, il = attribute.count; i < il; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				this.expandByPoint( _vector );
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, il = attribute.count; i < il; i ++ ) {
 
 			this.expandByPoint( _vector.fromBufferAttribute( attribute, i ) );
