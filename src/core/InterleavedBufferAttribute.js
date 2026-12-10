@@ -538,7 +538,11 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.clone(): Cloning an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			// the array has the size of the loop below, even when the buffer ends in the middle of the last vertex
+
+			const array = new this.array.constructor( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -546,13 +550,13 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 
 			}
 
-			return new BufferAttribute( new this.array.constructor( array ), this.itemSize, this.normalized );
+			return new BufferAttribute( array, this.itemSize, this.normalized );
 
 		} else {
 
@@ -588,7 +592,9 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.toJSON(): Serializing an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			const array = new Array( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -596,7 +602,7 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 
