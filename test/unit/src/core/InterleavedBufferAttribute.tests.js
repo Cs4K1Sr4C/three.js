@@ -5,6 +5,7 @@ import { Matrix3 } from '../../../../src/math/Matrix3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
 import { Quaternion } from '../../../../src/math/Quaternion.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 
 export default QUnit.module( 'Core', () => {
 
@@ -211,6 +212,114 @@ export default QUnit.module( 'Core', () => {
 				assert.ok( calls( float64, methods[ name ] ) > 0, name + ': other arrays still go through the accessors' );
 
 			}
+
+		} );
+
+		QUnit.test( 'clone/toJSON - the de-interleaved values', ( assert ) => {
+
+			// the buffers of the last two cases end in the middle of their last vertex, the values that are read beyond the end are undefined
+
+			const ramp = ( Type, length ) => Type.from( { length }, ( _, i ) => ( i * 7 ) % 23 - 5 );
+
+			const cases = [
+				[ ramp( Float32Array, 24 ), 8, 3, 0, false ],
+				[ ramp( Float32Array, 24 ), 8, 3, 5, false ],
+				[ ramp( Uint16Array, 20 ), 4, 2, 1, true ],
+				[ ramp( Int8Array, 18 ), 6, 4, 2, true ],
+				[ ramp( Float64Array, 12 ), 3, 1, 2, false ],
+				[ ramp( Uint32Array, 9 ), 3, 3, 0, false ],
+				[ Float32Array.of( NaN, - 0, Infinity, - Infinity, 1.5, 0.1, NaN, - 0 ), 4, 2, 1, false ],
+				[ ramp( Int16Array, 0 ), 4, 2, 0, false ],
+				[ ramp( Uint8Array, 10 ), 4, 3, 0, false ],
+				[ ramp( Float32Array, 10 ), 4, 3, 1, false ]
+			];
+
+			const same = ( a, b ) => a.length === b.length && Array.prototype.every.call( a, ( value, i ) => Object.is( value, b[ i ] ) );
+
+			const consoleFunction = getConsoleFunction();
+			const logged = [];
+
+			setConsoleFunction( ( type, message ) => logged.push( message ) );
+
+			try {
+
+				for ( const [ array, stride, itemSize, offset, normalized ] of cases ) {
+
+					const type = array.constructor;
+					const name = type.name + '( ' + array.length + ' ), stride ' + stride + ', item size ' + itemSize + ', offset ' + offset + ': ';
+					const attribute = new InterleavedBufferAttribute( new InterleavedBuffer( array, stride ), itemSize, offset, normalized );
+
+					// the values of the vertices one after the other, a vertex that does not fit reads undefined
+					const expected = [];
+
+					for ( let i = 0; i < attribute.count; i ++ ) {
+
+						for ( let j = 0; j < itemSize; j ++ ) expected.push( array[ i * stride + offset + j ] );
+
+					}
+
+					const clone = attribute.clone();
+
+					assert.ok( clone.isBufferAttribute === true && clone.isInterleavedBufferAttribute === undefined, name + 'clone() returns a buffer attribute' );
+					assert.ok( clone.array.constructor === type && clone.array.buffer !== array.buffer, name + 'clone() has an array of its own of the same type' );
+					assert.ok( clone.itemSize === itemSize && clone.normalized === normalized, name + 'clone() keeps the item size and normalized' );
+					assert.ok( same( clone.array, new type( expected ) ), name + 'clone() holds the values of the vertices' );
+
+					const json = attribute.toJSON();
+
+					assert.ok( json.itemSize === itemSize && json.normalized === normalized && json.type === type.name, name + 'toJSON() keeps the item size, normalized and type' );
+					assert.ok( Array.isArray( json.array ) && same( json.array, expected ), name + 'toJSON() holds the values of the vertices in a plain array' );
+					assert.ok( expected.every( ( value, i ) => i in json.array ), name + 'toJSON() leaves no hole in the array' );
+
+					assert.deepEqual(
+						JSON.parse( JSON.stringify( json ) ),
+						JSON.parse( JSON.stringify( { itemSize: itemSize, type: type.name, array: expected, normalized: normalized } ) ),
+						name + 'toJSON() is serialized like the values of the vertices'
+					);
+
+				}
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
+
+			}
+
+			assert.strictEqual( logged.length, cases.length * 2, 'Every call logs that the data are de-interleaved' );
+
+		} );
+
+		QUnit.test( 'clone/toJSON - the values are written without push()', ( assert ) => {
+
+			const consoleFunction = getConsoleFunction();
+			const attribute = new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 80 ).fill( 1 ), 8 ), 3, 2 );
+
+			const push = Array.prototype.push;
+			let pushes = 0;
+
+			setConsoleFunction( () => {} );
+
+			Array.prototype.push = function () {
+
+				pushes ++;
+
+				return push.apply( this, arguments );
+
+			};
+
+			try {
+
+				attribute.clone();
+				attribute.toJSON();
+
+			} finally {
+
+				Array.prototype.push = push;
+				setConsoleFunction( consoleFunction );
+
+			}
+
+			assert.strictEqual( pushes, 0, 'clone() and toJSON() do not push the values one by one' );
 
 		} );
 
