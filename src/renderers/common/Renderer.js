@@ -1131,129 +1131,17 @@ class Renderer {
 
 		//
 
-		if ( targetScene === null ) targetScene = scene;
-
-		// Use the actual scene for caching when compiling individual objects
-		// This ensures cache keys match between compileAsync and render
-		const sceneRef = ( scene.isScene === true ) ? scene : ( targetScene.isScene === true ) ? targetScene : _scene;
-
 		const compilationPromises = [];
 
 		this._beginPreCompile( precompilationState );
 
 		try {
 
-			// Match render()'s logic: use frameBufferTarget when needsFrameBufferTarget is true
-			const useFrameBufferTarget = this.needsFrameBufferTarget && this._renderTarget === null;
-			const outputRenderTarget = this._renderTarget || this._outputRenderTarget;
-			const useXRCamera = this.xr.isPresenting === true && this.isOutputTarget;
-			const renderTarget = useFrameBufferTarget ? this._getFrameBufferTarget() : outputRenderTarget;
-
-			const { activeMipmapLevel } = precompilationState;
-
-			if ( useFrameBufferTarget === true ) this.setRenderTarget( renderTarget );
-
-			const renderContext = this._renderContexts.get( renderTarget, this._mrt, this._callDepth, camera );
-
-			const nodeFrame = this._nodes.nodeFrame;
-
-			this._currentRenderContext = renderContext;
-			this._currentRenderObjectFunction = this.renderObject;
-
-			this._handleObjectFunction = this._createObjectPipeline;
-
 			this._compilationPromises = compilationPromises;
 
-			nodeFrame.renderId ++;
+			this._nodes.nodeFrame.update();
 
-			//
-
-			nodeFrame.update();
-
-			//
-
-			renderContext.depth = this.depth;
-			renderContext.stencil = this.stencil;
-
-			if ( ! renderContext.clippingContext ) renderContext.clippingContext = new ClippingContext();
-			renderContext.clippingContext.updateGlobal( sceneRef, camera );
-
-			//
-
-			if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
-
-			camera = this._updateCamera( camera, useXRCamera );
-
-			//
-
-			sceneRef.onBeforeRender( this, scene, camera, renderTarget );
-
-			//
-
-			this.drawingPipeline.begin( camera, renderContext );
-
-			// Use sceneRef for render list to ensure lightsNode matches between compileAsync and render
-			const renderList = this._renderLists.get( sceneRef, camera, this.lighting );
-			this.drawingPipeline.beginRenderList( renderList );
-
-			this.drawingPipeline.project( scene, camera, 0, renderList, renderContext.clippingContext );
-
-			// include lights from target scene
-			if ( targetScene !== scene ) {
-
-				targetScene.traverseVisible( function ( object ) {
-
-					if ( object.isLight && object.layers.test( camera.layers ) ) {
-
-						renderList.pushLight( object );
-
-					}
-
-				} );
-
-			}
-
-			this.drawingPipeline.finishRenderList( renderList );
-
-			//
-
-			if ( renderTarget !== null ) {
-
-				this._textures.updateRenderTarget( renderTarget, activeMipmapLevel );
-
-				const renderTargetData = this._textures.get( renderTarget );
-
-				renderContext.textures = renderTargetData.textures;
-				renderContext.depthTexture = renderTargetData.depthTexture;
-
-			} else {
-
-				renderContext.textures = null;
-				renderContext.depthTexture = null;
-
-			}
-
-			//
-
-			if ( targetScene !== scene ) {
-
-				this._background.update( targetScene, renderList, renderContext );
-
-			} else {
-
-				this._background.update( sceneRef, renderList, renderContext );
-
-			}
-
-			// process render lists - _createObjectPipeline queues work in _compilationPromises
-
-			const opaqueObjects = renderList.opaque;
-			const transparentObjects = renderList.transparent;
-			const transparentDoublePassObjects = renderList.transparentDoublePass;
-			const lightsNode = renderList.lightsNode;
-
-			if ( this.opaque === true && opaqueObjects.length > 0 ) this._renderObjects( opaqueObjects, camera, sceneRef, lightsNode );
-			if ( this.transparent === true && transparentObjects.length > 0 ) this._renderTransparents( transparentObjects, transparentDoublePassObjects, camera, sceneRef, lightsNode );
+			this._precompileScene( scene, camera, targetScene, this._createObjectPipeline, this.renderObject );
 
 		} finally {
 
@@ -1303,21 +1191,13 @@ class Renderer {
 
 			const itemPrecompilationState = item.precompilationState;
 			itemPrecompilationState.item = item;
+			itemPrecompilationState.pipelinePromises = pipelinePromises;
 
 			this._beginPreCompile( itemPrecompilationState );
 
 			try {
 
-				const renderObject = this._objects.get( item.object, item.material, item.scene, item.camera, item.lightsNode, item.renderContext, item.clippingContext, item.passId );
-				renderObject.drawRange = item.object.geometry.drawRange;
-				renderObject.group = item.group;
-
-				this._nodes.updateBefore( renderObject );
-				this._geometries.updateForRender( renderObject );
-				this._nodes.updateForRender( renderObject );
-				this._bindings.updateForRender( renderObject );
-				this._pipelines.getForRender( renderObject, pipelinePromises );
-				this._nodes.updateAfter( renderObject );
+				this._precompileObject( item.object, item.material, item.scene, item.camera, item.lightsNode, item.group, item.clippingContext, item.passId );
 
 			} finally {
 
@@ -1353,6 +1233,166 @@ class Renderer {
 	}
 
 	/**
+	 * Projects the given scene like `render()` does and passes its objects to the given functions instead of drawing them.
+	 * The renderer state must have been set up with `_beginPreCompile()`.
+	 *
+	 * @private
+	 * @param {Object3D} scene - The scene or 3D object to precompile.
+	 * @param {Camera} camera - The camera that is used to render the scene.
+	 * @param {?Scene} targetScene - If the first argument is a 3D object, this parameter must represent the scene the 3D object is going to be added.
+	 * @param {Function} handleObjectFunction - Handles the objects of the scene, see `_handleObjectFunction`.
+	 * @param {Function} renderObjectFunction - Prepares the objects of the scene for the handler, see `_renderObjectFunction`.
+	 */
+	_precompileScene( scene, camera, targetScene, handleObjectFunction, renderObjectFunction ) {
+
+		if ( targetScene === null ) targetScene = scene;
+
+		// Use the actual scene for caching when compiling individual objects
+		// This ensures cache keys match between compileAsync and render
+		const sceneRef = ( scene.isScene === true ) ? scene : ( targetScene.isScene === true ) ? targetScene : _scene;
+
+		// Match render()'s logic: use frameBufferTarget when needsFrameBufferTarget is true
+		const useFrameBufferTarget = this.needsFrameBufferTarget && this._renderTarget === null;
+		const outputRenderTarget = this._renderTarget || this._outputRenderTarget;
+		const useXRCamera = this.xr.isPresenting === true && this.isOutputTarget;
+		const renderTarget = useFrameBufferTarget ? this._getFrameBufferTarget() : outputRenderTarget;
+
+		const activeMipmapLevel = this._activeMipmapLevel;
+
+		if ( useFrameBufferTarget === true ) this.setRenderTarget( renderTarget );
+
+		const renderContext = this._renderContexts.get( renderTarget, this._mrt, this._callDepth, camera );
+
+		const nodeFrame = this._nodes.nodeFrame;
+
+		this._currentRenderContext = renderContext;
+		this._currentRenderObjectFunction = renderObjectFunction;
+		this._handleObjectFunction = handleObjectFunction;
+
+		nodeFrame.renderId ++;
+
+		//
+
+		renderContext.depth = this.depth;
+		renderContext.stencil = this.stencil;
+
+		if ( ! renderContext.clippingContext ) renderContext.clippingContext = new ClippingContext();
+		renderContext.clippingContext.updateGlobal( sceneRef, camera );
+
+		//
+
+		if ( scene.matrixWorldAutoUpdate === true ) scene.updateMatrixWorld();
+
+		camera = this._updateCamera( camera, useXRCamera );
+
+		//
+
+		sceneRef.onBeforeRender( this, scene, camera, renderTarget );
+
+		//
+
+		this.drawingPipeline.begin( camera, renderContext );
+
+		// Use sceneRef for render list to ensure lightsNode matches between compileAsync and render
+		const renderList = this._renderLists.get( sceneRef, camera, this.lighting );
+		this.drawingPipeline.beginRenderList( renderList );
+
+		this.drawingPipeline.project( scene, camera, 0, renderList, renderContext.clippingContext );
+
+		// include lights from target scene
+		if ( targetScene !== scene ) {
+
+			targetScene.traverseVisible( function ( object ) {
+
+				if ( object.isLight && object.layers.test( camera.layers ) ) {
+
+					renderList.pushLight( object );
+
+				}
+
+			} );
+
+		}
+
+		this.drawingPipeline.finishRenderList( renderList );
+
+		//
+
+		if ( renderTarget !== null ) {
+
+			this._textures.updateRenderTarget( renderTarget, activeMipmapLevel );
+
+			const renderTargetData = this._textures.get( renderTarget );
+
+			renderContext.textures = renderTargetData.textures;
+			renderContext.depthTexture = renderTargetData.depthTexture;
+
+		} else {
+
+			renderContext.textures = null;
+			renderContext.depthTexture = null;
+
+		}
+
+		//
+
+		if ( targetScene !== scene ) {
+
+			this._background.update( targetScene, renderList, renderContext );
+
+		} else {
+
+			this._background.update( sceneRef, renderList, renderContext );
+
+		}
+
+		// process render lists
+
+		const opaqueObjects = renderList.opaque;
+		const transparentObjects = renderList.transparent;
+		const transparentDoublePassObjects = renderList.transparentDoublePass;
+		const lightsNode = renderList.lightsNode;
+
+		if ( this.opaque === true && opaqueObjects.length > 0 ) this._renderObjects( opaqueObjects, camera, sceneRef, lightsNode );
+		if ( this.transparent === true && transparentObjects.length > 0 ) this._renderTransparents( transparentObjects, transparentDoublePassObjects, camera, sceneRef, lightsNode );
+
+	}
+
+	/**
+	 * Prepares the given object for rendering without drawing it: creates its render object and its pipeline.
+	 * The pipeline is compiled asynchronously when the precompilation state provides `pipelinePromises`.
+	 * This is the `_handleObjectFunction` implementation for nested renders in `compileAsync()` and
+	 * the way the queued work items are processed.
+	 *
+	 * @private
+	 * @param {Object3D} object - The 3D object.
+	 * @param {Material} material - The object's material.
+	 * @param {Scene} scene - The scene the 3D object belongs to.
+	 * @param {Camera} camera - The camera the object should be rendered with.
+	 * @param {LightsNode} lightsNode - The current lights node.
+	 * @param {?{start: number, count: number}} group - Only relevant for objects using multiple materials. This represents a group entry from the respective `BufferGeometry`.
+	 * @param {ClippingContext} clippingContext - The clipping context.
+	 * @param {string} [passId] - An optional ID for identifying the pass.
+	 * @return {RenderObject} The render object.
+	 */
+	_precompileObject( object, material, scene, camera, lightsNode, group, clippingContext, passId ) {
+
+		const renderObject = this._objects.get( object, material, scene, camera, lightsNode, this._currentRenderContext, clippingContext, passId );
+		renderObject.drawRange = object.geometry.drawRange;
+		renderObject.group = group;
+
+		this._nodes.updateBefore( renderObject );
+		this._geometries.updateForRender( renderObject );
+		this._nodes.updateForRender( renderObject );
+		this._bindings.updateForRender( renderObject );
+		this._pipelines.getForRender( renderObject, this._precompilationState.pipelinePromises );
+		this._nodes.updateAfter( renderObject );
+
+		return renderObject;
+
+	}
+
+	/**
 	 * Returns the renderer state a precompilation depends on.
 	 *
 	 * @private
@@ -1367,7 +1407,8 @@ class Renderer {
 			mrt: this._mrt,
 			contextNode: this.contextNode,
 			renderContext: this._currentRenderContext,
-			item: null
+			item: null,
+			pipelinePromises: null
 		};
 
 	}
@@ -4337,7 +4378,6 @@ class Renderer {
 			group,
 			clippingContext,
 			passId,
-			renderContext: this._currentRenderContext,
 			precompilationState: this._getPrecompilationState()
 		} );
 
