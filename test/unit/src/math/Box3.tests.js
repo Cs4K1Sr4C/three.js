@@ -6,7 +6,9 @@ import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
 import { Mesh } from '../../../../src/objects/Mesh.js';
 import { BatchedMesh } from '../../../../src/objects/BatchedMesh.js';
-import { BufferAttribute } from '../../../../src/core/BufferAttribute.js';
+import { BufferAttribute, Int16BufferAttribute } from '../../../../src/core/BufferAttribute.js';
+import { InterleavedBuffer } from '../../../../src/core/InterleavedBuffer.js';
+import { InterleavedBufferAttribute } from '../../../../src/core/InterleavedBufferAttribute.js';
 import { BoxGeometry } from '../../../../src/geometries/BoxGeometry.js';
 import {
 	SphereGeometry,
@@ -101,6 +103,57 @@ export default QUnit.module( 'Maths', () => {
 			a.setFromBufferAttribute( smaller );
 			assert.ok( a.min.equals( newMin ), 'Smaller box: correct new minimum' );
 			assert.ok( a.max.equals( newMax ), 'Smaller box: correct new maximum' );
+
+		} );
+
+		QUnit.test( 'setFromBufferAttribute - reads the same bounds from every kind of attribute', ( assert ) => {
+
+			const identical = ( a, b ) => Object.is( a.min.x, b.min.x ) && Object.is( a.min.y, b.min.y ) && Object.is( a.min.z, b.min.z ) &&
+				Object.is( a.max.x, b.max.x ) && Object.is( a.max.y, b.max.y ) && Object.is( a.max.z, b.max.z );
+
+			// the bounds that the accessors of the attribute give
+			const reference = ( attribute ) => {
+
+				const box = new Box3();
+				const point = new Vector3();
+
+				for ( let i = 0; i < attribute.count; i ++ ) box.expandByPoint( point.fromBufferAttribute( attribute, i ) );
+
+				return box;
+
+			};
+
+			let seed = 1;
+			const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647 - 0.5;
+
+			const floats = new Float32Array( 3 * 500 ).map( () => random() * 100 );
+			const attributes = {
+				'float32': new BufferAttribute( floats, 3 ),
+				'float32 with a NaN': new BufferAttribute( floats.slice().fill( NaN, 301, 302 ), 3 ),
+				'float32 with infinities and -0': new BufferAttribute( floats.slice().fill( Infinity, 40, 41 ).fill( - 0, 80, 81 ).fill( - Infinity, 400, 401 ), 3 ),
+				'interleaved float32': new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 8 * 500 ).map( () => random() * 100 ), 8 ), 3, 2 ),
+				'interleaved float32 at the end of the stride': new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 6 * 500 ).map( () => random() * 100 ), 6 ), 3, 3 ),
+				'normalized float32': new BufferAttribute( floats, 3, true ),
+				'float64': new BufferAttribute( new Float64Array( floats ), 3 ),
+				'normalized int16': new Int16BufferAttribute( new Int16Array( 3 * 500 ).map( () => random() * 60000 ), 3, true ),
+				'two components': new BufferAttribute( floats, 2 ),
+				'one value left over at the end': new BufferAttribute( floats.slice( 0, 3 * 100 + 1 ), 3 ),
+				'two values left over at the end': new BufferAttribute( floats.slice( 0, 3 * 100 + 2 ), 3 ),
+				'empty': new BufferAttribute( new Float32Array( 0 ), 3 )
+			};
+
+			for ( const name in attributes ) {
+
+				const attribute = attributes[ name ];
+				assert.ok( identical( new Box3().setFromBufferAttribute( attribute ), reference( attribute ) ), name + ': same bounds as the accessors' );
+
+			}
+
+			assert.ok( new Box3().setFromBufferAttribute( attributes.empty ).isEmpty(), 'An empty attribute gives an empty box' );
+
+			const box = new Box3( zero3.clone(), one3.clone() );
+			box.setFromBufferAttribute( attributes.float32 );
+			assert.ok( identical( box, reference( attributes.float32 ) ), 'The previous bounds of the box are replaced' );
 
 		} );
 

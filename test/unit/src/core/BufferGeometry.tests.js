@@ -3,11 +3,15 @@ import { BufferGeometry } from '../../../../src/core/BufferGeometry.js';
 import {
 	BufferAttribute,
 	Float16BufferAttribute,
+	Int16BufferAttribute,
 	Uint16BufferAttribute,
 	Uint32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
+import { InterleavedBuffer } from '../../../../src/core/InterleavedBuffer.js';
+import { InterleavedBufferAttribute } from '../../../../src/core/InterleavedBufferAttribute.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
+import { Matrix3 } from '../../../../src/math/Matrix3.js';
 import { Quaternion } from '../../../../src/math/Quaternion.js';
 import { Sphere } from '../../../../src/math/Sphere.js';
 import { x, y, z } from '../../utils/math-constants.js';
@@ -410,6 +414,149 @@ export default QUnit.module( 'Core', () => {
 
 			assert.ok( bs.radius === radius, 'radius is equal to directionLength' );
 			assert.ok( bs.center.x === 0 && bs.center.y === 0 && bs.center.y === 0, 'bounding sphere is at ( 0, 0, 0 )' );
+
+		} );
+
+		QUnit.test( 'computeBoundingBox/computeBoundingSphere - read the same bounds from every kind of attribute', ( assert ) => {
+
+			const identical = ( a, b ) => a.length === b.length && a.every( ( value, i ) => Object.is( value, b[ i ] ) );
+
+			// the bounds that the accessors of the position attribute give
+			const reference = ( position ) => {
+
+				const point = new Vector3();
+				const min = new Vector3( Infinity, Infinity, Infinity );
+				const max = new Vector3( - Infinity, - Infinity, - Infinity );
+
+				for ( let i = 0; i < position.count; i ++ ) {
+
+					point.fromBufferAttribute( position, i );
+					min.min( point );
+					max.max( point );
+
+				}
+
+				const center = new Vector3().addVectors( min, max ).multiplyScalar( 0.5 );
+				let radiusSq = 0;
+
+				for ( let i = 0; i < position.count; i ++ ) {
+
+					point.fromBufferAttribute( position, i );
+					radiusSq = Math.max( radiusSq, center.distanceToSquared( point ) );
+
+				}
+
+				return [ ...min.toArray(), ...max.toArray(), ...center.toArray(), Math.sqrt( radiusSq ) ];
+
+			};
+
+			let seed = 3;
+			const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647 - 0.5;
+
+			const floats = new Float32Array( 3 * 400 ).map( () => random() * 100 );
+			const positions = {
+				'float32': new BufferAttribute( floats, 3 ),
+				'interleaved float32': new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 8 * 400 ).map( () => random() * 100 ), 8 ), 3, 2 ),
+				'normalized float32': new BufferAttribute( floats, 3, true ),
+				'float64': new BufferAttribute( new Float64Array( floats ), 3 ),
+				'uint16': new Uint16BufferAttribute( new Uint16Array( 3 * 400 ).map( () => ( random() + 0.5 ) * 60000 ), 3 ),
+				'normalized int16': new Int16BufferAttribute( new Int16Array( 3 * 400 ).map( () => random() * 60000 ), 3, true )
+			};
+
+			for ( const name in positions ) {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', positions[ name ] );
+				geometry.computeBoundingBox();
+				geometry.computeBoundingSphere();
+
+				const { min, max } = geometry.boundingBox;
+				const { center, radius } = geometry.boundingSphere;
+
+				assert.ok( identical( [ ...min.toArray(), ...max.toArray(), ...center.toArray(), radius ], reference( positions[ name ] ) ), name + ': same box and sphere as the accessors' );
+
+			}
+
+			// the morph targets are still taken into account, absolute and relative to the position
+			for ( const morphTargetsRelative of [ false, true ] ) {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( [ - 1, 0, 0, 1, 0, 0 ] ), 3 ) );
+				geometry.morphAttributes.position = [ new BufferAttribute( new Float32Array( [ 0, 5, 0, 0, 0, 0 ] ), 3 ) ];
+				geometry.morphTargetsRelative = morphTargetsRelative;
+				geometry.computeBoundingBox();
+				geometry.computeBoundingSphere();
+
+				assert.strictEqual( geometry.boundingBox.max.y, 5, 'morphTargetsRelative ' + morphTargetsRelative + ': the box contains the morph target' );
+				assert.ok( geometry.boundingSphere.radius >= 2.5, 'morphTargetsRelative ' + morphTargetsRelative + ': the sphere contains the morph target' );
+
+			}
+
+		} );
+
+		QUnit.test( 'applyMatrix4 - transforms positions, normals and tangents like the accessors do', ( assert ) => {
+
+			const matrix = new Matrix4().compose( new Vector3( 1, - 2, 3 ), new Quaternion( 0.3, 0.2, 0.1, 0.9 ).normalize(), new Vector3( 1.5, 0.5, 2 ) );
+			const count = 200;
+
+			const create = () => {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( 3 * count ).map( ( _, i ) => ( ( i * 7919 ) % 2000 ) / 10 - 100 ), 3 ) );
+				geometry.setAttribute( 'normal', new BufferAttribute( new Float32Array( 3 * count ).map( ( _, i ) => ( ( i * 104729 ) % 200 ) / 100 - 1 ), 3 ) );
+				geometry.setAttribute( 'tangent', new BufferAttribute( new Float32Array( 4 * count ).map( ( _, i ) => ( ( i * 1299709 ) % 200 ) / 100 - 1 ), 4 ) );
+				return geometry;
+
+			};
+
+			// the same transformation written with the accessors
+			const expected = create();
+			const v = new Vector3();
+			const normalMatrix = new Matrix3().getNormalMatrix( matrix );
+
+			const transforms = {
+				position: v => v.applyMatrix4( matrix ),
+				normal: v => v.applyNormalMatrix( normalMatrix ),
+				tangent: v => v.transformDirection( matrix )
+			};
+
+			for ( const name in transforms ) {
+
+				const attribute = expected.attributes[ name ];
+				const apply = transforms[ name ];
+
+				for ( let i = 0; i < count; i ++ ) {
+
+					apply( v.fromBufferAttribute( attribute, i ) );
+					attribute.setXYZ( i, v.x, v.y, v.z );
+
+				}
+
+			}
+
+			const geometry = create().applyMatrix4( matrix );
+
+			for ( const name of [ 'position', 'normal', 'tangent' ] ) {
+
+				const actual = geometry.attributes[ name ].array;
+
+				assert.ok( actual.every( ( value, i ) => Object.is( value, expected.attributes[ name ].array[ i ] ) ), name + ': same values as the accessors' );
+
+			}
+
+			geometry.computeBoundingSphere();
+			const sphere = geometry.boundingSphere.clone();
+			geometry.translate( 10, 0, 0 ).computeBoundingSphere();
+			assert.ok( Math.abs( geometry.boundingSphere.center.x - sphere.center.x - 10 ) < 1e-3, 'translate() moves the bounding sphere' );
+
+			// bounds that are computed already are updated by a transformation
+			const bounded = create();
+			bounded.computeBoundingBox();
+			bounded.computeBoundingSphere();
+			bounded.applyMatrix4( matrix );
+			const box = bounded.boundingBox.clone();
+			bounded.computeBoundingBox();
+			assert.ok( box.equals( bounded.boundingBox ), 'The bounding box follows the transformation' );
 
 		} );
 
