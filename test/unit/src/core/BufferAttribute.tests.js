@@ -13,6 +13,7 @@ import {
 import { InstancedBufferAttribute } from '../../../../src/core/InstancedBufferAttribute.js';
 
 import { DynamicDrawUsage, StaticDrawUsage, FloatType } from '../../../../src/constants.js';
+import { Vector2 } from '../../../../src/math/Vector2.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix3 } from '../../../../src/math/Matrix3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
@@ -230,6 +231,162 @@ export default QUnit.module( 'Core', () => {
 			const moved = new BufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 3 ).applyMatrix4( new Matrix4().makeTranslation( 10, 20, 30 ) );
 			assert.deepEqual( Array.from( moved.array ), [ 11, 22, 33, 14, 25, 36 ], 'applyMatrix4() translates the vectors in place' );
 			assert.strictEqual( moved.applyMatrix4( new Matrix4() ), moved, 'applyMatrix4() returns the attribute' );
+
+		} );
+
+		QUnit.test( 'applyMatrix3/transformDirection', ( assert ) => {
+
+			const identical = ( a, b ) => {
+
+				if ( a.length !== b.length ) return false;
+
+				for ( let i = 0; i < a.length; i ++ ) if ( ! Object.is( a[ i ], b[ i ] ) ) return false;
+
+				return true;
+
+			};
+
+			// the result of the accessors: read a vector, transform it and write it back
+			const reference = ( attribute, apply ) => {
+
+				const result = attribute.clone();
+				const v = new Vector3();
+
+				for ( let i = 0; i < result.count; i ++ ) {
+
+					apply( v.fromBufferAttribute( result, i ) );
+					result.setXYZ( i, v.x, v.y, v.z );
+
+				}
+
+				return result.array;
+
+			};
+
+			const reference2 = ( attribute, apply ) => {
+
+				const result = attribute.clone();
+				const v = new Vector2();
+
+				for ( let i = 0; i < result.count; i ++ ) {
+
+					apply( v.fromBufferAttribute( result, i ) );
+					result.setXY( i, v.x, v.y );
+
+				}
+
+				return result.array;
+
+			};
+
+			let seed = 11;
+			const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647 - 0.5;
+
+			const matrix3 = new Matrix3().set( 1.5, - 0.5, 2, 0.25, 0.75, - 1, 3, 0.1, 0.5 );
+			const matrix4 = new Matrix4().compose( new Vector3( 1, - 2, 3 ), new Quaternion( 0.1, 0.2, 0.3, 0.9 ).normalize(), new Vector3( 1.5, 0.5, 2 ) );
+
+			const floats = new Float32Array( 12 * 100 ).map( () => random() * 100 );
+			floats[ 5 ] = NaN;
+			floats[ 7 ] = - 0;
+			floats[ 11 ] = Infinity;
+			floats[ 14 ] = 0;
+			floats[ 15 ] = 0;
+			floats[ 16 ] = 0;
+
+			const int16 = new Int16Array( 12 * 100 ).map( () => random() * 60000 );
+
+			const attributes = {
+				'float32': ( itemSize ) => new BufferAttribute( floats.slice(), itemSize ),
+				'normalized float32': ( itemSize ) => new BufferAttribute( floats.slice(), itemSize, true ),
+				'float64': ( itemSize ) => new BufferAttribute( new Float64Array( floats ), itemSize ),
+				'normalized int16': ( itemSize ) => new Int16BufferAttribute( int16.slice(), itemSize, true ),
+				'uint16': ( itemSize ) => new Uint16BufferAttribute( new Uint16Array( int16 ), itemSize ),
+				'one value left over at the end': ( itemSize ) => new BufferAttribute( floats.slice( 0, itemSize * 100 + 1 ), itemSize ),
+				'two values left over at the end': ( itemSize ) => new BufferAttribute( floats.slice( 0, itemSize * 100 + 2 ), itemSize ),
+				'empty': ( itemSize ) => new BufferAttribute( new Float32Array( 0 ), itemSize )
+			};
+
+			for ( const name in attributes ) {
+
+				const three = attributes[ name ]( 3 );
+				const two = attributes[ name ]( 2 );
+				const four = attributes[ name ]( 4 );
+				const one = attributes[ name ]( 1 );
+
+				assert.ok( identical( three.clone().applyMatrix3( matrix3 ).array, reference( three, v => v.applyMatrix3( matrix3 ) ) ), name + ', three components: applyMatrix3() writes what the accessors write' );
+				assert.ok( identical( two.clone().applyMatrix3( matrix3 ).array, reference2( two, v => v.applyMatrix3( matrix3 ) ) ), name + ', two components: applyMatrix3() writes what the accessors write' );
+				assert.ok( identical( four.clone().applyMatrix3( matrix3 ).array, four.array ), name + ', four components: applyMatrix3() leaves the values alone' );
+				assert.ok( identical( one.clone().applyMatrix3( matrix3 ).array, one.array ), name + ', one component: applyMatrix3() leaves the values alone' );
+
+				assert.ok( identical( three.clone().transformDirection( matrix4 ).array, reference( three, v => v.transformDirection( matrix4 ) ) ), name + ', three components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( four.clone().transformDirection( matrix4 ).array, reference( four, v => v.transformDirection( matrix4 ) ) ), name + ', four components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( two.clone().transformDirection( matrix4 ).array, reference( two, v => v.transformDirection( matrix4 ) ) ), name + ', two components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( one.clone().transformDirection( matrix4 ).array, reference( one, v => v.transformDirection( matrix4 ) ) ), name + ', one component: transformDirection() writes what the accessors write' );
+
+			}
+
+			const scaled = new BufferAttribute( new Float32Array( [ 1, 0, 0, 0, 1, 0 ] ), 3 ).applyMatrix3( new Matrix3().set( 2, 0, 0, 0, 3, 0, 0, 0, 4 ) );
+			assert.deepEqual( Array.from( scaled.array ), [ 2, 0, 0, 0, 3, 0 ], 'applyMatrix3() transforms the vectors in place' );
+
+			const planar = new BufferAttribute( new Float32Array( [ 1, 2, 3, 4 ] ), 2 ).applyMatrix3( new Matrix3().set( 2, 0, 0, 0, 3, 0, 0, 0, 1 ) );
+			assert.deepEqual( Array.from( planar.array ), [ 2, 6, 6, 12 ], 'applyMatrix3() transforms the vectors of two components in place' );
+			assert.strictEqual( planar.applyMatrix3( new Matrix3() ), planar, 'applyMatrix3() returns the attribute' );
+
+			const tangents = new BufferAttribute( new Float32Array( [ 5, 0, 0, - 1, 0, 0, 7, 1 ] ), 4 ).transformDirection( new Matrix4().makeScale( 2, 2, 2 ) );
+			assert.deepEqual( Array.from( tangents.array ), [ 1, 0, 0, - 1, 0, 0, 1, 1 ], 'transformDirection() normalizes the vectors and keeps the fourth component' );
+			assert.strictEqual( tangents.transformDirection( new Matrix4() ), tangents, 'transformDirection() returns the attribute' );
+
+		} );
+
+		QUnit.test( 'applyMatrix3/transformDirection - Float32 data is transformed without the accessors', ( assert ) => {
+
+			// the accessors are shared by every kind of attribute, and V8 gets slow at them as soon as an application has used several kinds of typed arrays
+
+			const accessors = [ 'getX', 'getY', 'getZ', 'getW', 'setX', 'setY', 'setZ', 'setW', 'setXY', 'setXYZ', 'setXYZW' ];
+
+			const calls = ( attribute, method ) => {
+
+				let count = 0;
+
+				for ( const name of accessors ) {
+
+					const original = attribute[ name ];
+
+					attribute[ name ] = function () {
+
+						count ++;
+
+						return original.apply( this, arguments );
+
+					};
+
+				}
+
+				attribute[ method.name ]( method.matrix );
+
+				return count;
+
+			};
+
+			const m3 = new Matrix3().set( 1.5, - 0.5, 2, 0.25, 0.75, - 1, 3, 0.1, 0.5 );
+			const m4 = new Matrix4().makeRotationX( 0.3 );
+
+			const cases = [
+				{ name: 'applyMatrix3 with two components', itemSize: 2, method: { name: 'applyMatrix3', matrix: m3 } },
+				{ name: 'applyMatrix3 with three components', itemSize: 3, method: { name: 'applyMatrix3', matrix: m3 } },
+				{ name: 'transformDirection with three components', itemSize: 3, method: { name: 'transformDirection', matrix: m4 } },
+				{ name: 'transformDirection with four components', itemSize: 4, method: { name: 'transformDirection', matrix: m4 } }
+			];
+
+			for ( const { name, itemSize, method } of cases ) {
+
+				const float32 = new BufferAttribute( new Float32Array( itemSize * 10 ).fill( 1 ), itemSize );
+				const float64 = new BufferAttribute( new Float64Array( itemSize * 10 ).fill( 1 ), itemSize );
+
+				assert.strictEqual( calls( float32, method ), 0, name + ': a Float32Array is transformed without the accessors' );
+				assert.ok( calls( float64, method ) > 0, name + ': other arrays still go through the accessors' );
+
+			}
 
 		} );
 
