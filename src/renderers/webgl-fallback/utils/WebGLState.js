@@ -92,7 +92,7 @@ class WebGLState {
 		this.maxTextures = this.gl.getParameter( this.gl.MAX_TEXTURE_IMAGE_UNITS );
 		this.currentTextureSlot = null;
 		this.currentBoundTextures = {};
-		this.currentBoundBufferBases = {};
+		this.currentBoundBufferBases = new Map();
 
 		this._init();
 
@@ -1319,14 +1319,21 @@ class WebGLState {
 	 */
 	bindBufferBase( target, index, buffer ) {
 
-		const { gl } = this;
+		const { gl, currentBoundBufferBases } = this;
 
-		const key = `${target}-${index}`;
+		let buffers = currentBoundBufferBases.get( target );
 
-		if ( this.currentBoundBufferBases[ key ] !== buffer ) {
+		if ( buffers === undefined ) {
+
+			buffers = [];
+			currentBoundBufferBases.set( target, buffers );
+
+		}
+
+		if ( buffers[ index ] !== buffer ) {
 
 			gl.bindBufferBase( target, index, buffer );
-			this.currentBoundBufferBases[ key ] = buffer;
+			buffers[ index ] = buffer;
 
 			return true;
 
@@ -1507,7 +1514,7 @@ class WebGLState {
 
 		this.currentTextureSlot = null;
 		this.currentBoundTextures = {};
-		this.currentBoundBufferBases = {};
+		this.currentBoundBufferBases = new Map();
 
 		this.currentScissor.set( 0, 0, gl.canvas.width, gl.canvas.height );
 		this.currentViewport.set( 0, 0, gl.canvas.width, gl.canvas.height );
