@@ -108,6 +108,10 @@ class EventDispatcher {
 
 		if ( listenerArray !== undefined ) {
 
+			// a listener may dispatch the same event object again, the dispatch that is still running keeps its target
+
+			const target = event.target;
+
 			event.target = this;
 
 			// Make a copy, in case listeners are removed while iterating.
@@ -119,7 +123,7 @@ class EventDispatcher {
 
 			}
 
-			event.target = null;
+			event.target = target || null;
 
 		}
 

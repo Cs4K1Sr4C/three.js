@@ -26,8 +26,6 @@ const _zAxis = /*@__PURE__*/ new Vector3( 0, 0, 1 );
 /**
  * Fires when the object has been added to its parent object.
  *
- * Adding 3D objects inside a listener of this event is not supported.
- *
  * @event Object3D#added
  * @type {Object}
  */
@@ -35,8 +33,6 @@ const _addedEvent = { type: 'added' };
 
 /**
  * Fires when the object has been removed from its parent object.
- *
- * Removing 3D objects inside a listener of this event is not supported.
  *
  * @event Object3D#removed
  * @type {Object}
@@ -46,8 +42,6 @@ const _removedEvent = { type: 'removed' };
 /**
  * Fires when a new child object has been added.
  *
- * Adding 3D objects inside a listener of this event is not supported.
- *
  * @event Object3D#childadded
  * @type {Object}
  */
@@ -55,8 +49,6 @@ const _childaddedEvent = { type: 'childadded', child: null };
 
 /**
  * Fires when a child object has been removed.
- *
- * Removing 3D objects inside a listener of this event is not supported.
  *
  * @event Object3D#childremoved
  * @type {Object}
@@ -797,9 +789,11 @@ class Object3D extends EventDispatcher {
 
 			object.dispatchEvent( _addedEvent );
 
+			const child = _childaddedEvent.child;
+
 			_childaddedEvent.child = object;
 			this.dispatchEvent( _childaddedEvent );
-			_childaddedEvent.child = null;
+			_childaddedEvent.child = child;
 
 		} else {
 
@@ -847,9 +841,11 @@ class Object3D extends EventDispatcher {
 
 			object.dispatchEvent( _removedEvent );
 
+			const child = _childremovedEvent.child;
+
 			_childremovedEvent.child = object;
 			this.dispatchEvent( _childremovedEvent );
-			_childremovedEvent.child = null;
+			_childremovedEvent.child = child;
 
 		}
 
@@ -928,9 +924,11 @@ class Object3D extends EventDispatcher {
 
 		object.dispatchEvent( _addedEvent );
 
+		const child = _childaddedEvent.child;
+
 		_childaddedEvent.child = object;
 		this.dispatchEvent( _childaddedEvent );
-		_childaddedEvent.child = null;
+		_childaddedEvent.child = child;
 
 		return this;
 
