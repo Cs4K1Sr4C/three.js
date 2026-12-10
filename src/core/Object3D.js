@@ -11,7 +11,10 @@ import { error } from '../utils.js';
 let _object3DId = 0;
 
 const _v1 = /*@__PURE__*/ new Vector3();
-const _q1 = /*@__PURE__*/ new Quaternion();
+// The first quaternion with a fraction decides how V8 stores the fields of all quaternions. A quaternion that exists before it
+// and is never written (the identity of an object that does not rotate) keeps the old layout, and the optimizing compiler then
+// compiles and drops updateMatrix(), getWorldQuaternion() and getWorldScale() again and again.
+const _q1 = /*@__PURE__*/ new Quaternion( 0.5, 0.5, 0.5, 0.5 );
 const _m1 = /*@__PURE__*/ new Matrix4();
 const _target = /*@__PURE__*/ new Vector3();
 
