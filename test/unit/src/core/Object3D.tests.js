@@ -631,6 +631,276 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'added and removed keep their target when a listener adds or removes another object', ( assert ) => {
+
+			const log = [];
+			const name = ( target ) => target === null ? 'null' : target.name;
+
+			const object = new Object3D();
+			const nested = new Object3D();
+			const otherParent = new Object3D();
+			const parent = new Object3D();
+
+			object.name = 'object';
+			nested.name = 'nested';
+
+			nested.addEventListener( 'added', ( event ) => log.push( 'nested added ' + name( event.target ) ) );
+			nested.addEventListener( 'removed', ( event ) => log.push( 'nested removed ' + name( event.target ) ) );
+
+			// added
+
+			object.addEventListener( 'added', ( event ) => {
+
+				log.push( 'one ' + name( event.target ) );
+
+				if ( nested.parent === null ) {
+
+					otherParent.add( nested );
+					log.push( 'one after add() ' + name( event.target ) );
+
+				}
+
+			} );
+
+			object.addEventListener( 'added', ( event ) => log.push( 'two ' + name( event.target ) ) );
+
+			parent.add( object );
+
+			assert.deepEqual( log, [ 'one object', 'nested added nested', 'one after add() object', 'two object' ],
+				'The listener that follows the one that adds an object sees the target of the added event.' );
+
+			// removed
+
+			log.length = 0;
+
+			object.addEventListener( 'removed', ( event ) => {
+
+				log.push( 'one ' + name( event.target ) );
+
+				if ( nested.parent !== null ) {
+
+					otherParent.remove( nested );
+					log.push( 'one after remove() ' + name( event.target ) );
+
+				}
+
+			} );
+
+			object.addEventListener( 'removed', ( event ) => log.push( 'two ' + name( event.target ) ) );
+
+			parent.remove( object );
+
+			assert.deepEqual( log, [ 'one object', 'nested removed nested', 'one after remove() object', 'two object' ],
+				'The listener that follows the one that removes an object sees the target of the removed event.' );
+
+		} );
+
+		QUnit.test( 'childadded keeps its child when a listener adds another object', ( assert ) => {
+
+			for ( const method of [ 'add', 'attach' ] ) {
+
+				for ( const nestedMethod of [ 'add', 'attach' ] ) {
+
+					const parent = new Object3D();
+					const first = new Object3D();
+					const second = new Object3D();
+					const log = [];
+
+					first.name = 'first';
+					second.name = 'second';
+
+					const name = ( child ) => child === null ? 'null' : child.name;
+
+					parent.addEventListener( 'childadded', ( event ) => {
+
+						log.push( 'one ' + name( event.child ) );
+
+						if ( second.parent === null ) {
+
+							parent[ nestedMethod ]( second );
+							log.push( 'one after ' + nestedMethod + '() ' + name( event.child ) );
+
+						}
+
+					} );
+
+					parent.addEventListener( 'childadded', ( event ) => log.push( 'two ' + name( event.child ) ) );
+
+					parent[ method ]( first );
+
+					assert.deepEqual( log, [ 'one first', 'one second', 'two second', 'one after ' + nestedMethod + '() first', 'two first' ],
+						method + '() and ' + nestedMethod + '(): the listener that follows the one that adds an object sees the child that was added first.' );
+
+				}
+
+			}
+
+		} );
+
+		QUnit.test( 'childremoved keeps its child when a listener removes another object', ( assert ) => {
+
+			for ( const method of [ 'remove', 'clear' ] ) {
+
+				for ( const nestedMethod of [ 'remove', 'clear' ] ) {
+
+					const parent = new Object3D();
+					const a = new Object3D();
+					const b = new Object3D();
+					const log = [];
+
+					a.name = 'a';
+					b.name = 'b';
+					parent.add( a, b );
+
+					const name = ( child ) => child === null ? 'null' : child.name;
+
+					parent.addEventListener( 'childremoved', ( event ) => {
+
+						log.push( 'one ' + name( event.child ) );
+
+						if ( b.parent !== null ) {
+
+							parent[ nestedMethod ]( b );
+							log.push( 'one after ' + nestedMethod + '() ' + name( event.child ) );
+
+						}
+
+					} );
+
+					parent.addEventListener( 'childremoved', ( event ) => log.push( 'two ' + name( event.child ) ) );
+
+					parent[ method ]( a );
+
+					assert.deepEqual( log, [ 'one a', 'one b', 'two b', 'one after ' + nestedMethod + '() a', 'two a' ],
+						method + '() and ' + nestedMethod + '(): the listener that follows the one that removes an object sees the child that was removed first.' );
+					assert.strictEqual( parent.children.length, 0, method + '() and ' + nestedMethod + '(): both children were removed.' );
+
+				}
+
+			}
+
+		} );
+
+		QUnit.test( 'remove() does not search for the last child', ( assert ) => {
+
+			const count = 2000;
+			const parent = new Object3D();
+			const children = [];
+
+			for ( let i = 0; i < count; i ++ ) {
+
+				const child = new Object3D();
+				children.push( child );
+				parent.add( child );
+
+			}
+
+			// the number of searches, each of which looks at every child that comes before the one it finds
+
+			let searches = 0;
+			const indexOf = parent.children.indexOf;
+
+			parent.children.indexOf = function () {
+
+				searches ++;
+
+				return indexOf.apply( this, arguments );
+
+			};
+
+			let wrong = 0;
+
+			for ( let i = count - 1; i >= 0; i -- ) {
+
+				parent.remove( children[ i ] );
+
+				if ( parent.children.length !== i || children[ i ].parent !== null ) wrong ++;
+
+			}
+
+			assert.strictEqual( wrong, 0, 'Each child was removed and has no parent.' );
+			assert.strictEqual( parent.children.length, 0, 'All children were removed.' );
+			assert.strictEqual( searches, 0, 'The array was not searched for the last child.' );
+
+		} );
+
+		QUnit.test( 'remove() removes the child at any position', ( assert ) => {
+
+			const parent = new Object3D();
+			const other = new Object3D();
+			const [ a, b, c, d, e ] = [ 'a', 'b', 'c', 'd', 'e' ].map( ( name ) => {
+
+				const child = new Object3D();
+				child.name = name;
+				parent.add( child );
+				return child;
+
+			} );
+
+			const names = () => parent.children.map( ( child ) => child.name ).join( '' );
+			const log = [];
+
+			for ( const child of [ a, b, c, d, e ] ) {
+
+				child.addEventListener( 'removed', function () {
+
+					log.push( 'removed ' + this.name + ' (parent: ' + this.parent + ')' );
+
+				} );
+
+			}
+
+			parent.addEventListener( 'childremoved', ( event ) => {
+
+				log.push( 'childremoved ' + event.child.name );
+
+			} );
+
+			assert.strictEqual( parent.remove( c ), parent, 'remove() returns the object.' );
+			assert.strictEqual( names(), 'abde', 'A child in the middle was removed.' );
+
+			parent.remove( a );
+			assert.strictEqual( names(), 'bde', 'The first child was removed.' );
+
+			parent.remove( e );
+			assert.strictEqual( names(), 'bd', 'The last child was removed.' );
+			assert.strictEqual( parent.children[ 1 ], d, 'The new last child is the one before it.' );
+
+			parent.remove( d );
+			assert.strictEqual( names(), 'b', 'The last child was removed again.' );
+
+			assert.deepEqual( log, [
+				'removed c (parent: null)', 'childremoved c',
+				'removed a (parent: null)', 'childremoved a',
+				'removed e (parent: null)', 'childremoved e',
+				'removed d (parent: null)', 'childremoved d'
+			], 'Every removal dispatched both events, after the parent was reset.' );
+
+			// objects that are not children of the parent
+
+			log.length = 0;
+			other.add( new Object3D() );
+			const stranger = other.children[ 0 ];
+
+			parent.remove( a );
+			parent.remove( stranger );
+			parent.remove( other );
+			parent.remove( null );
+			parent.remove( undefined );
+
+			assert.strictEqual( names(), 'b', 'The children did not change.' );
+			assert.strictEqual( stranger.parent, other, 'The child of another parent kept its parent.' );
+			assert.strictEqual( other.children[ 0 ], stranger, 'The other parent kept its child.' );
+			assert.deepEqual( log, [], 'No event was dispatched.' );
+
+			parent.remove( b );
+			assert.strictEqual( parent.children.length, 0, 'The only child was removed.' );
+
+			parent.remove( b );
+			assert.strictEqual( parent.children.length, 0, 'An empty object ignores remove().' );
+
+		} );
+
 		QUnit.test( 'attach', ( assert ) => {
 
 			const object = new Object3D();

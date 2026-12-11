@@ -273,6 +273,56 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	applyMatrix3( m ) {
 
+		const array = this.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			if ( this.itemSize === 2 ) {
+
+				for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+					const j = i * 2;
+
+					_vector2.x = array[ j ];
+					_vector2.y = array[ j + 1 ];
+
+					_vector2.applyMatrix3( m );
+
+					array[ j ] = _vector2.x;
+					array[ j + 1 ] = _vector2.y;
+
+				}
+
+				return this;
+
+			}
+
+			if ( this.itemSize === 3 ) {
+
+				for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+					const j = i * 3;
+
+					_vector.x = array[ j ];
+					_vector.y = array[ j + 1 ];
+					_vector.z = array[ j + 2 ];
+
+					_vector.applyMatrix3( m );
+
+					array[ j ] = _vector.x;
+					array[ j + 1 ] = _vector.y;
+					array[ j + 2 ] = _vector.z;
+
+				}
+
+				return this;
+
+			}
+
+		}
+
 		if ( this.itemSize === 2 ) {
 
 			for ( let i = 0, l = this.count; i < l; i ++ ) {
@@ -407,6 +457,33 @@ class BufferAttribute extends EventDispatcher {
 	 * @return {BufferAttribute} A reference to this instance.
 	 */
 	transformDirection( m ) {
+
+		const array = this.array;
+		const itemSize = this.itemSize;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * itemSize;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.transformDirection( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
@@ -715,7 +792,9 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	clone() {
 
-		return new this.constructor( this.array, this.itemSize ).copy( this );
+		// the constructors of the typed subclasses copy the array they are given and copy() replaces it, so give them an empty one
+
+		return new this.constructor( new this.array.constructor( 0 ), this.itemSize ).copy( this );
 
 	}
 
@@ -726,10 +805,19 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	toJSON() {
 
+		const source = this.array;
+		const array = new Array( source.length );
+
+		for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+			array[ i ] = source[ i ];
+
+		}
+
 		const data = {
 			itemSize: this.itemSize,
-			type: this.array.constructor.name,
-			array: Array.from( this.array ),
+			type: source.constructor.name,
+			array: array,
 			normalized: this.normalized
 		};
 

@@ -10,8 +10,10 @@ import {
 	Float16BufferAttribute,
 	Float32BufferAttribute
 } from '../../../../src/core/BufferAttribute.js';
+import { InstancedBufferAttribute } from '../../../../src/core/InstancedBufferAttribute.js';
 
 import { DynamicDrawUsage, StaticDrawUsage, FloatType } from '../../../../src/constants.js';
+import { Vector2 } from '../../../../src/math/Vector2.js';
 import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Matrix3 } from '../../../../src/math/Matrix3.js';
 import { Matrix4 } from '../../../../src/math/Matrix4.js';
@@ -232,6 +234,162 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'applyMatrix3/transformDirection', ( assert ) => {
+
+			const identical = ( a, b ) => {
+
+				if ( a.length !== b.length ) return false;
+
+				for ( let i = 0; i < a.length; i ++ ) if ( ! Object.is( a[ i ], b[ i ] ) ) return false;
+
+				return true;
+
+			};
+
+			// the result of the accessors: read a vector, transform it and write it back
+			const reference = ( attribute, apply ) => {
+
+				const result = attribute.clone();
+				const v = new Vector3();
+
+				for ( let i = 0; i < result.count; i ++ ) {
+
+					apply( v.fromBufferAttribute( result, i ) );
+					result.setXYZ( i, v.x, v.y, v.z );
+
+				}
+
+				return result.array;
+
+			};
+
+			const reference2 = ( attribute, apply ) => {
+
+				const result = attribute.clone();
+				const v = new Vector2();
+
+				for ( let i = 0; i < result.count; i ++ ) {
+
+					apply( v.fromBufferAttribute( result, i ) );
+					result.setXY( i, v.x, v.y );
+
+				}
+
+				return result.array;
+
+			};
+
+			let seed = 11;
+			const random = () => ( seed = ( seed * 16807 ) % 2147483647 ) / 2147483647 - 0.5;
+
+			const matrix3 = new Matrix3().set( 1.5, - 0.5, 2, 0.25, 0.75, - 1, 3, 0.1, 0.5 );
+			const matrix4 = new Matrix4().compose( new Vector3( 1, - 2, 3 ), new Quaternion( 0.1, 0.2, 0.3, 0.9 ).normalize(), new Vector3( 1.5, 0.5, 2 ) );
+
+			const floats = new Float32Array( 12 * 100 ).map( () => random() * 100 );
+			floats[ 5 ] = NaN;
+			floats[ 7 ] = - 0;
+			floats[ 11 ] = Infinity;
+			floats[ 14 ] = 0;
+			floats[ 15 ] = 0;
+			floats[ 16 ] = 0;
+
+			const int16 = new Int16Array( 12 * 100 ).map( () => random() * 60000 );
+
+			const attributes = {
+				'float32': ( itemSize ) => new BufferAttribute( floats.slice(), itemSize ),
+				'normalized float32': ( itemSize ) => new BufferAttribute( floats.slice(), itemSize, true ),
+				'float64': ( itemSize ) => new BufferAttribute( new Float64Array( floats ), itemSize ),
+				'normalized int16': ( itemSize ) => new Int16BufferAttribute( int16.slice(), itemSize, true ),
+				'uint16': ( itemSize ) => new Uint16BufferAttribute( new Uint16Array( int16 ), itemSize ),
+				'one value left over at the end': ( itemSize ) => new BufferAttribute( floats.slice( 0, itemSize * 100 + 1 ), itemSize ),
+				'two values left over at the end': ( itemSize ) => new BufferAttribute( floats.slice( 0, itemSize * 100 + 2 ), itemSize ),
+				'empty': ( itemSize ) => new BufferAttribute( new Float32Array( 0 ), itemSize )
+			};
+
+			for ( const name in attributes ) {
+
+				const three = attributes[ name ]( 3 );
+				const two = attributes[ name ]( 2 );
+				const four = attributes[ name ]( 4 );
+				const one = attributes[ name ]( 1 );
+
+				assert.ok( identical( three.clone().applyMatrix3( matrix3 ).array, reference( three, v => v.applyMatrix3( matrix3 ) ) ), name + ', three components: applyMatrix3() writes what the accessors write' );
+				assert.ok( identical( two.clone().applyMatrix3( matrix3 ).array, reference2( two, v => v.applyMatrix3( matrix3 ) ) ), name + ', two components: applyMatrix3() writes what the accessors write' );
+				assert.ok( identical( four.clone().applyMatrix3( matrix3 ).array, four.array ), name + ', four components: applyMatrix3() leaves the values alone' );
+				assert.ok( identical( one.clone().applyMatrix3( matrix3 ).array, one.array ), name + ', one component: applyMatrix3() leaves the values alone' );
+
+				assert.ok( identical( three.clone().transformDirection( matrix4 ).array, reference( three, v => v.transformDirection( matrix4 ) ) ), name + ', three components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( four.clone().transformDirection( matrix4 ).array, reference( four, v => v.transformDirection( matrix4 ) ) ), name + ', four components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( two.clone().transformDirection( matrix4 ).array, reference( two, v => v.transformDirection( matrix4 ) ) ), name + ', two components: transformDirection() writes what the accessors write' );
+				assert.ok( identical( one.clone().transformDirection( matrix4 ).array, reference( one, v => v.transformDirection( matrix4 ) ) ), name + ', one component: transformDirection() writes what the accessors write' );
+
+			}
+
+			const scaled = new BufferAttribute( new Float32Array( [ 1, 0, 0, 0, 1, 0 ] ), 3 ).applyMatrix3( new Matrix3().set( 2, 0, 0, 0, 3, 0, 0, 0, 4 ) );
+			assert.deepEqual( Array.from( scaled.array ), [ 2, 0, 0, 0, 3, 0 ], 'applyMatrix3() transforms the vectors in place' );
+
+			const planar = new BufferAttribute( new Float32Array( [ 1, 2, 3, 4 ] ), 2 ).applyMatrix3( new Matrix3().set( 2, 0, 0, 0, 3, 0, 0, 0, 1 ) );
+			assert.deepEqual( Array.from( planar.array ), [ 2, 6, 6, 12 ], 'applyMatrix3() transforms the vectors of two components in place' );
+			assert.strictEqual( planar.applyMatrix3( new Matrix3() ), planar, 'applyMatrix3() returns the attribute' );
+
+			const tangents = new BufferAttribute( new Float32Array( [ 5, 0, 0, - 1, 0, 0, 7, 1 ] ), 4 ).transformDirection( new Matrix4().makeScale( 2, 2, 2 ) );
+			assert.deepEqual( Array.from( tangents.array ), [ 1, 0, 0, - 1, 0, 0, 1, 1 ], 'transformDirection() normalizes the vectors and keeps the fourth component' );
+			assert.strictEqual( tangents.transformDirection( new Matrix4() ), tangents, 'transformDirection() returns the attribute' );
+
+		} );
+
+		QUnit.test( 'applyMatrix3/transformDirection - Float32 data is transformed without the accessors', ( assert ) => {
+
+			// the accessors are shared by every kind of attribute, and V8 gets slow at them as soon as an application has used several kinds of typed arrays
+
+			const accessors = [ 'getX', 'getY', 'getZ', 'getW', 'setX', 'setY', 'setZ', 'setW', 'setXY', 'setXYZ', 'setXYZW' ];
+
+			const calls = ( attribute, method ) => {
+
+				let count = 0;
+
+				for ( const name of accessors ) {
+
+					const original = attribute[ name ];
+
+					attribute[ name ] = function () {
+
+						count ++;
+
+						return original.apply( this, arguments );
+
+					};
+
+				}
+
+				attribute[ method.name ]( method.matrix );
+
+				return count;
+
+			};
+
+			const m3 = new Matrix3().set( 1.5, - 0.5, 2, 0.25, 0.75, - 1, 3, 0.1, 0.5 );
+			const m4 = new Matrix4().makeRotationX( 0.3 );
+
+			const cases = [
+				{ name: 'applyMatrix3 with two components', itemSize: 2, method: { name: 'applyMatrix3', matrix: m3 } },
+				{ name: 'applyMatrix3 with three components', itemSize: 3, method: { name: 'applyMatrix3', matrix: m3 } },
+				{ name: 'transformDirection with three components', itemSize: 3, method: { name: 'transformDirection', matrix: m4 } },
+				{ name: 'transformDirection with four components', itemSize: 4, method: { name: 'transformDirection', matrix: m4 } }
+			];
+
+			for ( const { name, itemSize, method } of cases ) {
+
+				const float32 = new BufferAttribute( new Float32Array( itemSize * 10 ).fill( 1 ), itemSize );
+				const float64 = new BufferAttribute( new Float64Array( itemSize * 10 ).fill( 1 ), itemSize );
+
+				assert.strictEqual( calls( float32, method ), 0, name + ': a Float32Array is transformed without the accessors' );
+				assert.ok( calls( float64, method ) > 0, name + ': other arrays still go through the accessors' );
+
+			}
+
+		} );
+
 		QUnit.test( 'onUpload', ( assert ) => {
 
 			const a = new BufferAttribute();
@@ -254,6 +412,97 @@ export default QUnit.module( 'Core', () => {
 				assert.ok( attr.array[ i ] === attrCopy.array[ i ], 'array item is equal' );
 
 			}
+
+		} );
+
+		QUnit.test( 'clone - every kind of attribute', ( assert ) => {
+
+			const kinds = {
+				BufferAttribute: () => new BufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 3 ),
+				Int8BufferAttribute: () => new Int8BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 3, true ),
+				Uint8BufferAttribute: () => new Uint8BufferAttribute( [ 1, 2, 3, 4, 5, 255 ], 3, true ),
+				Uint8ClampedBufferAttribute: () => new Uint8ClampedBufferAttribute( [ 1, 2, 3, 4, 5, 255 ], 3 ),
+				Int16BufferAttribute: () => new Int16BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 2, true ),
+				Uint16BufferAttribute: () => new Uint16BufferAttribute( [ 1, 2, 3, 4, 5, 6 ], 1 ),
+				Int32BufferAttribute: () => new Int32BufferAttribute( [ 1, - 2, 3, 4, 5, - 6 ], 3 ),
+				Uint32BufferAttribute: () => new Uint32BufferAttribute( [ 1, 2, 3, 4, 5, 6 ], 3 ),
+				Float16BufferAttribute: () => new Float16BufferAttribute( [ 1, 0.5, 3, 4, 0.25, - 6 ], 3 ),
+				Float32BufferAttribute: () => new Float32BufferAttribute( [ 1, 0.1, 3, 4, 5, - 6.5 ], 3 ),
+				InstancedBufferAttribute: () => new InstancedBufferAttribute( new Float32Array( [ 1, 2, 3, 4, 5, 6 ] ), 2, false, 3 )
+			};
+
+			for ( const name in kinds ) {
+
+				const source = kinds[ name ]();
+				source.name = 'name';
+				source.usage = DynamicDrawUsage;
+				source.gpuType = 1015;
+
+				const result = source.clone();
+
+				assert.ok( result !== source, name + ': a new attribute' );
+				assert.strictEqual( result.constructor, source.constructor, name + ': the same class' );
+				assert.ok( result.array !== source.array, name + ': a new array' );
+				assert.strictEqual( result.array.constructor, source.array.constructor, name + ': the same kind of array' );
+				assert.deepEqual( Array.from( result.array ), Array.from( source.array ), name + ': the same values' );
+				assert.strictEqual( result.itemSize, source.itemSize, name + ': itemSize' );
+				assert.strictEqual( result.count, source.count, name + ': count' );
+				assert.strictEqual( result.normalized, source.normalized, name + ': normalized' );
+				assert.strictEqual( result.name, 'name', name + ': name' );
+				assert.strictEqual( result.usage, DynamicDrawUsage, name + ': usage' );
+				assert.strictEqual( result.gpuType, 1015, name + ': gpuType' );
+				assert.strictEqual( result._normalizationScale, source._normalizationScale, name + ': normalization scale' );
+				if ( source.isInstancedBufferAttribute ) assert.strictEqual( result.meshPerAttribute, 3, name + ': meshPerAttribute' );
+
+				result.array[ 0 ] = 99;
+				assert.notStrictEqual( source.array[ 0 ], 99, name + ': the arrays are independent' );
+
+			}
+
+		} );
+
+		QUnit.test( 'clone - the array is copied once', ( assert ) => {
+
+			// The constructors of the typed subclasses copy the array they are given, clone() used to hand them the whole array before copy() copied it again.
+
+			const OriginalFloat32Array = globalThis.Float32Array;
+			const OriginalUint16Array = globalThis.Uint16Array;
+			const copied = [];
+
+			const spy = ( Original ) => class extends Original {
+
+				constructor( ...args ) {
+
+					super( ...args );
+					if ( this.length > 0 ) copied.push( this.length );
+
+				}
+
+			};
+
+			const float32 = new Float32BufferAttribute( new Array( 3000 ).fill( 0.5 ), 3 );
+			const uint16 = new Uint16BufferAttribute( new Array( 3000 ).fill( 7 ), 1 );
+
+			let float32Clone, uint16Clone;
+
+			try {
+
+				globalThis.Float32Array = spy( OriginalFloat32Array );
+				globalThis.Uint16Array = spy( OriginalUint16Array );
+
+				float32Clone = float32.clone();
+				uint16Clone = uint16.clone();
+
+			} finally {
+
+				globalThis.Float32Array = OriginalFloat32Array;
+				globalThis.Uint16Array = OriginalUint16Array;
+
+			}
+
+			assert.deepEqual( copied, [], 'the constructors of the subclasses do not copy the array of the source' );
+			assert.strictEqual( float32Clone.array.length, 3000, 'the Float32 clone has the data' );
+			assert.strictEqual( uint16Clone.array.length, 3000, 'the Uint16 clone has the data' );
 
 		} );
 
@@ -283,6 +532,71 @@ export default QUnit.module( 'Core', () => {
 				usage: DynamicDrawUsage,
 				gpuType: FloatType
 			}, 'Serialized to JSON as expected with non-default values' );
+
+		} );
+
+		QUnit.test( 'toJSON - every kind of array', ( assert ) => {
+
+			const same = ( a, b ) => a.length === b.length && Array.prototype.every.call( a, ( value, i ) => Object.is( value, b[ i ] ) );
+
+			const arrays = [
+				Float32Array.of( 1.5, - 0, NaN, Infinity, - Infinity, 0.1, - 2, 3e38, 1e-45 ),
+				Float64Array.of( 1.5, - 0, NaN, Infinity, - Infinity, 0.1, - 2, 1e308, 5e-324 ),
+				Int8Array.of( - 128, - 1, 0, 1, 127 ),
+				Uint8Array.of( 0, 1, 127, 128, 255 ),
+				Uint8ClampedArray.of( 0, 1, 127, 128, 255 ),
+				Int16Array.of( - 32768, - 1, 0, 1, 32767 ),
+				Uint16Array.of( 0, 1, 32767, 32768, 65535 ),
+				Int32Array.of( - 2147483648, - 1, 0, 1, 2147483647 ),
+				Uint32Array.of( 0, 1, 2147483647, 2147483648, 4294967295 ),
+				new Float32Array( 0 )
+			];
+
+			for ( const array of arrays ) {
+
+				const name = array.constructor.name + '( ' + array.length + ' ): ';
+				const json = new BufferAttribute( array, 1 ).toJSON();
+				const expected = Array.from( array );
+
+				assert.strictEqual( json.type, array.constructor.name, name + 'the type is the name of the constructor' );
+				assert.ok( Array.isArray( json.array ), name + 'the values are in a plain array' );
+				assert.ok( same( json.array, expected ), name + 'the values are those of the array, NaN, -0 and the infinities too' );
+				assert.ok( expected.every( ( value, i ) => i in json.array ), name + 'the array has no hole' );
+				assert.strictEqual( JSON.stringify( json.array ), JSON.stringify( expected ), name + 'the JSON text is the same' );
+
+			}
+
+			const instanced = new InstancedBufferAttribute( Float32Array.of( 1, 2, 3, 4 ), 2, false, 3 ).toJSON();
+
+			assert.deepEqual( instanced.array, [ 1, 2, 3, 4 ], 'the values of an instanced attribute' );
+			assert.strictEqual( instanced.meshPerAttribute, 3, 'meshPerAttribute of an instanced attribute' );
+
+		} );
+
+		QUnit.test( 'toJSON - the values are copied without Array.from()', ( assert ) => {
+
+			const from = Array.from;
+			let calls = 0;
+
+			Array.from = function () {
+
+				calls ++;
+
+				return from.apply( this, arguments );
+
+			};
+
+			try {
+
+				new BufferAttribute( new Float32Array( 12 ), 3 ).toJSON();
+
+			} finally {
+
+				Array.from = from;
+
+			}
+
+			assert.strictEqual( calls, 0, 'toJSON() does not go through Array.from(), which takes 30 ns per value' );
 
 		} );
 

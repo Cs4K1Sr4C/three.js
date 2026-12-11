@@ -135,6 +135,79 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'toJSON', ( assert ) => {
+
+			const same = ( a, b ) => a.length === b.length && Array.prototype.every.call( a, ( value, i ) => Object.is( value, b[ i ] ) );
+
+			// the values of the bytes of the array as 32 bit words, read from a copy of the bytes of the array
+			const words = ( array ) => Array.from( new Uint32Array( array.buffer.slice( array.byteOffset, array.byteOffset + array.byteLength ) ) );
+
+			const bytes = new Uint8Array( 64 );
+
+			for ( let i = 0; i < bytes.length; i ++ ) bytes[ i ] = ( i * 37 + 11 ) % 256;
+
+			const arrays = [
+				Float32Array.of( 1.5, - 0, NaN, Infinity, 0.1, - 2, 3, 4 ),
+				Float64Array.of( 1.5, - 0, NaN, 0.1 ),
+				Uint8Array.from( { length: 12 }, ( _, i ) => i * 21 ),
+				Int8Array.from( { length: 8 }, ( _, i ) => i * 17 - 60 ),
+				Uint16Array.from( { length: 6 }, ( _, i ) => i * 11111 ),
+				Int16Array.from( { length: 8 }, ( _, i ) => i * 9999 - 30000 ),
+				Int32Array.of( - 5, 0, 7, 2147483647 ),
+				Uint32Array.of( 0, 1, 4294967295, 12345 ),
+				new Float32Array( bytes.buffer, 8, 6 ), // a view with an offset into a larger array buffer
+				new Uint16Array( bytes.buffer, 2, 6 ), // a view whose offset is not a multiple of 4 bytes
+				new Float32Array( 0 )
+			];
+
+			for ( const array of arrays ) {
+
+				const name = array.constructor.name + '( ' + array.length + ' ) at ' + array.byteOffset + ': ';
+				const instance = new InterleavedBuffer( array, 2 );
+				instance.setUsage( DynamicDrawUsage );
+
+				const data = {};
+				const json = instance.toJSON( data );
+				const stored = data.arrayBuffers[ json.buffer ];
+
+				assert.ok( Array.isArray( stored ), name + 'the bytes are in a plain array' );
+				assert.ok( same( stored, words( array ) ), name + 'the array holds the 32 bit words of the bytes of the array' );
+				assert.ok( words( array ).every( ( value, i ) => i in stored ), name + 'the array has no hole' );
+				assert.deepEqual( [ json.uuid, json.type, json.stride, json.usage ], [ instance.uuid, array.constructor.name, 2, DynamicDrawUsage ], name + 'the description of the buffer' );
+
+			}
+
+		} );
+
+		QUnit.test( 'toJSON - the words are copied without Array.from()', ( assert ) => {
+
+			const instance = new InterleavedBuffer( new Float32Array( 24 ), 4 );
+
+			const from = Array.from;
+			let calls = 0;
+
+			Array.from = function () {
+
+				calls ++;
+
+				return from.apply( this, arguments );
+
+			};
+
+			try {
+
+				instance.toJSON( {} );
+
+			} finally {
+
+				Array.from = from;
+
+			}
+
+			assert.strictEqual( calls, 0, 'toJSON() does not go through Array.from(), which takes 30 ns per word' );
+
+		} );
+
 		// OTHERS
 		QUnit.test( 'count', ( assert ) => {
 

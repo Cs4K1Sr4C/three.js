@@ -123,6 +123,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyMatrix4( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.data.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.applyMatrix4( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.data.count; i < l; i ++ ) {
 
 			_vector.fromBufferAttribute( this, i );
@@ -146,6 +175,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyNormalMatrix( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.applyNormalMatrix( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
 			_vector.fromBufferAttribute( this, i );
@@ -168,6 +226,35 @@ class InterleavedBufferAttribute {
 	 * @return {InterleavedBufferAttribute} A reference to this instance.
 	 */
 	transformDirection( m ) {
+
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector.x = array[ j ];
+				_vector.y = array[ j + 1 ];
+				_vector.z = array[ j + 2 ];
+
+				_vector.transformDirection( m );
+
+				array[ j ] = _vector.x;
+				array[ j + 1 ] = _vector.y;
+				array[ j + 2 ] = _vector.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
@@ -451,7 +538,11 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.clone(): Cloning an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			// the array has the size of the loop below, even when the buffer ends in the middle of the last vertex
+
+			const array = new this.array.constructor( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -459,13 +550,13 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 
 			}
 
-			return new BufferAttribute( new this.array.constructor( array ), this.itemSize, this.normalized );
+			return new BufferAttribute( array, this.itemSize, this.normalized );
 
 		} else {
 
@@ -501,7 +592,9 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.toJSON(): Serializing an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			const array = new Array( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -509,7 +602,7 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 

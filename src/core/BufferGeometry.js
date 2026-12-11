@@ -26,7 +26,44 @@ const _max = /*@__PURE__*/ new Vector3();
 
 function isFloat32Vector3( attribute ) {
 
-	return attribute.isBufferAttribute === true && attribute.itemSize === 3 && attribute.array instanceof Float32Array;
+	return isFloat32Attribute( attribute, 3 );
+
+}
+
+function isFloat32Attribute( attribute, itemSize ) {
+
+	return attribute.isBufferAttribute === true && attribute.itemSize === itemSize && attribute.array instanceof Float32Array;
+
+}
+
+// The first two or three components of every item of an attribute as numbers in an array: the array of the attribute
+// itself for a plain Float32 attribute with this item size, the values of the accessors for all other attributes.
+
+function getFloatValues( attribute, itemSize ) {
+
+	if ( isFloat32Attribute( attribute, itemSize ) ) return attribute.array;
+
+	const count = attribute.count;
+	const values = new Float64Array( count * itemSize );
+
+	for ( let i = 0, k = 0; i < count; i ++ ) {
+
+		values[ k ++ ] = attribute.getX( i );
+		values[ k ++ ] = attribute.getY( i );
+
+		if ( itemSize === 3 ) values[ k ++ ] = attribute.getZ( i );
+
+	}
+
+	return values;
+
+}
+
+function addToValues( values, index, vector ) {
+
+	values[ index ] += vector.x;
+	values[ index + 1 ] += vector.y;
+	values[ index + 2 ] += vector.z;
 
 }
 
@@ -692,10 +729,28 @@ class BufferGeometry extends EventDispatcher {
 
 			const l = Math.min( points.length, positionAttribute.count ); // make sure data do not exceed buffer size
 
-			for ( let i = 0; i < l; i ++ ) {
+			if ( isFloat32Vector3( positionAttribute ) ) {
 
-				const point = points[ i ];
-				positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+				const array = positionAttribute.array;
+
+				for ( let i = 0, j = 0; i < l; i ++, j += 3 ) {
+
+					const point = points[ i ];
+
+					array[ j ] = point.x;
+					array[ j + 1 ] = point.y;
+					array[ j + 2 ] = point.z || 0;
+
+				}
+
+			} else {
+
+				for ( let i = 0; i < l; i ++ ) {
+
+					const point = points[ i ];
+					positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+
+				}
 
 			}
 
@@ -969,15 +1024,15 @@ class BufferGeometry extends EventDispatcher {
 
 		}
 
-		const tan1 = [], tan2 = [];
-		const used = new Uint8Array( positionAttribute.count );
+		const vertexCount = positionAttribute.count;
 
-		for ( let i = 0; i < positionAttribute.count; i ++ ) {
+		const tan1 = new Float64Array( vertexCount * 3 ), tan2 = new Float64Array( vertexCount * 3 );
+		const used = new Uint8Array( vertexCount );
 
-			tan1[ i ] = new Vector3();
-			tan2[ i ] = new Vector3();
-
-		}
+		const positions = getFloatValues( positionAttribute, 3 );
+		const normals = getFloatValues( normalAttribute, 3 );
+		const uvs = getFloatValues( uvAttribute, 2 );
+		const tangents = isFloat32Attribute( tangentAttribute, 4 ) ? tangentAttribute.array : null;
 
 		const vA = new Vector3(),
 			vB = new Vector3(),
@@ -994,13 +1049,13 @@ class BufferGeometry extends EventDispatcher {
 
 			used[ a ] = used[ b ] = used[ c ] = 1;
 
-			vA.fromBufferAttribute( positionAttribute, a );
-			vB.fromBufferAttribute( positionAttribute, b );
-			vC.fromBufferAttribute( positionAttribute, c );
+			vA.set( positions[ a * 3 ], positions[ a * 3 + 1 ], positions[ a * 3 + 2 ] );
+			vB.set( positions[ b * 3 ], positions[ b * 3 + 1 ], positions[ b * 3 + 2 ] );
+			vC.set( positions[ c * 3 ], positions[ c * 3 + 1 ], positions[ c * 3 + 2 ] );
 
-			uvA.fromBufferAttribute( uvAttribute, a );
-			uvB.fromBufferAttribute( uvAttribute, b );
-			uvC.fromBufferAttribute( uvAttribute, c );
+			uvA.set( uvs[ a * 2 ], uvs[ a * 2 + 1 ] );
+			uvB.set( uvs[ b * 2 ], uvs[ b * 2 + 1 ] );
+			uvC.set( uvs[ c * 2 ], uvs[ c * 2 + 1 ] );
 
 			vB.sub( vA );
 			vC.sub( vA );
@@ -1017,13 +1072,13 @@ class BufferGeometry extends EventDispatcher {
 			sdir.copy( vB ).multiplyScalar( uvC.y ).addScaledVector( vC, - uvB.y ).multiplyScalar( r );
 			tdir.copy( vC ).multiplyScalar( uvB.x ).addScaledVector( vB, - uvC.x ).multiplyScalar( r );
 
-			tan1[ a ].add( sdir );
-			tan1[ b ].add( sdir );
-			tan1[ c ].add( sdir );
+			addToValues( tan1, a * 3, sdir );
+			addToValues( tan1, b * 3, sdir );
+			addToValues( tan1, c * 3, sdir );
 
-			tan2[ a ].add( tdir );
-			tan2[ b ].add( tdir );
-			tan2[ c ].add( tdir );
+			addToValues( tan2, a * 3, tdir );
+			addToValues( tan2, b * 3, tdir );
+			addToValues( tan2, c * 3, tdir );
 
 		}
 
@@ -1059,13 +1114,14 @@ class BufferGeometry extends EventDispatcher {
 
 		const tmp = new Vector3(), tmp2 = new Vector3();
 		const n = new Vector3(), n2 = new Vector3();
+		const t = new Vector3(), t2 = new Vector3();
 
 		function handleVertex( v ) {
 
-			n.fromBufferAttribute( normalAttribute, v );
+			n.set( normals[ v * 3 ], normals[ v * 3 + 1 ], normals[ v * 3 + 2 ] );
 			n2.copy( n );
 
-			const t = tan1[ v ];
+			t.set( tan1[ v * 3 ], tan1[ v * 3 + 1 ], tan1[ v * 3 + 2 ] );
 
 			// Gram-Schmidt orthogonalize
 
@@ -1093,10 +1149,22 @@ class BufferGeometry extends EventDispatcher {
 			// Calculate handedness
 
 			tmp2.crossVectors( n2, t );
-			const test = tmp2.dot( tan2[ v ] );
+			t2.set( tan2[ v * 3 ], tan2[ v * 3 + 1 ], tan2[ v * 3 + 2 ] );
+			const test = tmp2.dot( t2 );
 			const w = ( test < 0.0 ) ? - 1.0 : 1.0;
 
-			tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, w );
+			if ( tangents !== null ) {
+
+				tangents[ v * 4 ] = tmp.x;
+				tangents[ v * 4 + 1 ] = tmp.y;
+				tangents[ v * 4 + 2 ] = tmp.z;
+				tangents[ v * 4 + 3 ] = w;
+
+			} else {
+
+				tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, w );
+
+			}
 
 		}
 
@@ -1420,9 +1488,18 @@ class BufferGeometry extends EventDispatcher {
 
 		if ( index !== null ) {
 
+			const source = index.array;
+			const array = new Array( source.length );
+
+			for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+				array[ i ] = source[ i ];
+
+			}
+
 			data.data.index = {
-				type: index.array.constructor.name,
-				array: Array.prototype.slice.call( index.array )
+				type: source.constructor.name,
+				array: array
 			};
 
 		}
