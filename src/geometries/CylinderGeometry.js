@@ -57,8 +57,8 @@ class CylinderGeometry extends BufferGeometry {
 
 		const scope = this;
 
-		radialSegments = Math.floor( radialSegments );
-		heightSegments = Math.floor( heightSegments );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
+		heightSegments = Math.max( 1, Math.floor( heightSegments ) );
 
 		// buffers
 
