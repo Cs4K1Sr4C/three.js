@@ -120,7 +120,18 @@ function flattenJSON( jsonKeys, times, values, valuePropertyName ) {
 			if ( value !== undefined ) {
 
 				times.push( key.time );
-				values.push( ...value ); // push all elements
+
+				if ( value.length < 8192 ) {
+
+					values.push( ...value ); // push all elements
+
+				} else {
+
+					// a call with this many arguments throws a RangeError
+
+					for ( let j = 0, m = value.length; j !== m; ++ j ) values.push( value[ j ] );
+
+				}
 
 			}
 
