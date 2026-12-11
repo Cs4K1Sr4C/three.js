@@ -4,6 +4,22 @@ import { Object3D } from '../core/Object3D.js';
 const _v1 = /*@__PURE__*/ new Vector3();
 const _v2 = /*@__PURE__*/ new Vector3();
 
+// tests an object and its descendants like Raycaster.intersectObject() does, but leaves the sorting to the caller
+
+function raycastObject( object, raycaster, intersects ) {
+
+	if ( object.layers.test( raycaster.layers ) && object.raycast( raycaster, intersects ) === false ) return;
+
+	const children = object.children;
+
+	for ( let i = 0, l = children.length; i < l; i ++ ) {
+
+		raycastObject( children[ i ], raycaster, intersects );
+
+	}
+
+}
+
 /**
  * A component for providing a basic Level of Detail (LOD) mechanism.
  *
@@ -222,10 +238,14 @@ class LOD extends Object3D {
 	}
 
 	/**
-	 * Computes intersection points between a casted ray and this LOD.
+	 * Computes intersection points between a casted ray and this LOD. Only the
+	 * level for the distance between the origin of the ray and the LOD is tested,
+	 * together with its descendants. The other levels are not visible, and the
+	 * raycaster does not descend into the levels of this LOD a second time.
 	 *
 	 * @param {Raycaster} raycaster - The raycaster.
 	 * @param {Array<Object>} intersects - The target array that holds the intersection points.
+	 * @return {boolean|undefined} `false` if the raycaster must not continue with the children of this LOD.
 	 */
 	raycast( raycaster, intersects ) {
 
@@ -237,7 +257,9 @@ class LOD extends Object3D {
 
 			const distance = raycaster.ray.origin.distanceTo( _v1 );
 
-			this.getObjectForDistance( distance ).raycast( raycaster, intersects );
+			raycastObject( this.getObjectForDistance( distance ), raycaster, intersects );
+
+			return false;
 
 		}
 

@@ -51,8 +51,8 @@ class TorusKnotGeometry extends BufferGeometry {
 			q: q
 		};
 
-		tubularSegments = Math.floor( tubularSegments );
-		radialSegments = Math.floor( radialSegments );
+		tubularSegments = Math.max( 1, Math.floor( tubularSegments ) );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
 
 		// buffers
 

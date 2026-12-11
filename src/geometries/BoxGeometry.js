@@ -55,9 +55,9 @@ class BoxGeometry extends BufferGeometry {
 
 		// segments
 
-		widthSegments = Math.floor( widthSegments );
-		heightSegments = Math.floor( heightSegments );
-		depthSegments = Math.floor( depthSegments );
+		widthSegments = Math.max( 1, Math.floor( widthSegments ) );
+		heightSegments = Math.max( 1, Math.floor( heightSegments ) );
+		depthSegments = Math.max( 1, Math.floor( depthSegments ) );
 
 		// buffers
 

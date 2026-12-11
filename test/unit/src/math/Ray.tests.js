@@ -470,6 +470,142 @@ export default QUnit.module( 'Maths', () => {
 
 		} );
 
+		QUnit.test( 'intersectTriangle (NaN)', ( assert ) => {
+
+			// A ray or a triangle with a NaN component has no intersection, whatever the projection axis of the ray is
+			// and whether back faces are culled or not. The result is null, not a point with NaN components.
+
+			const turns = [
+
+				( v ) => v.clone(),
+				( v ) => new Vector3( v.y, v.z, v.x ),
+				( v ) => new Vector3( v.z, v.x, v.y )
+
+			];
+
+			// turn by 180 degrees around x: the same winding, the ray points the other way along its axis
+
+			const flips = [
+
+				( v ) => v.clone(),
+				( v ) => new Vector3( v.x, - v.y, - v.z )
+
+			];
+
+			const failures = [];
+			let hits = 0;
+
+			for ( let turn = 0; turn < turns.length; turn ++ ) {
+
+				for ( let flip = 0; flip < flips.length; flip ++ ) {
+
+					const transform = ( v ) => turns[ turn ]( flips[ flip ]( v ) );
+
+					const makeTriangle = () => [
+						transform( new Vector3( - 1, - 1, 2 ) ),
+						transform( new Vector3( 1, - 1, 2 ) ),
+						transform( new Vector3( 0, 1, 2 ) )
+					];
+
+					const makeRay = () => new Ray( transform( new Vector3( 0, 0, 4 ) ), transform( new Vector3( 0, 0, - 1 ) ) );
+
+					const target = new Vector3();
+
+					for ( const culling of [ false, true ] ) {
+
+						const [ a, b, c ] = makeTriangle();
+
+						if ( makeRay().intersectTriangle( a, b, c, culling, target ) !== null ) hits ++;
+
+						// one NaN component in a vertex, the origin or the direction
+
+						for ( let i = 0; i < 15; i ++ ) {
+
+							const triangle = makeTriangle();
+							const ray = makeRay();
+							const holder = i < 9 ? triangle[ Math.floor( i / 3 ) ] : i < 12 ? ray.origin : ray.direction;
+							const component = [ 'x', 'y', 'z' ][ i % 3 ];
+
+							holder[ component ] = NaN;
+
+							const result = ray.intersectTriangle( triangle[ 0 ], triangle[ 1 ], triangle[ 2 ], culling, target );
+
+							if ( result !== null ) failures.push( 'turn ' + turn + ' flip ' + flip + ' culling ' + culling + ' NaN #' + i );
+
+						}
+
+					}
+
+				}
+
+			}
+
+			assert.strictEqual( hits, 12, 'Without a NaN every ray hits the triangle' );
+			assert.deepEqual( failures, [], 'A NaN component gives no intersection' );
+
+		} );
+
+		QUnit.test( 'intersectTriangle (parallel to the triangle)', ( assert ) => {
+
+			// The edge functions are rounding errors if the ray is in the plane of the triangle, or if the triangle is a
+			// line or a point: no signs of an intersection. A hit of the test is a point anywhere along the ray.
+
+			const point = new Vector3();
+
+			// the vertices of the triangle are three points of the line from ( 2, 0, 0 ) to ( 2, 1, - 2 )
+
+			const line = [ new Vector3( 2, 1, - 2 ), new Vector3( 2, 0, 0 ), new Vector3( 2, 0.5, - 1 ) ];
+
+			for ( const culling of [ false, true ] ) {
+
+				const ray = new Ray( new Vector3( - 4, - 4, - 4 ), new Vector3( - 2, - 5, 6 ).normalize() );
+				assert.strictEqual( ray.intersectTriangle( line[ 0 ], line[ 1 ], line[ 2 ], culling, point ), null, 'A triangle with its vertices on a line, culling ' + culling );
+
+				ray.set( new Vector3( - 4, - 4, - 4 ), new Vector3( 7, 9, - 4 ).normalize() );
+				assert.strictEqual( ray.intersectTriangle( line[ 0 ], line[ 1 ], line[ 2 ], culling, point ), null, 'A triangle with its vertices on a line, another ray, culling ' + culling );
+
+			}
+
+			// a ray in the plane x + y + z = 0 of a triangle with area, that passes the triangle at a distance
+
+			const a = new Vector3( 4, - 1, - 3 );
+			const b = new Vector3( 3, 1, - 4 );
+			const c = new Vector3( - 4, - 2, 6 );
+
+			for ( const culling of [ false, true ] ) {
+
+				const ray = new Ray( new Vector3( - 3, 3, 0 ), new Vector3( - 2, - 1, 3 ).normalize() );
+				assert.strictEqual( ray.intersectTriangle( a, b, c, culling, point ), null, 'A ray in the plane of the triangle, culling ' + culling );
+				assert.strictEqual( ray.intersectTriangle( c, b, a, culling, point ), null, 'A ray in the plane of the triangle, the other winding, culling ' + culling );
+
+				ray.set( new Vector3( - 3, 0, 3 ), new Vector3( - 2, - 3, 5 ).normalize() );
+				assert.strictEqual( ray.intersectTriangle( a, b, c, culling, point ), null, 'A ray in the plane of the triangle, another ray, culling ' + culling );
+
+			}
+
+			// a point
+
+			assert.strictEqual( new Ray( new Vector3( 0, 0, 5 ), new Vector3( 0, 0, - 1 ) ).intersectTriangle( a, a, a, false, point ), null, 'A triangle that is a point' );
+
+			// rays that are not parallel to the triangle: the angles to the plane are 1e-6 and 1e-9 radians, the rays hit the center
+
+			for ( const angle of [ 1e-6, 1e-9 ] ) {
+
+				const normal = new Vector3().subVectors( b, a ).cross( new Vector3().subVectors( c, a ) ).normalize();
+				const center = new Vector3().add( a ).add( b ).add( c ).multiplyScalar( 1 / 3 );
+				const along = new Vector3().subVectors( a, center ).normalize();
+
+				const direction = along.clone().multiplyScalar( Math.cos( angle ) ).addScaledVector( normal, Math.sin( angle ) );
+				const origin = center.clone().addScaledVector( direction, - 3 );
+
+				const hit = new Ray( origin, direction ).intersectTriangle( a, b, c, false, point );
+
+				assert.ok( hit !== null && point.distanceTo( center ) < 1e-5, 'A ray at ' + angle + ' radians to the plane hits the triangle' );
+
+			}
+
+		} );
+
 		QUnit.test( 'applyMatrix4', ( assert ) => {
 
 			let a = new Ray( one3.clone(), new Vector3( 0, 0, 1 ) );

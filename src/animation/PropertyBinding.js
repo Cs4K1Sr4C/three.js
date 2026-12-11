@@ -41,6 +41,9 @@ class Composite {
 
 		const parsedPath = optionalParsedPath || PropertyBinding.parseTrackName( path );
 
+		this.rootNode = targetGroup;
+		this.path = path;
+
 		this._targetGroup = targetGroup;
 		this._bindings = targetGroup.subscribe_( path, parsedPath );
 

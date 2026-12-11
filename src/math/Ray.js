@@ -5,6 +5,25 @@ const _segCenter = /*@__PURE__*/ new Vector3();
 const _segDir = /*@__PURE__*/ new Vector3();
 const _diff = /*@__PURE__*/ new Vector3();
 
+// Whether the ray is parallel to the plane of the triangle, or the triangle is a line or a point.
+
+function _isParallel( a, b, c, direction ) {
+
+	const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z;
+	const e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
+
+	const nx = e1y * e2z - e1z * e2y;
+	const ny = e1z * e2x - e1x * e2z;
+	const nz = e1x * e2y - e1y * e2x;
+
+	const dx = direction.x, dy = direction.y, dz = direction.z;
+
+	// the sine of the angle between the ray and the plane is less than 1e-12 (or the normal is zero)
+
+	return Math.abs( nx * dx + ny * dy + nz * dz ) <= 1e-12 * ( Math.abs( nx ) + Math.abs( ny ) + Math.abs( nz ) ) * ( Math.abs( dx ) + Math.abs( dy ) + Math.abs( dz ) );
+
+}
+
 /**
  * A ray that emits from an origin in a certain direction. The class is used by
  * {@link Raycaster} to assist with raycasting. Raycasting is used for
@@ -648,15 +667,17 @@ class Ray {
 
 		const det = u + v + w;
 
-		// ray is co-planar with the triangle
+		// the ray is co-planar with the triangle, or the triangle has no area: the edge functions are rounding
+		// errors then, and a ray that passes the test of the signs by them would intersect at a point anywhere along the ray
 
-		if ( det === 0 ) return null;
+		if ( det === 0 || _isParallel( a, b, c, direction ) ) return null;
 
 		// scaled hit distance; t = tScaled / det must lie in front of the origin
+		// (the test is written so that a NaN distance has no intersection)
 
 		const tScaled = sz * ( u * akz + v * bkz + w * ckz );
 
-		if ( det > 0 ? tScaled < 0 : tScaled > 0 ) return null;
+		if ( ! ( det > 0 ? tScaled >= 0 : tScaled <= 0 ) ) return null;
 
 		return this.at( tScaled / det, target );
 

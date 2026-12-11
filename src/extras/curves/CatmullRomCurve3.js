@@ -179,6 +179,9 @@ class CatmullRomCurve3 extends Curve {
 		const points = this.points;
 		const l = points.length;
 
+		// the end points are extrapolated from their neighbors, a curve with fewer than two points has none
+		if ( l < 2 ) return l === 1 ? point.copy( points[ 0 ] ) : point.set( 0, 0, 0 );
+
 		const p = ( l - ( this.closed ? 0 : 1 ) ) * t;
 		let intPoint = Math.floor( p );
 		let weight = p - intPoint;

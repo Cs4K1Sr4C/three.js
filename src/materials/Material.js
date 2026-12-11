@@ -579,7 +579,7 @@ class Material extends EventDispatcher {
 
 			const currentValue = this[ key ];
 
-			if ( currentValue === undefined ) {
+			if ( currentValue === undefined && ! ( key in this ) ) {
 
 				warn( `Material: '${ key }' is not a property of THREE.${ this.type }.` );
 				continue;

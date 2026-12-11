@@ -14,6 +14,7 @@ import './src/animation/AnimationAction.tests.js';
 import './src/animation/AnimationClip.tests.js';
 import './src/animation/AnimationMixer.tests.js';
 import './src/animation/AnimationObjectGroup.tests.js';
+import './src/animation/AnimationUtils.tests.js';
 import './src/animation/KeyframeTrack.tests.js';
 import './src/animation/PropertyBinding.tests.js';
 
@@ -64,6 +65,7 @@ import './src/core/UniformsGroup.tests.js';
 
 //src/extras
 import './src/extras/DataUtils.tests.js';
+import './src/extras/ImageUtils.tests.js';
 import './src/extras/PMREMGenerator.tests.js';
 
 //src/extras/core
