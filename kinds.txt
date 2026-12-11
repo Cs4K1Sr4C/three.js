@@ -1,0 +1,14 @@
+dev {"K":1,"nsPerVertex":6.38}
+pr {"K":1,"nsPerVertex":4.05}
+dev {"K":2,"nsPerVertex":7.26}
+pr {"K":2,"nsPerVertex":3.68}
+dev {"K":3,"nsPerVertex":7.73}
+pr {"K":3,"nsPerVertex":3.67}
+dev {"K":4,"nsPerVertex":7.66}
+pr {"K":4,"nsPerVertex":3.66}
+dev {"K":5,"nsPerVertex":86.1}
+pr {"K":5,"nsPerVertex":3.69}
+dev {"K":6,"nsPerVertex":84.6}
+pr {"K":6,"nsPerVertex":3.67}
+dev {"K":7,"nsPerVertex":83.8}
+pr {"K":7,"nsPerVertex":3.68}

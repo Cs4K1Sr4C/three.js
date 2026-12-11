@@ -13,6 +13,7 @@ Nothing in this branch is part of three.js; it only makes the numbers of the pul
 | `ab.py` | Prints the paired table: `python3 ab.py final-dev.jsonl final-new.jsonl`. |
 | `make-tables.py`, `make-figure.py` | The tables and the figure of the pull request from the two result files. |
 | `remove-scaling.mjs`, `scaling.txt` | Time to remove all children newest first for 2,000 to 100,000 children ( the chart of the pull request ). |
+| `kinds-step.mjs`, `kinds.txt` | Time per vertex of `BufferAttribute.applyMatrix3()` after the accessors have seen 1 to 7 kinds of typed arrays ( the step at the fifth kind ). |
 
 ```bash
 node --expose-gc --allow-natives-syntax --min-semi-space-size=64 --max-semi-space-size=64 harness.mjs <checkout> clean out.jsonl "<key>"
