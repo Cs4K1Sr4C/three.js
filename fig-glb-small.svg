@@ -3,7 +3,7 @@
 <desc id="d">Left: nanoseconds per vertex of normalizeSkinWeights for Float32 weights, clean and polluted process. Right: time of resolveURL for a data URI of growing size: the old expression, one character class expression, and the indexOf calls of the pull request.</desc>
 <rect width="1180" height="620" fill="#ffffff"/>
 <text x="24.0" y="36.0" font-size="22" fill="#191919" font-weight="600" text-anchor="start">Two loader paths: skin weights and data URIs</text>
-<text x="24.0" y="62.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Node 22 ( V8 ), one process per measurement, median of 8 ( skin weights ) and 5 to 6 ( data URIs ) alternating rounds. Both axes are logarithmic.</text>
+<text x="24.0" y="62.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Node 22 ( V8 ), one process per measurement, median of 8 ( skin weights ) and 6 ( data URIs, 3 at 64 MB ) alternating rounds. Both axes are logarithmic.</text>
 <text x="24.0" y="84.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">The old code is grey, the new code blue. Dashed: the clean process ( left ) and the expression with a character class that is not used ( right ).</text>
 <text x="24.0" y="106.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Polluted process: it has also used attributes of other typed array types, which makes the accessors megamorphic. Clean process: Float32 only.</text>
 <text x="120.0" y="140.0" font-size="14" fill="#191919" font-weight="600" text-anchor="start">normalizeSkinWeights(), Float32 weights: nanoseconds per vertex</text>

@@ -305,7 +305,7 @@ def figure_small():
 	svg = Svg( 1180, 620, 'SkinnedMesh.normalizeSkinWeights() and LoaderUtils.resolveURL(), before and after',
 	           'Left: nanoseconds per vertex of normalizeSkinWeights for Float32 weights, clean and polluted process. Right: time of resolveURL for a data URI of growing size: the old expression, one character class expression, and the indexOf calls of the pull request.' )
 	svg.text( 24, 36, 'Two loader paths: skin weights and data URIs', 22, INK, 600 )
-	svg.text( 24, 62, 'Node 22 ( V8 ), one process per measurement, median of 8 ( skin weights ) and 5 to 6 ( data URIs ) alternating rounds. Both axes are logarithmic.', 14, INK2 )
+	svg.text( 24, 62, 'Node 22 ( V8 ), one process per measurement, median of 8 ( skin weights ) and 6 ( data URIs, 3 at 64 MB ) alternating rounds. Both axes are logarithmic.', 14, INK2 )
 	svg.text( 24, 84, 'The old code is grey, the new code blue. Dashed: the clean process ( left ) and the expression with a character class that is not used ( right ).', 14, INK2 )
 	svg.text( 24, 106, 'Polluted process: it has also used attributes of other typed array types, which makes the accessors megamorphic. Clean process: Float32 only.', 14, INK2 )
 
