@@ -143,6 +143,7 @@ class Sprite extends Object3D {
 		if ( raycaster.camera === null ) {
 
 			error( 'Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.' );
+			return;
 
 		}
 
