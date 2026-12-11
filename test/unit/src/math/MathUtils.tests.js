@@ -15,6 +15,75 @@ export default QUnit.module( 'Maths', () => {
 
 		} );
 
+		QUnit.test( 'generateUUID/random numbers', ( assert ) => {
+
+			// The reference builds the id from a table of byte strings. For the same four random numbers
+			// the library has to return exactly the same lowercase string, whatever the numbers are.
+
+			const table = [];
+			for ( let i = 0; i < 256; i ++ ) table[ i ] = ( i < 16 ? '0' : '' ) + i.toString( 16 );
+
+			function reference( d0, d1, d2, d3 ) {
+
+				return ( table[ d0 & 0xff ] + table[ d0 >> 8 & 0xff ] + table[ d0 >> 16 & 0xff ] + table[ d0 >> 24 & 0xff ] + '-' +
+					table[ d1 & 0xff ] + table[ d1 >> 8 & 0xff ] + '-' + table[ d1 >> 16 & 0x0f | 0x40 ] + table[ d1 >> 24 & 0xff ] + '-' +
+					table[ d2 & 0x3f | 0x80 ] + table[ d2 >> 8 & 0xff ] + '-' + table[ d2 >> 16 & 0xff ] + table[ d2 >> 24 & 0xff ] +
+					table[ d3 & 0xff ] + table[ d3 >> 8 & 0xff ] + table[ d3 >> 16 & 0xff ] + table[ d3 >> 24 & 0xff ] ).toLowerCase();
+
+			}
+
+			// the smallest and the largest numbers first, then a pseudo random sequence
+
+			const numbers = [ 0, 0, 0, 0, 1 - Number.EPSILON / 2, 1 - Number.EPSILON / 2, 1 - Number.EPSILON / 2, 1 - Number.EPSILON / 2, 0.5, 0.25, 0.125, 0.0625 ];
+			let state = 12345;
+
+			for ( let i = 0; i < 4000; i ++ ) {
+
+				state = ( state * 1664525 + 1013904223 ) >>> 0;
+				numbers.push( state / 4294967296 );
+
+			}
+
+			const random = Math.random;
+			let next = 0;
+			const consumed = [];
+
+			Math.random = () => {
+
+				consumed.push( numbers[ next ] );
+				return numbers[ next ++ ];
+
+			};
+
+			const ids = [];
+
+			try {
+
+				for ( let i = 0; i < numbers.length / 4; i ++ ) ids.push( MathUtils.generateUUID() );
+
+			} finally {
+
+				Math.random = random;
+
+			}
+
+			let different = 0;
+
+			for ( let i = 0; i < ids.length; i ++ ) {
+
+				const [ d0, d1, d2, d3 ] = consumed.slice( i * 4, i * 4 + 4 ).map( v => v * 0xffffffff | 0 );
+
+				if ( ids[ i ] !== reference( d0, d1, d2, d3 ) ) different ++;
+
+			}
+
+			assert.strictEqual( ids.length, 1003, 'every call takes four random numbers' );
+			assert.strictEqual( different, 0, 'same ids as the reference for the same random numbers' );
+			assert.strictEqual( ids[ 0 ], '00000000-0000-4000-8000-000000000000', 'smallest numbers' );
+			assert.strictEqual( ids[ 1 ], 'feffffff-feff-4fff-beff-fffffeffffff', 'largest numbers, 0xfffffffe is the largest value of a random number' );
+
+		} );
+
 		QUnit.test( 'clamp', ( assert ) => {
 
 			assert.strictEqual( MathUtils.clamp( 0.5, 0, 1 ), 0.5, 'Value already within limits' );
