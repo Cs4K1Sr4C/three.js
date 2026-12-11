@@ -13,6 +13,7 @@ import './addons/math/ColorSpaces.tests.js';
 import './addons/math/Octree.tests.js';
 import './addons/misc/GPUComputationRenderer.tests.js';
 import './addons/curves/NURBSCurve.tests.js';
+import './addons/objects/StaticGroup.tests.js';
 import './addons/objects/BVHMesh.tests.js';
 import './addons/loaders/FBXLoader.tests.js';
 import './addons/loaders/GLTFLoader.tests.js';
