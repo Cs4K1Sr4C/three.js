@@ -1,8 +1,13 @@
 import { Line } from '../../../../src/objects/Line.js';
+import { LineLoop } from '../../../../src/objects/LineLoop.js';
+import { LineSegments } from '../../../../src/objects/LineSegments.js';
 
 import { Object3D } from '../../../../src/core/Object3D.js';
+import { Raycaster } from '../../../../src/core/Raycaster.js';
 import { BufferGeometry } from '../../../../src/core/BufferGeometry.js';
-import { Float32BufferAttribute } from '../../../../src/core/BufferAttribute.js';
+import { BufferAttribute, Float32BufferAttribute, Int16BufferAttribute, Uint16BufferAttribute, Uint32BufferAttribute } from '../../../../src/core/BufferAttribute.js';
+import { InterleavedBuffer } from '../../../../src/core/InterleavedBuffer.js';
+import { InterleavedBufferAttribute } from '../../../../src/core/InterleavedBufferAttribute.js';
 import { Material } from '../../../../src/materials/Material.js';
 
 export default QUnit.module( 'Objects', () => {
@@ -82,6 +87,80 @@ export default QUnit.module( 'Objects', () => {
 			assert.notStrictEqual( copy.morphTargetInfluences, line.morphTargetInfluences, 'morphTargetInfluences are not shared' );
 			assert.deepEqual( copy.morphTargetDictionary, { target: 0 }, 'morphTargetDictionary is copied' );
 			assert.notStrictEqual( copy.morphTargetDictionary, line.morphTargetDictionary, 'morphTargetDictionary is not shared' );
+
+		} );
+
+		QUnit.test( 'raycast/attributes', ( assert ) => {
+
+			// Plain Float32 positions and plain indices are read straight from their arrays while a line is raycast,
+			// every other attribute type has to return exactly the same intersections.
+
+			const coordinates = [ - 1, 0, 0, 1, 0, 0, 1, 1, 0 ];
+
+			const positions = {
+
+				'Float32': () => new Float32BufferAttribute( coordinates, 3 ),
+				'Float32 normalized': () => new BufferAttribute( new Float32Array( coordinates ), 3, true ),
+				'Float32 with four components': () => new Float32BufferAttribute( coordinates.flatMap( ( v, i ) => i % 3 === 2 ? [ v, 1 ] : [ v ] ), 4 ),
+				'Float64': () => new BufferAttribute( new Float64Array( coordinates ), 3 ),
+				'Int16 normalized': () => new Int16BufferAttribute( coordinates.map( v => v * 32767 ), 3, true ),
+				'interleaved': () => new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( coordinates.flatMap( ( v, i ) => i % 3 === 0 ? [ 9, v ] : [ v ] ) ), 4 ), 3, 1 )
+
+			};
+
+			const indexTypes = {
+
+				'Uint32': () => new Uint32BufferAttribute( [ 0, 1, 2 ], 1 ),
+				'Uint16': () => new Uint16BufferAttribute( [ 0, 1, 2 ], 1 ),
+				'Uint8': () => new BufferAttribute( new Uint8Array( [ 0, 1, 2 ] ), 1 ),
+				'Int32': () => new BufferAttribute( new Int32Array( [ 0, 1, 2 ] ), 1 ),
+				'none': () => null
+
+			};
+
+			const raycaster = new Raycaster();
+			raycaster.params.Line.threshold = 0.5;
+			raycaster.ray.direction.set( 0, 0, - 1 );
+
+			function cast( Type, position, index, x, y, drawRange ) {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', position );
+				if ( index !== null ) geometry.setIndex( index );
+				if ( drawRange !== undefined ) geometry.setDrawRange( drawRange[ 0 ], drawRange[ 1 ] );
+
+				raycaster.ray.origin.set( x, y, 5 );
+
+				const intersections = [];
+				new Type( geometry ).raycast( raycaster, intersections );
+
+				return intersections.map( i => ( { distance: i.distance, point: i.point.toArray(), index: i.index } ) );
+
+			}
+
+			for ( const positionName in positions ) {
+
+				for ( const indexName in indexTypes ) {
+
+					const test = ( Type, x, y, drawRange ) => cast( Type, positions[ positionName ](), indexTypes[ indexName ](), x, y, drawRange );
+					const name = `${positionName} positions, ${indexName} index`;
+
+					// (0.25, 0.25) is near the first segment only, (0.9, 0.1) near both
+					assert.deepEqual( test( Line, 0.25, 0.25 ), [ { distance: 5, point: [ 0.25, 0, 0 ], index: 0 } ], `Line, first segment: ${name}` );
+					assert.deepEqual( test( Line, 0.9, 0.1 ).map( i => i.index ), [ 0, 1 ], `Line, both segments: ${name}` );
+					assert.deepEqual( test( Line, 0.9, 0.1, [ 1, 2 ] ).map( i => i.index ), [ 1 ], `Line, draw range of the second segment: ${name}` );
+					assert.deepEqual( test( Line, 0.9, 0.1, [ 0, 2 ] ).map( i => i.index ), [ 0 ], `Line, draw range of the first segment: ${name}` );
+
+					// a line segment pairs the vertices, the third vertex has no partner
+					assert.deepEqual( test( LineSegments, 0.9, 0.1 ).map( i => i.index ), [ 0 ], `LineSegments: ${name}` );
+
+					// a line loop closes the strip from the last vertex to the first one
+					assert.deepEqual( test( Line, 0.25, 0.75 ), [], `Line, the closing segment is missing: ${name}` );
+					assert.deepEqual( test( LineLoop, 0.25, 0.75 ).map( i => i.index ), [ 2 ], `LineLoop, closing segment: ${name}` );
+
+				}
+
+			}
 
 		} );
 
