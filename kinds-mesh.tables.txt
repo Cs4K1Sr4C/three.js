@@ -1,0 +1,15 @@
+K | dev ns per triangle ( rounds ) | branch ns per triangle ( rounds ) | branch / dev of every round
+1 | 44.4 47.4 42.5 | 27.1 27.1 27.3 | 0.61 0.57 0.64
+2 | 46.8 47.0 50.9 | 27.0 26.6 26.7 | 0.58 0.57 0.53
+3 | 52.9 61.8 56.9 | 26.8 26.9 26.8 | 0.51 0.44 0.47
+4 | 45.9 47.4 46.2 | 27.0 27.1 27.3 | 0.59 0.57 0.59
+5 | 123.8 122.3 118.0 | 26.5 27.1 26.7 | 0.21 0.22 0.23
+6 | 119.2 133.8 127.2 | 26.6 27.0 27.6 | 0.22 0.20 0.22
+7 | 128.7 121.8 121.3 | 26.7 27.1 26.8 | 0.21 0.22 0.22
+
+xychart-beta
+  title "Mesh.raycast(): ns per triangle after the accessors have seen K kinds of typed arrays"
+  x-axis "kinds of typed arrays seen before the call" [1, 2, 3, 4, 5, 6, 7]
+  y-axis "ns per triangle" 0 --> 140
+  line "dev" [44.4, 47.0, 56.9, 46.2, 122.3, 127.2, 121.8]
+  line "this PR" [27.1, 26.7, 26.8, 27.1, 26.7, 27.0, 26.8]

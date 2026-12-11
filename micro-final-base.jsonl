@@ -1,0 +1,98 @@
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":2019.3,"spread":0.217,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3602.54,"spread":0.084,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":1854.43,"spread":0.03,"n":16384}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3820.75,"spread":0.165,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":2178.77,"spread":0.065,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3787.14,"spread":0.024,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":1882.07,"spread":0.451,"n":16384}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3929.32,"spread":0.124,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":1780.3,"spread":0.108,"n":16384}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3892.67,"spread":0.088,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":2184.61,"spread":0.605,"n":4096}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3695.49,"spread":0.158,"n":8192}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"clean","nsPerCall":1854,"spread":0.035,"n":16384}
+{"key":"Mesh.raycast, box, 12 triangles, 2 hits","mode":"polluted","nsPerCall":3779.56,"spread":0.056,"n":8192}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":64.7,"spread":0.22,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":60.3,"spread":0.156,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":49.18,"spread":0.258,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":49.33,"spread":0.188,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":66.16,"spread":0.374,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":54.74,"spread":0.192,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":55,"spread":0.251,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":54.24,"spread":0.147,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":50.6,"spread":0.251,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":47.6,"spread":0.187,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":54.92,"spread":0.265,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":55.09,"spread":0.197,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"clean","nsPerCall":61.06,"spread":0.208,"n":524288}
+{"key":"Mesh.raycast, box, ray misses the bounding sphere","mode":"polluted","nsPerCall":53.11,"spread":0.134,"n":524288}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":112548.59,"spread":0.084,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":112126.52,"spread":0.067,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":109126.16,"spread":0.461,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":137044.63,"spread":0.634,"n":128}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":117217.68,"spread":0.254,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":119060.51,"spread":0.091,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":106781.79,"spread":0.05,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":121787.02,"spread":0.427,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":118973.52,"spread":0.248,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":111002.85,"spread":0.057,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":111923.17,"spread":0.118,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":112840.9,"spread":0.048,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"clean","nsPerCall":116533.36,"spread":0.115,"n":256}
+{"key":"InstancedMesh.raycast, 1000 boxes, 2 hits","mode":"polluted","nsPerCall":107081.79,"spread":0.108,"n":256}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":225.67,"spread":0.048,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":284.8,"spread":0.428,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":230.64,"spread":0.208,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":277.23,"spread":0.084,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":249.85,"spread":0.355,"n":65536}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":303.11,"spread":0.243,"n":65536}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":232.38,"spread":0.04,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":291.88,"spread":0.199,"n":65536}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":258.15,"spread":0.132,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":278.07,"spread":0.083,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":255.55,"spread":0.357,"n":65536}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":291.28,"spread":0.075,"n":131072}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"clean","nsPerCall":246.6,"spread":0.418,"n":65536}
+{"key":"Line.raycast, 2 points, 1 hit","mode":"polluted","nsPerCall":298.46,"spread":0.109,"n":131072}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":4914.67,"spread":0.328,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":8972.13,"spread":0.124,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":5652.47,"spread":0.2,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":8930.86,"spread":0.197,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":5920.25,"spread":0.213,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":10326.61,"spread":0.198,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":5208.44,"spread":0.235,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":8900.06,"spread":0.112,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":4931.1,"spread":0.358,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":9261.3,"spread":0.367,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":6267.41,"spread":0.627,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":9107.38,"spread":0.243,"n":2048}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":5074.38,"spread":0.342,"n":4096}
+{"key":"Line.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":8980.26,"spread":0.182,"n":2048}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":226.03,"spread":0.355,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":202.03,"spread":0.051,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":197.3,"spread":0.689,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":237.49,"spread":0.205,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":207.5,"spread":0.496,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":229.15,"spread":0.216,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":225.67,"spread":0.362,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":208.15,"spread":0.098,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":218.87,"spread":0.277,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":218.66,"spread":0.099,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":223.75,"spread":0.339,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":197.67,"spread":0.118,"n":131072}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"clean","nsPerCall":201.08,"spread":0.35,"n":65536}
+{"key":"Points.raycast, 1 point, 1 hit","mode":"polluted","nsPerCall":223.76,"spread":0.063,"n":131072}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1081.75,"spread":0.041,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3324.35,"spread":0.143,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1096.77,"spread":0.053,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3349.08,"spread":0.237,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1124.91,"spread":0.083,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3443.11,"spread":0.158,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1073.98,"spread":0.128,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3385.92,"spread":0.159,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1075.09,"spread":0.061,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3610.35,"spread":0.303,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1050.3,"spread":0.026,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3287.91,"spread":0.135,"n":8192}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"clean","nsPerCall":1089.2,"spread":0.019,"n":32768}
+{"key":"Points.raycast, 100 points, 1 hit","mode":"polluted","nsPerCall":3618.88,"spread":0.136,"n":8192}

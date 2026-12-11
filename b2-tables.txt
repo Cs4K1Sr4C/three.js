@@ -1,0 +1,50 @@
+### TABLE main
+                                                          | clean dev  clean PR        | poll. dev  poll. PR        | alloc dev  alloc PR
+Mesh.raycast(), indexed Uint32, Float32, 180k triangles   |   8.75 ms   4.84 ms   1.8x |   23.8 ms   4.85 ms   4.9x |  25.93 MB   4.81 KB
+Mesh.raycast(), indexed Uint16, Float32, 80k triangles    |   3.85 ms   2.24 ms   1.7x |   10.6 ms   2.14 ms   4.9x |  11.53 MB   4.60 KB
+Mesh.raycast(), non-indexed, Float32, 120k triangles      |   4.81 ms   3.13 ms   1.5x |   14.0 ms   3.05 ms   4.6x |  17.30 MB   4.60 KB
+Mesh.raycast(), two materials, 180k triangles             |   7.76 ms   4.85 ms   1.6x |   23.7 ms   4.80 ms   4.9x |  25.93 MB   4.81 KB
+Raycaster.intersectObject(), 800 triangles, one hit       |   45.6 us   24.9 us   1.8x |  118.7 us   24.1 us   4.9x |  117.8 KB   1.29 KB
+Line.raycast(), Float32, 200k points                      |   8.79 ms   7.68 ms   1.1x |   19.1 ms   7.72 ms   2.5x |  22.44 MB   3.23 MB
+Line.raycast(), indexed, 200k points                      |   9.93 ms   8.10 ms   1.2x |   22.3 ms   8.17 ms   2.7x |  25.64 MB   3.23 MB
+LineSegments.raycast(), 200k points                       |   4.92 ms   4.41 ms   1.1x |   9.69 ms   3.92 ms   2.5x |  11.22 MB   1.62 MB
+LineLoop.raycast(), 200k points                           |   10.2 ms   8.52 ms   1.2x |   20.2 ms   8.13 ms   2.5x |  22.44 MB   3.23 MB
+Points.raycast(), Float32, 500k points                    |   5.17 ms   4.94 ms   same |   19.6 ms   4.86 ms   4.0x |  24.01 MB   8.05 KB
+Points.raycast(), indexed, 500k points                    |   7.64 ms   5.32 ms   1.4x |   20.6 ms   5.49 ms   3.8x |  24.01 MB   8.24 KB
+Line.computeLineDistances(), Float32, 200k points         |   6.10 ms   1.46 ms   4.2x |   17.1 ms   1.41 ms    12x |  28.04 MB   1.60 MB
+LineSegments.computeLineDistances(), Float32, 200k points |   5.72 ms  967.9 us   5.9x |   11.1 ms  804.9 us    14x |  18.23 MB   1.60 MB
+MathUtils.generateUUID()                                  |  222.8 ns   78.8 ns   2.8x |  222.0 ns   76.9 ns   2.9x |     760 B     120 B
+
+### TABLE other
+                                                      | clean dev  clean PR        | poll. dev  poll. PR        | alloc dev  alloc PR
+Mesh.raycast(), Float64 positions, 180k triangles     |   8.43 ms   7.81 ms  noise |   26.6 ms   24.3 ms   1.1x |  25.93 MB  25.93 MB
+Mesh.raycast(), Int16 normalized positions            |   10.9 ms   9.92 ms  noise |   29.0 ms   24.7 ms  noise |  25.76 MB  25.76 MB
+Mesh.raycast(), Uint16 normalized, 80k triangles      |   6.06 ms   4.25 ms  noise |   12.7 ms   11.3 ms  noise |  11.48 MB  11.48 MB
+Mesh.raycast(), interleaved positions                 |   7.52 ms   7.17 ms  noise |   26.1 ms   23.1 ms   1.1x |  25.93 MB  25.93 MB
+Mesh.raycast(), non-indexed, Int16 normalized         |   5.66 ms   6.21 ms  noise |   14.8 ms   14.6 ms  noise |  17.18 MB  17.18 MB
+Mesh.raycast(), Float32 with a morph target           |   17.4 ms   16.4 ms  noise |   51.8 ms   48.5 ms   1.1x |  54.73 MB  54.73 MB
+Line.raycast(), Int16 normalized, 200k points         |   12.2 ms   12.4 ms  noise |   22.0 ms   22.0 ms  noise |  15.94 MB  15.94 MB
+Points.raycast(), Int16 normalized, 500k points       |   6.81 ms   6.81 ms  noise |   20.2 ms   19.6 ms  noise |  24.01 MB  24.01 MB
+Line.computeLineDistances(), Int16 normalized         |   7.19 ms   2.77 ms   2.6x |   19.3 ms   15.8 ms   1.2x |  28.04 MB  20.80 MB
+LineSegments.computeLineDistances(), Int16 normalized |   5.46 ms   1.54 ms   3.5x |   11.2 ms   7.77 ms   1.4x |  18.23 MB  11.20 MB
+
+### MERMAID time clean
+xychart-beta
+  title "Clean process: time of this PR as a percentage of dev ( lower is better )"
+  x-axis ["Mesh u32", "Mesh u16", "Mesh flat", "Mesh 2 mat", "hit path", "Line", "Line idx", "LineSeg", "LineLoop", "Points", "Points idx", "LD Line", "LD Seg", "UUID"]
+  y-axis "percent of dev" 0 --> 110
+  bar [55.3, 58.2, 65.0, 62.5, 54.6, 87.4, 81.6, 89.6, 83.2, 95.7, 69.6, 23.9, 16.9, 35.4]
+
+### MERMAID time polluted
+xychart-beta
+  title "Polluted process: time of this PR as a percentage of dev ( lower is better )"
+  x-axis ["Mesh u32", "Mesh u16", "Mesh flat", "Mesh 2 mat", "hit path", "Line", "Line idx", "LineSeg", "LineLoop", "Points", "Points idx", "LD Line", "LD Seg", "UUID"]
+  y-axis "percent of dev" 0 --> 110
+  bar [20.3, 20.3, 21.7, 20.2, 20.3, 40.3, 36.7, 40.4, 40.2, 24.8, 26.6, 8.3, 7.2, 34.6]
+
+### MERMAID bytes
+xychart-beta
+  title "Polluted process: memory allocated per call, this PR as a percentage of dev ( lower is better )"
+  x-axis ["Mesh u32", "Mesh u16", "Mesh flat", "Mesh 2 mat", "hit path", "Line", "Line idx", "LineSeg", "LineLoop", "Points", "Points idx", "LD Line", "LD Seg", "UUID"]
+  y-axis "percent of dev" 0 --> 110
+  bar [0.0, 0.0, 0.0, 0.0, 1.1, 14.4, 12.6, 14.4, 14.4, 0.0, 0.0, 5.7, 8.8, 15.8]

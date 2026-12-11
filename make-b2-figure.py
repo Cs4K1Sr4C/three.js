@@ -15,7 +15,7 @@ GROUPS = [
 		( 'Mesh.raycast(), indexed Uint16, 80k triangles', 'Mesh.raycast indexed u16 f32 80000 tris' ),
 		( 'Mesh.raycast(), non-indexed, 120k triangles', 'Mesh.raycast non-indexed f32 120000 tris' ),
 		( 'Mesh.raycast(), two materials, 180k triangles', 'Mesh.raycast indexed f32 two materials 180000 tris' ),
-		( 'Raycaster, 20 x 20 rays, every ray hits two triangles', 'Mesh.raycast 20x20 grid' ),
+		( 'Raycaster.intersectObject(), 800 triangles, one hit', 'Mesh.raycast 20x20 grid' ),
 		( 'Line.raycast(), 200k points', 'Line.raycast f32 200000 points' ),
 		( 'Line.raycast(), indexed, 200k points', 'Line.raycast indexed f32 200000 points' ),
 		( 'LineSegments.raycast(), 200k points', 'LineSegments.raycast f32 200000 points' ),
