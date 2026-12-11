@@ -616,6 +616,8 @@ class BatchedMesh extends Mesh {
 	 */
 	addInstance( geometryId ) {
 
+		this.validateGeometryId( geometryId );
+
 		const atCapacity = this._instanceInfo.length >= this.maxInstanceCount;
 
 		// ensure we're not over geometry
