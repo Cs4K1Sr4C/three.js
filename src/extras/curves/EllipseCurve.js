@@ -137,6 +137,9 @@ class EllipseCurve extends Curve {
 		const samePoints = Math.abs( deltaAngle ) < Number.EPSILON;
 
 		// ensures that deltaAngle is 0 .. 2 PI
+		// (many revolutions are removed at once, the loops would need long and add up rounding errors)
+		if ( deltaAngle > 100 || deltaAngle < - 100 ) deltaAngle %= twoPi;
+
 		while ( deltaAngle < 0 ) deltaAngle += twoPi;
 		while ( deltaAngle > twoPi ) deltaAngle -= twoPi;
 
