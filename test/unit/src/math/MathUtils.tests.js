@@ -128,6 +128,59 @@ export default QUnit.module( 'Maths', () => {
 
 		} );
 
+		QUnit.test( 'seededRandom', ( assert ) => {
+
+			// The reference is Mulberry32 with a 32 bit state.
+
+			function mulberry32( seed ) {
+
+				let a = seed | 0;
+
+				return function () {
+
+					a = a + 0x6D2B79F5 | 0;
+
+					let t = Math.imul( a ^ a >>> 15, 1 | a );
+					t = t + Math.imul( t ^ t >>> 7, 61 | t ) ^ t;
+
+					return ( ( t ^ t >>> 14 ) >>> 0 ) / 4294967296;
+
+				};
+
+			}
+
+			// The last seed puts the state three calls below 2^53. The state grows by 0x6D2B79F5 per call, so a sequence
+			// of 4.9 million values from a small seed passes through the same point.
+
+			const seeds = [ 0, 1, 1234567, - 7, 0x7fffffff, 0xffffffff, 1700000000000, 2 ** 53 - 3 * 0x6D2B79F5 ];
+
+			for ( const seed of seeds ) {
+
+				const next = mulberry32( seed );
+				let differences = 0;
+
+				for ( let i = 0; i < 16; i ++ ) {
+
+					const value = i === 0 ? MathUtils.seededRandom( seed ) : MathUtils.seededRandom();
+
+					if ( value !== next() ) differences ++;
+
+				}
+
+				assert.strictEqual( differences, 0, 'The first 16 values of seed ' + seed + ' equal those of Mulberry32' );
+
+			}
+
+			MathUtils.seededRandom( 42 );
+			const a = MathUtils.seededRandom();
+			MathUtils.seededRandom( 42 );
+			const b = MathUtils.seededRandom();
+
+			assert.strictEqual( a, b, 'The same seed gives the same sequence' );
+			assert.ok( a >= 0 && a < 1, 'A value is in [0, 1)' );
+
+		} );
+
 		QUnit.test( 'degToRad', ( assert ) => {
 
 			assert.strictEqual( MathUtils.degToRad( 0 ), 0, '0 degrees' );
