@@ -182,6 +182,30 @@ export default QUnit.module( 'Extras', () => {
 
 			} );
 
+			QUnit.test( 'getPoint with an end angle far from the start angle', ( assert ) => {
+
+				// The angle between start and end was wrapped by subtracting 2 PI in a loop. The rounding errors added up
+				// (1e9 gave another point than the angle 1e9 % 2 PI), 1e9 took 150 ms and Infinity never returned.
+				const twoPi = Math.PI * 2;
+
+				for ( const angle of [ 1e7, - 1e7, 1e8 ] ) {
+
+					const far = new EllipseCurve( 0, 0, 1, 1, 0, angle );
+					const wrapped = new EllipseCurve( 0, 0, 1, 1, 0, angle % twoPi );
+
+					for ( const t of [ 0.25, 0.5, 1 ] ) {
+
+						const a = far.getPoint( t );
+						const b = wrapped.getPoint( t );
+
+						assert.ok( Math.abs( a.x - b.x ) < 1e-9 && Math.abs( a.y - b.y ) < 1e-9, 'angle ' + angle + ', t ' + t + ': ( ' + a.x + ', ' + a.y + ' ) is ( ' + b.x + ', ' + b.y + ' )' );
+
+					}
+
+				}
+
+			} );
+
 			QUnit.test( 'getSpacedPoints', ( assert ) => {
 
 				const expectedPoints = [
