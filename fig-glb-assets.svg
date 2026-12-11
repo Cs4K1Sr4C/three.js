@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="640" viewBox="0 0 1180 640" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">GLTFExporter: export time of 37 real glb files, before and after</title>
+<desc id="d">Scatter: every dot is a file; the horizontal axis is the time of the export before the change, the vertical axis how many times as fast the export is after it.</desc>
+<rect width="1180" height="640" fill="#ffffff"/>
+<text x="24.0" y="36.0" font-size="22" fill="#191919" font-weight="600" text-anchor="start">GLTFExporter on 37 real glb files from examples/models/gltf</text>
+<text x="24.0" y="62.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">The files are loaded with GLTFLoader and exported again with { binary: true }; the textures are left out. Median of 5 exports, two processes per version.</text>
+<text x="24.0" y="82.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Every export is byte-identical to the one of the old code. Higher is faster; the dots have the name of the file on hover.</text>
+<line x1="90.0" y1="560.0" x2="1100.0" y2="560.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="564.0" font-size="12" fill="#595959" font-weight="400" text-anchor="end">0×</text>
+<line x1="90.0" y1="488.3" x2="1100.0" y2="488.3" stroke="#595959" stroke-width="1.5" stroke-dasharray="5 4"/>
+<text x="80.0" y="492.3" font-size="12" fill="#595959" font-weight="400" text-anchor="end">1×</text>
+<line x1="90.0" y1="416.7" x2="1100.0" y2="416.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="420.7" font-size="12" fill="#595959" font-weight="400" text-anchor="end">2×</text>
+<line x1="90.0" y1="345.0" x2="1100.0" y2="345.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="349.0" font-size="12" fill="#595959" font-weight="400" text-anchor="end">3×</text>
+<line x1="90.0" y1="273.3" x2="1100.0" y2="273.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="277.3" font-size="12" fill="#595959" font-weight="400" text-anchor="end">4×</text>
+<line x1="90.0" y1="201.7" x2="1100.0" y2="201.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="205.7" font-size="12" fill="#595959" font-weight="400" text-anchor="end">5×</text>
+<line x1="90.0" y1="130.0" x2="1100.0" y2="130.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="80.0" y="134.0" font-size="12" fill="#595959" font-weight="400" text-anchor="end">6×</text>
+<text x="1096.0" y="482.3" font-size="11" fill="#595959" font-weight="400" text-anchor="end">the same time as before</text>
+<line x1="90.0" y1="130.0" x2="90.0" y2="560.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="90.0" y="580.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">1 ms</text>
+<line x1="426.7" y1="130.0" x2="426.7" y2="560.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="426.7" y="580.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">10 ms</text>
+<line x1="763.3" y1="130.0" x2="763.3" y2="560.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="763.3" y="580.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">100 ms</text>
+<line x1="1100.0" y1="130.0" x2="1100.0" y2="560.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="1100.0" y="580.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">1000 ms</text>
+<text x="595.0" y="606.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">time of the export before the change ( median )</text>
+<line x1="90.0" y1="332.5" x2="1100.0" y2="332.5" stroke="#257de0" stroke-width="1.5" stroke-dasharray="2 4"/>
+<text x="1096.0" y="326.5" font-size="12" fill="#257de0" font-weight="600" text-anchor="end">geometric mean 3.17×</text>
+<circle cx="419.2" cy="425.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>AnisotropyBarnLamp: 9.50 ms before, 5.05 ms after, 1.88× ( 7,716 vertices, 0.39 MB )</title></circle>
+<circle cx="336.6" cy="395.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BoomBox: 5.40 ms before, 2.35 ms after, 2.30× ( 3,575 vertices, 0.20 MB )</title></circle>
+<circle cx="429.6" cy="235.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>DiffuseRoughnessParameterSweep: 10.2 ms before, 2.25 ms after, 4.53× ( 38,808 vertices, 0.06 MB )</title></circle>
+<circle cx="572.7" cy="436.1" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>DispersionTest: 27.1 ms before, 15.7 ms after, 1.73× ( 37,794 vertices, 1.30 MB )</title></circle>
+<circle cx="744.2" cy="221.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>DragonAttenuation: 87.8 ms before, 18.6 ms after, 4.73× ( 139,379 vertices, 5.55 MB )</title></circle>
+<circle cx="264.6" cy="244.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Flamingo: 3.30 ms before, 0.75 ms after, 4.40× ( 337 vertices, 0.07 MB )</title></circle>
+<circle cx="306.6" cy="273.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Horse: 4.40 ms before, 1.10 ms after, 4.00× ( 796 vertices, 0.17 MB )</title></circle>
+<circle cx="429.6" cy="142.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>IridescenceLamp: 10.2 ms before, 1.75 ms after, 5.83× ( 10,683 vertices, 0.44 MB )</title></circle>
+<circle cx="483.0" cy="240.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>IridescentDishWithOlives: 14.7 ms before, 3.30 ms after, 4.45× ( 14,864 vertices, 0.94 MB )</title></circle>
+<circle cx="827.9" cy="312.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>LittlestTokyo: 156 ms before, 45.0 ms after, 3.46× ( 193,125 vertices, 11.33 MB )</title></circle>
+<circle cx="685.8" cy="275.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Michelle: 58.8 ms before, 14.8 ms after, 3.98× ( 16,340 vertices, 2.97 MB )</title></circle>
+<circle cx="232.5" cy="180.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Parrot: 2.65 ms before, 0.50 ms after, 5.30× ( 497 vertices, 0.09 MB )</title></circle>
+<circle cx="710.0" cy="185.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>PrimaryIonDrive: 69.5 ms before, 13.3 ms after, 5.22× ( 91,798 vertices, 5.53 MB )</title></circle>
+<circle cx="671.3" cy="425.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ShaderBall: 53.3 ms before, 28.4 ms after, 1.88× ( 45,368 vertices, 1.37 MB )</title></circle>
+<circle cx="435.2" cy="349.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ShaderBall2: 10.6 ms before, 3.60 ms after, 2.94× ( 8,377 vertices, 0.61 MB )</title></circle>
+<circle cx="380.7" cy="327.5" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ShadowmappableMesh: 7.30 ms before, 2.25 ms after, 3.24× ( 11,612 vertices, 0.36 MB )</title></circle>
+<circle cx="546.2" cy="315.9" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>SheenChair: 22.6 ms before, 6.65 ms after, 3.41× ( 22,459 vertices, 1.09 MB )</title></circle>
+<circle cx="600.1" cy="438.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Soldier: 32.8 ms before, 19.4 ms after, 1.69× ( 7,434 vertices, 1.40 MB )</title></circle>
+<circle cx="237.9" cy="313.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Stork: 2.75 ms before, 0.80 ms after, 3.44× ( 358 vertices, 0.07 MB )</title></circle>
+<circle cx="736.3" cy="436.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>Xbot: 83.1 ms before, 48.1 ms after, 1.73× ( 28,374 vertices, 3.41 MB )</title></circle>
+<circle cx="548.8" cy="335.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>bath_day: 23.0 ms before, 7.35 ms after, 3.14× ( 21,813 vertices, 1.17 MB )</title></circle>
+<circle cx="158.7" cy="177.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>coffeeMug: 1.60 ms before, 0.30 ms after, 5.33× ( 939 vertices, 0.03 MB )</title></circle>
+<circle cx="224.0" cy="261.4" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>collision-world: 2.50 ms before, 0.60 ms after, 4.17× ( 2,478 vertices, 0.09 MB )</title></circle>
+<circle cx="243.1" cy="287.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>duck: 2.85 ms before, 0.75 ms after, 3.80× ( 2,277 vertices, 0.12 MB )</title></circle>
+<circle cx="770.0" cy="473.7" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>dungeon_warkarma: 105 ms before, 87.0 ms after, 1.20× ( 145,805 vertices, 5.59 MB )</title></circle>
+<circle cx="874.2" cy="308.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ferrari: 214 ms before, 60.9 ms after, 3.51× ( 337,834 vertices, 14.48 MB )</title></circle>
+<circle cx="454.5" cy="356.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>gears: 12.1 ms before, 4.25 ms after, 2.85× ( 23,426 vertices, 0.79 MB )</title></circle>
+<circle cx="221.0" cy="309.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>godrays_demo: 2.45 ms before, 0.70 ms after, 3.50× ( 2,075 vertices, 0.07 MB )</title></circle>
+<circle cx="610.3" cy="394.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>kira: 35.1 ms before, 15.2 ms after, 2.32× ( 55,486 vertices, 2.32 MB )</title></circle>
+<circle cx="886.9" cy="346.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>nemetona: 233 ms before, 78.1 ms after, 2.98× ( 349,197 vertices, 19.65 MB )</title></circle>
+<circle cx="459.3" cy="266.3" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>pool: 12.5 ms before, 3.05 ms after, 4.10× ( 13,501 vertices, 0.67 MB )</title></circle>
+<circle cx="541.9" cy="412.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>readyplayer.me: 22.0 ms before, 10.7 ms after, 2.06× ( 9,596 vertices, 0.80 MB )</title></circle>
+<circle cx="711.8" cy="363.2" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>rolex: 70.3 ms before, 25.6 ms after, 2.75× ( 96,356 vertices, 4.64 MB )</title></circle>
+<circle cx="655.9" cy="312.8" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>space_ship_hallway: 48.0 ms before, 13.9 ms after, 3.45× ( 70,210 vertices, 2.76 MB )</title></circle>
+<circle cx="561.8" cy="407.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>steampunk_camera: 25.2 ms before, 11.8 ms after, 2.13× ( 22,378 vertices, 1.15 MB )</title></circle>
+<circle cx="728.1" cy="253.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>tennyson-bust: 78.6 ms before, 18.4 ms after, 4.28× ( 88,964 vertices, 4.07 MB )</title></circle>
+<circle cx="840.9" cy="286.6" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>venice_mask: 170 ms before, 44.5 ms after, 3.81× ( 173,876 vertices, 11.35 MB )</title></circle>
+<text x="166.7" y="169.8" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">coffeeMug</text>
+<text x="437.6" y="134.3" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">IridescenceLamp</text>
+<text x="608.1" y="430.7" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Soldier</text>
+<text x="744.3" y="428.2" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">Xbot</text>
+<text x="778.0" y="465.7" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">dungeon_warkarma</text>
+<text x="835.9" y="304.4" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">LittlestTokyo</text>
+<text x="848.9" y="278.6" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">venice_mask</text>
+<text x="882.2" y="315.8" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">ferrari</text>
+<text x="894.9" y="338.3" font-size="11" fill="#595959" font-weight="400" text-anchor="start" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">nemetona</text>
+<text x="90.0" y="110.0" font-size="14" fill="#191919" font-weight="600" text-anchor="start">All 37 files together: 1.73 s before, 617 ms after ( 2.80× )</text>
+</svg>

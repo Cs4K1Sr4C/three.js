@@ -1,0 +1,11 @@
+S10a division instead of the reciprocal multiplication (x) -> caught (failed 1)
+S10b division instead of the reciprocal multiplication (y) -> caught (failed 1)
+S10c division instead of the reciprocal multiplication (z) -> caught (failed 1)
+S10d division instead of the reciprocal multiplication (w) -> caught (failed 1)
+restored LoaderUtils.js : True
+restored SkinnedMesh.js : True
+mutants: 4  unexpected: 0
+OK   S10a division instead of the reciprocal multiplication (x) => caught  [normalizeSkinWeights (20ms)]
+OK   S10b division instead of the reciprocal multiplication (y) => caught  [normalizeSkinWeights (20ms)]
+OK   S10c division instead of the reciprocal multiplication (z) => caught  [normalizeSkinWeights (24ms)]
+OK   S10d division instead of the reciprocal multiplication (w) => caught  [normalizeSkinWeights (18ms)]

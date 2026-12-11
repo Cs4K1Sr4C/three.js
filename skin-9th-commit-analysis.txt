@@ -1,0 +1,28 @@
+# analyze-rounds.py of skin-9th-commit.jsonl ( the code of the ninth commit, 8 rounds ) and skin-9th-commit-u8-131k.jsonl ( 16 rounds )
+## f32
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 1.18x, 1.15x, 8/8 | 1.02x, 1.01x, 6/8 | 8
+clean | 131072 | 1.20x, 1.22x, 8/8 | 1.00x, 1.00x, 4/8 | 8
+clean | 1048576 | 1.90x, 1.25x, 8/8 | 1.01x, 1.01x, 6/8 | 8
+polluted | 16384 | 24.07x, 23.21x, 8/8 | 0.99x, 0.99x, 4/8 | 8
+polluted | 131072 | 27.71x, 28.29x, 8/8 | 0.99x, 1.00x, 3/8 | 8
+polluted | 1048576 | 29.43x, 29.03x, 8/8 | 1.01x, 1.01x, 4/8 | 8
+## f32-degenerate
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 1.36x, 1.31x, 8/8 | 1.04x, 0.99x, 6/8 | 8
+clean | 131072 | 1.41x, 1.49x, 8/8 | 0.99x, 1.00x, 2/8 | 8
+clean | 1048576 | 2.17x, 1.45x, 8/8 | 0.99x, 1.00x, 2/8 | 8
+polluted | 16384 | 25.81x, 25.63x, 8/8 | 1.00x, 1.01x, 5/8 | 8
+polluted | 131072 | 29.33x, 31.40x, 8/8 | 0.98x, 0.99x, 2/8 | 8
+polluted | 1048576 | 31.96x, 32.09x, 8/8 | 0.99x, 1.01x, 3/8 | 8
+## u8
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 1.00x, 0.95x, 5/8 | 0.96x, 1.05x, 3/8 | 8
+clean | 131072 | 0.94x, 0.98x, 0/8 | 0.97x, 1.00x, 4/8 | 8
+clean | 1048576 | 0.99x, 1.00x, 2/8 | 1.00x, 1.00x, 6/8 | 8
+polluted | 16384 | 0.99x, 1.00x, 3/8 | 1.01x, 1.01x, 6/8 | 8
+polluted | 131072 | 1.01x, 1.00x, 4/8 | 1.00x, 1.00x, 3/8 | 8
+polluted | 1048576 | 0.99x, 1.00x, 3/8 | 1.01x, 1.00x, 5/8 | 8
+## u8, 131072 vertices, clean, 16 rounds
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 131072 | 0.96x, 0.98x, 2/16 | 0.98x, 1.00x, 4/16 | 16

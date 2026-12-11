@@ -1,0 +1,175 @@
+{
+ "totalMs": 1206.5,
+ "fns": [
+  [
+   "(idle) ((idle)):0",
+   683.52
+  ],
+  [
+   "(program) ((program)):0",
+   180.67
+  ],
+  [
+   "(garbage collector) ((garbage collector)):0",
+   73.28
+  ],
+  [
+   "enqueue (enqueue):0",
+   34.03
+  ],
+  [
+   "close (close):0",
+   27.77
+  ],
+  [
+   "GLTFBinaryExtension /examples/jsm/loaders/GLTFLoader.js:1926",
+   24.46
+  ],
+  [
+   "_invokeOne /examples/jsm/loaders/GLTFLoader.js:2942",
+   19.71
+  ],
+  [
+   "(anon) (native):24",
+   18.75
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3168",
+   13.11
+  ],
+  [
+   "_invokeAll /examples/jsm/loaders/GLTFLoader.js:2959",
+   10.95
+  ],
+  [
+   "parse /examples/jsm/loaders/GLTFLoader.js:439",
+   10.91
+  ],
+  [
+   "BufferAttribute /src/core/BufferAttribute.js:30",
+   8.71
+  ],
+  [
+   "Object3D /src/core/Object3D.js:72",
+   5.53
+  ],
+  [
+   "assignFinalMaterial /examples/jsm/loaders/GLTFLoader.js:3574",
+   4.33
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3969",
+   4.2
+  ],
+  [
+   "read (read):0",
+   3.44
+  ],
+  [
+   "get /examples/jsm/loaders/GLTFLoader.js:595",
+   3.42
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:4474",
+   3.02
+  ],
+  [
+   "fetch (fetch):0",
+   2.96
+  ],
+  [
+   "getDependency /examples/jsm/loaders/GLTFLoader.js:2986",
+   2.57
+  ],
+  [
+   "traverse /src/core/Object3D.js:1181",
+   2.35
+  ],
+  [
+   "readData /src/loaders/FileLoader.js:181",
+   2.3
+  ],
+  [
+   "_loadNodeShallow /examples/jsm/loaders/GLTFLoader.js:4420",
+   2.08
+  ],
+  [
+   "loadOnce (loadOnce):89",
+   1.68
+  ],
+  [
+   "loadNode /examples/jsm/loaders/GLTFLoader.js:4338",
+   1.61
+  ],
+  [
+   "_createGeometry /examples/jsm/loaders/DRACOLoader.js:298",
+   1.59
+  ],
+  [
+   "Mesh /src/objects/Mesh.js:78",
+   1.56
+  ],
+  [
+   "createUniqueName /examples/jsm/loaders/GLTFLoader.js:3838",
+   1.5
+  ]
+ ],
+ "files": [
+  [
+   "((idle))",
+   683.52
+  ],
+  [
+   "((program))",
+   180.67
+  ],
+  [
+   "/examples/jsm/loaders/GLTFLoader.js",
+   125.74
+  ],
+  [
+   "((garbage collector))",
+   73.28
+  ],
+  [
+   "(enqueue)",
+   34.03
+  ],
+  [
+   "(close)",
+   27.77
+  ],
+  [
+   "(native)",
+   19.4
+  ],
+  [
+   "/src/core/Object3D.js",
+   11.27
+  ],
+  [
+   "/src/core/BufferAttribute.js",
+   8.91
+  ],
+  [
+   "/examples/jsm/loaders/DRACOLoader.js",
+   5.16
+  ],
+  [
+   "/src/loaders/FileLoader.js",
+   4.16
+  ],
+  [
+   "(read)",
+   3.44
+  ],
+  [
+   "(fetch)",
+   2.96
+  ],
+  [
+   "/src/math/Matrix4.js",
+   2.16
+  ]
+ ]
+}

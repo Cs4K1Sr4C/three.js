@@ -1,0 +1,356 @@
+[
+ [
+  "M01 min/max: lowest clamp removed",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (184ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms)"
+ ],
+ [
+  "M02 min/max: start ignored",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (8ms)"
+ ],
+ [
+  "M03 min/max: end one element too far",
+  "caught",
+  "caught",
+  "binary container (27ms) ; Float32 attributes with 16 and 32 bit indices (205ms) ; index ranges of geometry groups (4ms) ; typed arrays with a byte offset (5ms) ; integer attributes: every value, normalized or not, 1 to 5 components (209ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (7ms) ; elements are padded to 4 bytes inside a vertex buffer view (16ms) ; values that are not finite, minimum and maximum (10ms) ; elements that an accessor of the attribute overrides are read through it (5ms) ; interleaved attributes (2ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (7ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (6ms) ; json output (5ms)"
+ ],
+ [
+  "M04 min/max: min uses Math.max",
+  "caught",
+  "caught",
+  "binary container (33ms) ; Float32 attributes with 16 and 32 bit indices (154ms) ; index ranges of geometry groups (4ms) ; typed arrays with a byte offset (5ms) ; integer attributes: every value, normalized or not, 1 to 5 components (159ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; elements are padded to 4 bytes inside a vertex buffer view (17ms) ; values that are not finite, minimum and maximum (9ms) ; elements that an accessor of the attribute overrides are read through it (2ms) ; interleaved attributes (3ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (5ms) ; json output (6ms)"
+ ],
+ [
+  "M05 min/max: max not stored",
+  "caught",
+  "caught",
+  "binary container (24ms) ; Float32 attributes with 16 and 32 bit indices (178ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (217ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; elements are padded to 4 bytes inside a vertex buffer view (15ms) ; values that are not finite, minimum and maximum (9ms) ; elements that an accessor of the attribute overrides are read through it (2ms) ; interleaved attributes (2ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (9ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (5ms) ; json output (6ms)"
+ ],
+ [
+  "M06 min/max: last component skipped",
+  "caught",
+  "caught",
+  "binary container (33ms) ; Float32 attributes with 16 and 32 bit indices (164ms) ; index ranges of geometry groups (8ms) ; typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (234ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (7ms) ; elements are padded to 4 bytes inside a vertex buffer view (13ms) ; values that are not finite, minimum and maximum (9ms) ; elements that an accessor of the attribute overrides are read through it (5ms) ; interleaved attributes (2ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (8ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (6ms) ; json output (4ms)"
+ ],
+ [
+  "M10 copy: byteOffset dropped (contiguous)",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (8ms)"
+ ],
+ [
+  "M11 copy: start dropped (contiguous)",
+  "caught",
+  "caught",
+  "index ranges of geometry groups (8ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms)"
+ ],
+ [
+  "M12 copy: one byte missing (contiguous)",
+  "caught",
+  "caught",
+  "binary container (29ms) ; Float32 attributes with 16 and 32 bit indices (190ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (5ms) ; integer attributes: every value, normalized or not, 1 to 5 components (201ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; elements are padded to 4 bytes inside a vertex buffer view (14ms) ; values that are not finite, minimum and maximum (5ms) ; elements that an accessor of the attribute overrides are read through it (2ms) ; interleaved attributes (3ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (3ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (5ms) ; json output (5ms)"
+ ],
+ [
+  "M13 copy: contiguous although stride is padded",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (207ms) ; elements are padded to 4 bytes inside a vertex buffer view (7ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (5ms) ; json output (5ms)"
+ ],
+ [
+  "M14 copy: contiguous although the lowest value needs a change",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (174ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (8ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (6ms)"
+ ],
+ [
+  "M15 copy 16 bit: stride in elements",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (184ms) ; elements are padded to 4 bytes inside a vertex buffer view (8ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (6ms)"
+ ],
+ [
+  "M16 copy 16 bit: lowest bits",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (245ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (7ms)"
+ ],
+ [
+  "M17 copy 8 bit: lowest bits",
+  "caught",
+  "caught",
+  "integer attributes: every value, normalized or not, 1 to 5 components (204ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (5ms)"
+ ],
+ [
+  "M18 copy 16 bit: lowest value not changed",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (215ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (7ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (6ms)"
+ ],
+ [
+  "M19 copy 8 bit: lowest value not changed",
+  "caught",
+  "caught",
+  "integer attributes: every value, normalized or not, 1 to 5 components (248ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (8ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (5ms)"
+ ],
+ [
+  "M20 copy 8 bit: element offset uses itemSize",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (215ms) ; elements are padded to 4 bytes inside a vertex buffer view (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms) ; json output (5ms)"
+ ],
+ [
+  "M21 copy 16 bit: byteOffset dropped",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (5ms)"
+ ],
+ [
+  "M22 copy 8 bit: byteOffset dropped",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (3ms)"
+ ],
+ [
+  "M23 copy 16 bit: start dropped",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (7ms)"
+ ],
+ [
+  "M24 copy 8 bit: start dropped",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (8ms)"
+ ],
+ [
+  "M25 copy: 16 and 8 bit branches swapped",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (1ms) ; integer attributes: every value, normalized or not, 1 to 5 components (1ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (5ms) ; elements are padded to 4 bytes inside a vertex buffer view (5ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (3ms) ; json output (8ms)"
+ ],
+ [
+  "M30 plain: getX not compared",
+  "caught",
+  "caught",
+  "elements that an accessor of the attribute overrides are read through it (5ms)"
+ ],
+ [
+  "M31 plain: getY not compared",
+  "caught",
+  "caught",
+  "elements that an accessor of the attribute overrides are read through it (6ms)"
+ ],
+ [
+  "M32 plain: getZ not compared",
+  "caught",
+  "caught",
+  "elements that an accessor of the attribute overrides are read through it (4ms)"
+ ],
+ [
+  "M33 plain: getW not compared",
+  "caught",
+  "caught",
+  "elements that an accessor of the attribute overrides are read through it (5ms)"
+ ],
+ [
+  "M34 plain: integer ranges not checked",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (8ms)"
+ ],
+ [
+  "M35 plain: negative start not checked",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (2ms)"
+ ],
+ [
+  "M36 plain: negative count not checked",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M37 plain: normalized types not restricted",
+  "caught",
+  "caught",
+  "normalized 32 bit integers: the lowest value is written as the next higher one (7ms)"
+ ],
+ [
+  "M38 plain: normalized restriction for 4 components dropped",
+  "caught",
+  "caught",
+  "normalized 32 bit integers: the lowest value is written as the next higher one (6ms)"
+ ],
+ [
+  "M39 plain: Int16 not in the list of normalized types (generic loops instead)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M40 lowest: Int8",
+  "caught",
+  "caught",
+  "integer attributes: every value, normalized or not, 1 to 5 components (159ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms)"
+ ],
+ [
+  "M41 lowest: Int16",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (6ms) ; integer attributes: every value, normalized or not, 1 to 5 components (255ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (6ms)"
+ ],
+ [
+  "M42 lowest: more than 4 components",
+  "caught",
+  "caught",
+  "integer attributes: every value, normalized or not, 1 to 5 components (219ms)"
+ ],
+ [
+  "M43 lowest: not normalized",
+  "caught",
+  "caught",
+  "integer attributes: every value, normalized or not, 1 to 5 components (207ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (8ms)"
+ ],
+ [
+  "M50 canCopy: range is not checked against the array",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (2ms)"
+ ],
+ [
+  "M51 canCopy: component type is not compared",
+  "caught",
+  "caught",
+  "a component type that is not the one of the array (3ms)"
+ ],
+ [
+  "M52 canCopy: range may be one element too long",
+  "caught",
+  "caught",
+  "ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (4ms)"
+ ],
+ [
+  "M53 canCopy: endianness not checked (little endian host)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M54 canCopy: Int16 mapped to the wrong component type (generic loops instead)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M60 bufferView: stride argument",
+  "caught",
+  "caught",
+  "typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (185ms) ; elements are padded to 4 bytes inside a vertex buffer view (7ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (6ms) ; json output (5ms)"
+ ],
+ [
+  "M61 bufferView: always the generic loops",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M70 GLB: total length",
+  "caught",
+  "caught",
+  "binary container (27ms) ; buffers that are ArrayBuffers, views or Blobs (10ms) ; an empty scene (5ms)"
+ ],
+ [
+  "M71 GLB: JSON padded with zeros",
+  "caught",
+  "caught",
+  "binary container (23ms) ; typed arrays with a byte offset (3ms) ; elements are padded to 4 bytes inside a vertex buffer view (5ms) ; values that are not finite, minimum and maximum (5ms) ; an accessor is not created for attributes without elements (5ms) ; buffers that are ArrayBuffers, views or Blobs (5ms) ; the JSON chunk is padded with spaces (5ms) ; elements that an accessor of the attribute overrides are read through it (6ms) ; interleaved attributes (5ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (5ms) ; a component type that is not the one of the array (7ms) ; an empty scene (12ms)"
+ ],
+ [
+  "M72 GLB: binary chunk type",
+  "caught",
+  "caught",
+  "binary container (26ms) ; buffers that are ArrayBuffers, views or Blobs (11ms)"
+ ],
+ [
+  "M73 GLB: JSON chunk type",
+  "caught",
+  "caught",
+  "binary container (28ms) ; buffers that are ArrayBuffers, views or Blobs (14ms)"
+ ],
+ [
+  "M74 GLB: view offset dropped",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (10ms)"
+ ],
+ [
+  "M75 GLB: binary chunk length not padded",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (8ms)"
+ ],
+ [
+  "M76 GLB: JSON chunk length not padded",
+  "caught",
+  "caught",
+  "binary container (23ms) ; buffers that are ArrayBuffers, views or Blobs (8ms) ; the JSON chunk is padded with spaces (2ms)"
+ ],
+ [
+  "M77 GLB: binary chunk length field",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (12ms)"
+ ],
+ [
+  "M78 GLB: buffers are not copied",
+  "caught",
+  "caught",
+  "binary container (26ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (85ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (8ms) ; elements are padded to 4 bytes inside a vertex buffer view (5ms) ; buffers that are ArrayBuffers, views or Blobs (11ms) ; elements that an accessor of the attribute overrides are read through it (7ms) ; interleaved attributes (1ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (8ms) ; a component type that is not the one of the array (1ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (5ms)"
+ ],
+ [
+  "M79 GLB: copy at the start of the chunk",
+  "caught",
+  "caught",
+  "binary container (31ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (3ms) ; normalized integers: the lowest value of a signed type is written as the next higher one (5ms) ; elements are padded to 4 bytes inside a vertex buffer view (5ms) ; values that are not finite, minimum and maximum (5ms) ; an accessor is not created for attributes without elements (11ms) ; buffers that are ArrayBuffers, views or Blobs (9ms) ; the JSON chunk is padded with spaces (6ms) ; elements that an accessor of the attribute overrides are read through it (5ms) ; interleaved attributes (5ms) ; ranges that are out of the array, negative or fractional, and accessors without a vertex buffer (5ms) ; a component type that is not the one of the array (5ms) ; normalized 32 bit integers: the lowest value is written as the next higher one (7ms)"
+ ],
+ [
+  "M80 buffers: others than ArrayBuffers are not detected",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (6ms)"
+ ],
+ [
+  "M81 buffers: views are sent to the fallback (Blob)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "M82 buffers: size of the views",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (11ms)"
+ ],
+ [
+  "M90 write: byteLength of the buffer is padded",
+  "caught",
+  "caught",
+  "buffers that are ArrayBuffers, views or Blobs (12ms)"
+ ],
+ [
+  "M91 write: the JSON mode writes a container",
+  "caught",
+  "caught",
+  "json output (5ms)"
+ ],
+ [
+  "M92 write: onDone is called in the promise (not observable by a test)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ]
+]

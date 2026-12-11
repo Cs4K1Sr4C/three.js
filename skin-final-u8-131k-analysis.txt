@@ -1,0 +1,3 @@
+# analyze-rounds.py of skin-final-u8-131k.jsonl ( the final code, 16 rounds, normalized Uint8 weights, 131072 vertices, clean process )
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 131072 | 1.03x, 1.00x, 10/16 | 1.01x, 1.00x, 10/16 | 16

@@ -1,0 +1,25 @@
+# analyze-rounds.py of micro-skin-real.jsonl ( the final code, 8 rounds ), one block per kind of weights; cand = the final code, orig = dev, orig2 = dev again ( the control )
+## f32
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 1.16x, 1.14x, 8/8 | 0.99x, 0.98x, 4/8 | 8
+clean | 131072 | 1.21x, 1.27x, 8/8 | 0.99x, 1.01x, 3/8 | 8
+clean | 1048576 | 1.85x, 1.25x, 8/8 | 0.99x, 1.01x, 2/8 | 8
+polluted | 16384 | 23.40x, 24.37x, 8/8 | 1.00x, 1.01x, 5/8 | 8
+polluted | 131072 | 27.30x, 27.83x, 8/8 | 1.01x, 1.00x, 4/8 | 8
+polluted | 1048576 | 28.18x, 27.74x, 8/8 | 1.01x, 0.99x, 4/8 | 8
+## f32-degenerate
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 1.32x, 1.31x, 8/8 | 1.02x, 1.02x, 6/8 | 8
+clean | 131072 | 1.44x, 1.52x, 8/8 | 1.02x, 1.03x, 7/8 | 8
+clean | 1048576 | 2.18x, 1.44x, 8/8 | 0.99x, 0.99x, 3/8 | 8
+polluted | 16384 | 25.19x, 24.94x, 8/8 | 1.00x, 1.00x, 6/8 | 8
+polluted | 131072 | 30.34x, 31.41x, 8/8 | 0.99x, 1.01x, 3/8 | 8
+polluted | 1048576 | 31.10x, 31.25x, 8/8 | 1.01x, 1.01x, 5/8 | 8
+## u8
+mode | N | cand/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 0.99x, 1.09x, 4/8 | 1.08x, 1.05x, 5/8 | 8
+clean | 131072 | 1.01x, 1.01x, 4/8 | 1.00x, 1.00x, 6/8 | 8
+clean | 1048576 | 0.99x, 0.99x, 2/8 | 1.01x, 1.00x, 4/8 | 8
+polluted | 16384 | 1.00x, 1.00x, 1/8 | 1.00x, 1.00x, 4/8 | 8
+polluted | 131072 | 1.01x, 1.00x, 6/8 | 1.01x, 1.01x, 4/8 | 8
+polluted | 1048576 | 1.01x, 1.01x, 5/8 | 1.00x, 1.01x, 5/8 | 8

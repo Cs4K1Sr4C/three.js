@@ -1,0 +1,15 @@
+Checks of AGENTS.md on the head of claude/draco-glb-round-21 (run-final-checks.sh)
+head: d8a166992a27e3cefc3f94a9392248dfff6f95ce
+
+core unit tests ( UnitTests.html ): {"passed":2355,"failed":6,"skipped":0,"todo":1,"total":2362}
+  failed tests ( the six Nodes > TSL tests that fail on dev too, on a software adapter ):
+    FAILED  Nodes > TSL > barriers > textureBarrier: a workgroup-mate's storage-texture write is visible after the barrier (0ms)
+    FAILED  Nodes > TSL > sinc() > sinc() starts and ends at zero over one full bounce period [webgpu] (0ms)
+    FAILED  Nodes > TSL > sinc() > sinc() starts and ends at zero over one full bounce period [webgl] (0ms)
+    FAILED  Nodes > TSL > orthonormalBasis() > orthonormalBasis() is orthonormal on both sides of the equator [webgpu] (0ms)
+    FAILED  Nodes > TSL > orthonormalBasis() > orthonormalBasis() is orthonormal on both sides of the equator [webgl] (0ms)
+    FAILED  Nodes > TSL > math library > mod(): integer truncated vs. float floored semantics diverge on negative operands [webgl] (0ms)
+addon unit tests ( UnitTestsAddons.html ): {"passed":247,"failed":0,"skipped":0,"todo":0,"total":247}
+npx eslint on the 7 changed files: no output
+exit codes: core exit 1, addons exit 0, eslint exit 0, build exit 0, treeshake exit 0
+git status after "git checkout -- build/": clean

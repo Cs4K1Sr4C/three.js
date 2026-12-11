@@ -1,0 +1,51 @@
+L01 prefix test removed -> caught (failed 1)
+L02 prefix test case sensitive -> caught (failed 1)
+L03 prefix test not anchored -> caught (failed 1)
+L04 comma search from the start (the prefix has no comma) -> SURVIVED (failed 0)
+L05 comma search starts behind a comma directly after the prefix -> caught (failed 1)
+L06 comma search starts inside the prefix (impossible to see) -> SURVIVED (failed 0)
+L07 comma required, but result inverted -> caught (failed 1)
+L08 comma not required -> caught (failed 1)
+L09a line feed not checked -> caught (failed 1)
+L09b carriage return not checked -> caught (failed 1)
+L09c line separator not checked -> caught (failed 1)
+L09d paragraph separator not checked -> caught (failed 1)
+L10a line feed test inverted -> caught (failed 1)
+L10b carriage return test inverted -> caught (failed 1)
+L10c line separator test inverted -> caught (failed 1)
+L10d paragraph separator test inverted -> caught (failed 1)
+L11a line feed: another character is searched -> caught (failed 1)
+L11b carriage return: another character is searched -> caught (failed 1)
+L11c line separator: another character is searched -> caught (failed 1)
+L11d paragraph separator: another character is searched -> caught (failed 1)
+L12 line feed searched from the end of the prefix (the prefix has none) -> SURVIVED (failed 0)
+L13 line feed only searched behind the first comma -> caught (failed 1)
+L14 vertical tab treated as a terminator (it is not one) -> caught (failed 1)
+L15 carriage return only searched before the first comma -> caught (failed 1)
+restored LoaderUtils.js : True
+restored SkinnedMesh.js : True
+mutants: 24  unexpected: 0
+OK   L01 prefix test removed => caught  [resolveURL (16ms)]
+OK   L02 prefix test case sensitive => caught  [resolveURL (9ms)]
+OK   L03 prefix test not anchored => caught  [resolveURL (9ms)]
+OK   L04 comma search from the start (the prefix has no comma) => SURVIVED
+OK   L05 comma search starts behind a comma directly after the prefix => caught  [resolveURL (12ms)]
+OK   L06 comma search starts inside the prefix (impossible to see) => SURVIVED
+OK   L07 comma required, but result inverted => caught  [resolveURL (15ms)]
+OK   L08 comma not required => caught  [resolveURL (12ms)]
+OK   L09a line feed not checked => caught  [resolveURL (9ms)]
+OK   L09b carriage return not checked => caught  [resolveURL (12ms)]
+OK   L09c line separator not checked => caught  [resolveURL (8ms)]
+OK   L09d paragraph separator not checked => caught  [resolveURL (12ms)]
+OK   L10a line feed test inverted => caught  [resolveURL (19ms)]
+OK   L10b carriage return test inverted => caught  [resolveURL (15ms)]
+OK   L10c line separator test inverted => caught  [resolveURL (15ms)]
+OK   L10d paragraph separator test inverted => caught  [resolveURL (18ms)]
+OK   L11a line feed: another character is searched => caught  [resolveURL (12ms)]
+OK   L11b carriage return: another character is searched => caught  [resolveURL (8ms)]
+OK   L11c line separator: another character is searched => caught  [resolveURL (8ms)]
+OK   L11d paragraph separator: another character is searched => caught  [resolveURL (15ms)]
+OK   L12 line feed searched from the end of the prefix (the prefix has none) => SURVIVED
+OK   L13 line feed only searched behind the first comma => caught  [resolveURL (9ms)]
+OK   L14 vertical tab treated as a terminator (it is not one) => caught  [resolveURL (9ms)]
+OK   L15 carriage return only searched before the first comma => caught  [resolveURL (8ms)]

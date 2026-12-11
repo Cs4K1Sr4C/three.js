@@ -1,0 +1,2 @@
+/tmp/claude-0/s/109114456749/scratchpad/work/r21/out/pe-base.json vs /tmp/claude-0/s/109114456749/scratchpad/work/r21/out/pe-base2.json: 47 equal, 0 different, 3 identical errors; assets with skinned meshes 8 ( 35 skinned meshes ); total vertices 2200552
+/tmp/claude-0/s/109114456749/scratchpad/work/r21/out/pe-base.json vs /tmp/claude-0/s/109114456749/scratchpad/work/r21/out/pe-cand.json: 47 equal, 0 different, 3 identical errors; assets with skinned meshes 8 ( 35 skinned meshes ); total vertices 2200552

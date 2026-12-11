@@ -1,0 +1,92 @@
+S01 guard: item size >= 3 instead of 4 -> caught (failed 1)
+S02 guard: item size not checked -> caught (failed 1)
+S03 guard: array type not checked -> caught (failed 1)
+S04 guard: isBufferAttribute not checked (interleaved) -> caught (failed 1)
+S05 abs of x missing -> caught (failed 1)
+S06 abs of y missing -> SURVIVED (failed 0)
+S07 abs of z missing -> caught (failed 1)
+S08 abs of w missing -> SURVIVED (failed 0)
+S09 w left out of the sum -> caught (failed 1)
+S10 division instead of the reciprocal multiplication -> SURVIVED (failed 0)
+S11 infinity test missing -> caught (failed 1)
+S12 infinity test with the wrong sign -> caught (failed 1)
+S13 reasonable value: x = 0 -> caught (failed 1)
+S14 reasonable value: y = 1 -> caught (failed 1)
+S15 reasonable value: z = 1 -> caught (failed 1)
+S16 reasonable value: w = 1 -> caught (failed 1)
+S17 reasonable value is not written (y) -> caught (failed 1)
+S18 y not scaled -> caught (failed 1)
+S19 z not scaled -> caught (failed 1)
+S20 w not scaled -> caught (failed 1)
+S21 x not scaled -> caught (failed 1)
+S22 last vertex skipped -> caught (failed 1)
+S23 the loop covers the whole array (a view of a larger buffer) -> SURVIVED (failed 0)
+S24 step 3 -> caught (failed 1)
+S25 count not multiplied by 4 (only the first quarter) -> caught (failed 1)
+S26 no return after the fast path (second pass over the data) -> caught (failed 1)
+S27 fast path never taken (original loop only) -> SURVIVED (failed 0)
+S28 normalized attributes excluded (Float32 normalize is the identity) -> SURVIVED (failed 0)
+L01 prefix test removed -> caught (failed 1)
+L02 prefix test case sensitive -> caught (failed 1)
+L03 prefix test not anchored -> caught (failed 1)
+L04 comma search from the start (the prefix has no comma) -> SURVIVED (failed 0)
+L05 comma search starts behind a comma directly after the prefix -> caught (failed 1)
+L06 comma search starts inside the prefix (impossible to see) -> SURVIVED (failed 0)
+L07 comma required, but result inverted -> caught (failed 1)
+L08 comma not required -> caught (failed 1)
+L09 line terminators not checked -> caught (failed 1)
+L10 line feed missing in the class -> caught (failed 1)
+L11 carriage return missing in the class -> caught (failed 1)
+L12 line separator missing in the class -> caught (failed 1)
+L13 paragraph separator missing in the class -> caught (failed 1)
+L14 terminator test inverted -> caught (failed 1)
+L15 vertical tab and form feed added to the class (not line terminators) -> SURVIVED (failed 0)
+L16 test only the part behind the comma -> caught (failed 1)
+restored LoaderUtils.js : True
+restored SkinnedMesh.js : True
+mutants: 44  unexpected: 5
+OK   S01 guard: item size >= 3 instead of 4 => caught  [normalizeSkinWeights (14ms)]
+OK   S02 guard: item size not checked => caught  [normalizeSkinWeights (21ms)]
+OK   S03 guard: array type not checked => caught  [normalizeSkinWeights (19ms)]
+OK   S04 guard: isBufferAttribute not checked (interleaved) => caught  [normalizeSkinWeights (22ms)]
+OK   S05 abs of x missing => caught  [normalizeSkinWeights (23ms)]
+DIFF S06 abs of y missing => SURVIVED
+OK   S07 abs of z missing => caught  [normalizeSkinWeights (20ms)]
+DIFF S08 abs of w missing => SURVIVED
+OK   S09 w left out of the sum => caught  [normalizeSkinWeights (133ms)]
+DIFF S10 division instead of the reciprocal multiplication => SURVIVED
+OK   S11 infinity test missing => caught  [normalizeSkinWeights (20ms)]
+OK   S12 infinity test with the wrong sign => caught  [normalizeSkinWeights (20ms)]
+OK   S13 reasonable value: x = 0 => caught  [normalizeSkinWeights (24ms)]
+OK   S14 reasonable value: y = 1 => caught  [normalizeSkinWeights (21ms)]
+OK   S15 reasonable value: z = 1 => caught  [normalizeSkinWeights (21ms)]
+OK   S16 reasonable value: w = 1 => caught  [normalizeSkinWeights (21ms)]
+OK   S17 reasonable value is not written (y) => caught  [normalizeSkinWeights (17ms)]
+OK   S18 y not scaled => caught  [normalizeSkinWeights (138ms)]
+OK   S19 z not scaled => caught  [normalizeSkinWeights (135ms)]
+OK   S20 w not scaled => caught  [normalizeSkinWeights (125ms)]
+OK   S21 x not scaled => caught  [normalizeSkinWeights (142ms)]
+OK   S22 last vertex skipped => caught  [normalizeSkinWeights (22ms)]
+DIFF S23 the loop covers the whole array (a view of a larger buffer) => SURVIVED
+OK   S24 step 3 => caught  [normalizeSkinWeights (18ms)]
+OK   S25 count not multiplied by 4 (only the first quarter) => caught  [normalizeSkinWeights (126ms)]
+OK   S26 no return after the fast path (second pass over the data) => caught  [normalizeSkinWeights (20ms)]
+OK   S27 fast path never taken (original loop only) => SURVIVED
+OK   S28 normalized attributes excluded (Float32 normalize is the identity) => SURVIVED
+OK   L01 prefix test removed => caught  [resolveURL (5ms)]
+OK   L02 prefix test case sensitive => caught  [resolveURL (7ms)]
+OK   L03 prefix test not anchored => caught  [resolveURL (6ms)]
+OK   L04 comma search from the start (the prefix has no comma) => SURVIVED
+OK   L05 comma search starts behind a comma directly after the prefix => caught  [resolveURL (5ms)]
+OK   L06 comma search starts inside the prefix (impossible to see) => SURVIVED
+OK   L07 comma required, but result inverted => caught  [resolveURL (11ms)]
+OK   L08 comma not required => caught  [resolveURL (6ms)]
+OK   L09 line terminators not checked => caught  [resolveURL (16ms)]
+OK   L10 line feed missing in the class => caught  [resolveURL (12ms)]
+OK   L11 carriage return missing in the class => caught  [resolveURL (9ms)]
+OK   L12 line separator missing in the class => caught  [resolveURL (9ms)]
+OK   L13 paragraph separator missing in the class => caught  [resolveURL (14ms)]
+OK   L14 terminator test inverted => caught  [resolveURL (22ms)]
+DIFF L15 vertical tab and form feed added to the class (not line terminators) => SURVIVED
+OK   L16 test only the part behind the comma => caught  [resolveURL (10ms)]
+done

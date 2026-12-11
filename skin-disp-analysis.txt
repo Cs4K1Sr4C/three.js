@@ -1,0 +1,10 @@
+# analyze-rounds.py of the four-way runs that decided the last commit: cand = the ninth commit, cand2 = the final code, orig2 = dev again
+## u8, 131072 vertices, clean: skin-disp-u8-131k.jsonl and skin-disp-u8-131k-rot2.jsonl pooled ( the rounds of the second file are numbered 17 to 32 )
+mode | N | cand/orig med, fast, wins | cand2/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 131072 | 0.97x, 0.98x, 10/32 | 1.02x, 1.01x, 18/32 | 1.00x, 1.00x, 17/32 | 32
+## u8, the other rows: skin-disp-u8-other.jsonl ( 8 rounds )
+mode | N | cand/orig med, fast, wins | cand2/orig med, fast, wins | orig2/orig med, fast, wins | rounds
+clean | 16384 | 0.88x, 0.96x, 1/8 | 0.88x, 0.99x, 3/8 | 0.87x, 1.02x, 3/8 | 8
+clean | 1048576 | 0.98x, 0.99x, 2/8 | 0.97x, 1.00x, 2/8 | 0.97x, 0.99x, 2/8 | 8
+polluted | 16384 | 1.00x, 1.01x, 5/8 | 0.99x, 0.99x, 4/8 | 0.98x, 0.99x, 2/8 | 8
+polluted | 1048576 | 1.00x, 0.99x, 4/8 | 1.01x, 1.00x, 5/8 | 1.00x, 1.00x, 3/8 | 8

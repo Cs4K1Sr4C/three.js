@@ -1,0 +1,175 @@
+{
+ "totalMs": 854.9,
+ "fns": [
+  [
+   "(idle) ((idle)):0",
+   619.46
+  ],
+  [
+   "(program) ((program)):0",
+   110.76
+  ],
+  [
+   "(garbage collector) ((garbage collector)):0",
+   41.37
+  ],
+  [
+   "enqueue (enqueue):0",
+   18.49
+  ],
+  [
+   "close (close):0",
+   16.88
+  ],
+  [
+   "GLTFBinaryExtension /examples/jsm/loaders/GLTFLoader.js:1926",
+   16.87
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3168",
+   6.44
+  ],
+  [
+   "fetch (fetch):0",
+   2.48
+  ],
+  [
+   "read (read):0",
+   2.25
+  ],
+  [
+   "parse /examples/jsm/loaders/GLTFLoader.js:439",
+   1.75
+  ],
+  [
+   "postMessage (postMessage):0",
+   1.66
+  ],
+  [
+   "(anon) (native):24",
+   1.63
+  ],
+  [
+   "ProgressEvent (ProgressEvent):0",
+   0.78
+  ],
+  [
+   "createUniqueName /examples/jsm/loaders/GLTFLoader.js:3838",
+   0.75
+  ],
+  [
+   "getDependency /examples/jsm/loaders/GLTFLoader.js:2986",
+   0.69
+  ],
+  [
+   "_invokeOne /examples/jsm/loaders/GLTFLoader.js:2942",
+   0.6
+  ],
+  [
+   "_invokeAll /examples/jsm/loaders/GLTFLoader.js:2959",
+   0.52
+  ],
+  [
+   "updateMatrix /src/core/Object3D.js:1244",
+   0.52
+  ],
+  [
+   "Loader /src/loaders/Loader.js:15",
+   0.52
+  ],
+  [
+   "load /src/loaders/FileLoader.js:78",
+   0.47
+  ],
+  [
+   "(anon) /src/loaders/FileLoader.js:144",
+   0.41
+  ],
+  [
+   "readData /src/loaders/FileLoader.js:181",
+   0.39
+  ],
+  [
+   "generateUUID /src/math/MathUtils.js:17",
+   0.38
+  ],
+  [
+   "GLTFLoader /examples/jsm/loaders/GLTFLoader.js:137",
+   0.38
+  ],
+  [
+   "loadTextureImage /examples/jsm/loaders/GLTFLoader.js:3347",
+   0.37
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3875",
+   0.35
+  ],
+  [
+   "loadOnce (loadOnce):89",
+   0.35
+  ],
+  [
+   "Request (Request):0",
+   0.35
+  ]
+ ],
+ "files": [
+  [
+   "((idle))",
+   619.46
+  ],
+  [
+   "((program))",
+   110.76
+  ],
+  [
+   "((garbage collector))",
+   41.37
+  ],
+  [
+   "/examples/jsm/loaders/GLTFLoader.js",
+   32.25
+  ],
+  [
+   "(enqueue)",
+   18.49
+  ],
+  [
+   "(close)",
+   16.88
+  ],
+  [
+   "(fetch)",
+   2.48
+  ],
+  [
+   "(read)",
+   2.25
+  ],
+  [
+   "(native)",
+   1.81
+  ],
+  [
+   "(postMessage)",
+   1.66
+  ],
+  [
+   "/src/loaders/FileLoader.js",
+   1.44
+  ],
+  [
+   "/src/core/Object3D.js",
+   1.03
+  ],
+  [
+   "(ProgressEvent)",
+   0.78
+  ],
+  [
+   "/src/loaders/Loader.js",
+   0.52
+  ]
+ ]
+}

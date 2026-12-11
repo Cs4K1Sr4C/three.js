@@ -1,0 +1,206 @@
+[
+ [
+  "S01 guard: item size >= 3 instead of 4",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S02 guard: item size not checked",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (11ms)"
+ ],
+ [
+  "S03 guard: array type not checked",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (12ms)"
+ ],
+ [
+  "S04 guard: isBufferAttribute not checked (interleaved)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S05 abs of x missing",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S06 abs of y missing",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S07 abs of z missing",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S08 abs of w missing",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S09 w left out of the sum",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (97ms)"
+ ],
+ [
+  "S10a division instead of the reciprocal multiplication (x)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S10b division instead of the reciprocal multiplication (y)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S10c division instead of the reciprocal multiplication (z)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (12ms)"
+ ],
+ [
+  "S10d division instead of the reciprocal multiplication (w)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S11 infinity test missing",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (18ms)"
+ ],
+ [
+  "S12 infinity test with the wrong sign",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (15ms)"
+ ],
+ [
+  "S13 reasonable value: x = 0",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S14 reasonable value: y = 1",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (15ms)"
+ ],
+ [
+  "S15 reasonable value: z = 1",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (16ms)"
+ ],
+ [
+  "S16 reasonable value: w = 1",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S17 reasonable value is not written (y)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S18 y not scaled",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (93ms)"
+ ],
+ [
+  "S19 z not scaled",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (102ms)"
+ ],
+ [
+  "S20 w not scaled",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (104ms)"
+ ],
+ [
+  "S21 x not scaled",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (100ms)"
+ ],
+ [
+  "S22 last vertex skipped",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S23 the loop covers the whole array (a view of a larger buffer)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S24 step 3",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (17ms)"
+ ],
+ [
+  "S25 count not multiplied by 4 (only the first quarter)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (93ms)"
+ ],
+ [
+  "S26 the generic loop runs after the fast path as well (second pass over the data)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S27 fast path never taken (original loop only)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "S28 normalized attributes excluded (Float32 normalize is the identity)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "S29 the function gets the length of the array instead of the count (a view of a larger buffer)",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (14ms)"
+ ],
+ [
+  "S30 the last vertex is left out through the count that the function gets",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (13ms)"
+ ],
+ [
+  "S31 the other kinds of weights go to the Float32 function",
+  "caught",
+  "caught",
+  "normalizeSkinWeights (12ms)"
+ ]
+]

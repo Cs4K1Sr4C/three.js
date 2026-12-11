@@ -1,0 +1,14 @@
+CarbonFrameBike                    total   1582 ms   wasm  78.9 %   worker js   8.7 %   harness   4.0 %   gc   4.1 %   native   2.6 %   rest   1.7 %   wasm / ( wasm + worker js ) 90.1 %
+IridescentDishWithOlives           total    246 ms   wasm  61.1 %   worker js   5.1 %   harness   2.6 %   gc  13.5 %   native   9.0 %   rest   8.7 %   wasm / ( wasm + worker js ) 92.3 %
+LittlestTokyo                      total   2097 ms   wasm  87.8 %   worker js   4.3 %   harness   2.6 %   gc   2.3 %   native   1.7 %   rest   1.2 %   wasm / ( wasm + worker js ) 95.3 %
+ShaderBall2                        total    262 ms   wasm  62.7 %   worker js   3.9 %   harness   2.3 %   gc  12.1 %   native   8.6 %   rest  10.4 %   wasm / ( wasm + worker js ) 94.1 %
+bath_day                           total    255 ms   wasm  61.9 %   worker js   7.9 %   harness   2.2 %   gc  13.1 %   native   7.0 %   rest   7.9 %   wasm / ( wasm + worker js ) 88.6 %
+duck                               total    126 ms   wasm  27.3 %   worker js   7.3 %   harness   2.8 %   gc  26.6 %   native  15.2 %   rest  20.8 %   wasm / ( wasm + worker js ) 79.0 %
+ferrari                            total   2536 ms   wasm  85.1 %   worker js   5.1 %   harness   4.1 %   gc   2.5 %   native   1.9 %   rest   1.4 %   wasm / ( wasm + worker js ) 94.4 %
+gears                              total    204 ms   wasm  52.9 %   worker js   7.3 %   harness   4.2 %   gc  14.4 %   native  11.1 %   rest  10.1 %   wasm / ( wasm + worker js ) 87.8 %
+kira                               total    553 ms   wasm  70.9 %   worker js   7.2 %   harness   5.1 %   gc   8.0 %   native   4.2 %   rest   4.6 %   wasm / ( wasm + worker js ) 90.7 %
+nemetona                           total   4687 ms   wasm  88.1 %   worker js   5.9 %   harness   3.1 %   gc   0.8 %   native   1.3 %   rest   0.8 %   wasm / ( wasm + worker js ) 93.7 %
+pool                               total    201 ms   wasm  59.5 %   worker js   6.8 %   harness   2.7 %   gc  13.6 %   native   6.7 %   rest  10.7 %   wasm / ( wasm + worker js ) 89.8 %
+rolex                              total   1078 ms   wasm  82.0 %   worker js   4.7 %   harness   3.6 %   gc   3.8 %   native   3.2 %   rest   2.7 %   wasm / ( wasm + worker js ) 94.6 %
+tennyson-bust                      total    804 ms   wasm  79.4 %   worker js   7.7 %   harness   3.9 %   gc   3.9 %   native   1.9 %   rest   3.2 %   wasm / ( wasm + worker js ) 91.1 %
+venice_mask                        total   2366 ms   wasm  86.3 %   worker js   6.2 %   harness   3.1 %   gc   1.5 %   native   1.9 %   rest   1.0 %   wasm / ( wasm + worker js ) 93.3 %

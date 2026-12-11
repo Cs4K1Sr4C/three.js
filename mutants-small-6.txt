@@ -1,0 +1,72 @@
+S01 guard: item size >= 3 instead of 4 -> caught (failed 1)
+S02 guard: item size not checked -> caught (failed 1)
+S03 guard: array type not checked -> caught (failed 1)
+S04 guard: isBufferAttribute not checked (interleaved) -> caught (failed 1)
+S05 abs of x missing -> caught (failed 1)
+S06 abs of y missing -> caught (failed 1)
+S07 abs of z missing -> caught (failed 1)
+S08 abs of w missing -> caught (failed 1)
+S09 w left out of the sum -> caught (failed 1)
+S10a division instead of the reciprocal multiplication (x) -> caught (failed 1)
+S10b division instead of the reciprocal multiplication (y) -> caught (failed 1)
+S10c division instead of the reciprocal multiplication (z) -> caught (failed 1)
+S10d division instead of the reciprocal multiplication (w) -> caught (failed 1)
+S11 infinity test missing -> caught (failed 1)
+S12 infinity test with the wrong sign -> caught (failed 1)
+S13 reasonable value: x = 0 -> caught (failed 1)
+S14 reasonable value: y = 1 -> caught (failed 1)
+S15 reasonable value: z = 1 -> caught (failed 1)
+S16 reasonable value: w = 1 -> caught (failed 1)
+S17 reasonable value is not written (y) -> caught (failed 1)
+S18 y not scaled -> caught (failed 1)
+S19 z not scaled -> caught (failed 1)
+S20 w not scaled -> caught (failed 1)
+S21 x not scaled -> caught (failed 1)
+S22 last vertex skipped -> caught (failed 1)
+S23 the loop covers the whole array (a view of a larger buffer) -> caught (failed 1)
+S24 step 3 -> caught (failed 1)
+S25 count not multiplied by 4 (only the first quarter) -> caught (failed 1)
+S26 the generic loop runs after the fast path as well (second pass over the data) -> caught (failed 1)
+S27 fast path never taken (original loop only) -> SURVIVED (failed 0)
+S28 normalized attributes excluded (Float32 normalize is the identity) -> SURVIVED (failed 0)
+S29 the function gets the length of the array instead of the count (a view of a larger buffer) -> caught (failed 1)
+S30 the last vertex is left out through the count that the function gets -> caught (failed 1)
+S31 the other kinds of weights go to the Float32 function -> caught (failed 1)
+restored LoaderUtils.js : True
+restored SkinnedMesh.js : True
+mutants: 34  unexpected: 0
+OK   S01 guard: item size >= 3 instead of 4 => caught  [normalizeSkinWeights (13ms)]
+OK   S02 guard: item size not checked => caught  [normalizeSkinWeights (11ms)]
+OK   S03 guard: array type not checked => caught  [normalizeSkinWeights (12ms)]
+OK   S04 guard: isBufferAttribute not checked (interleaved) => caught  [normalizeSkinWeights (13ms)]
+OK   S05 abs of x missing => caught  [normalizeSkinWeights (14ms)]
+OK   S06 abs of y missing => caught  [normalizeSkinWeights (14ms)]
+OK   S07 abs of z missing => caught  [normalizeSkinWeights (14ms)]
+OK   S08 abs of w missing => caught  [normalizeSkinWeights (13ms)]
+OK   S09 w left out of the sum => caught  [normalizeSkinWeights (97ms)]
+OK   S10a division instead of the reciprocal multiplication (x) => caught  [normalizeSkinWeights (13ms)]
+OK   S10b division instead of the reciprocal multiplication (y) => caught  [normalizeSkinWeights (13ms)]
+OK   S10c division instead of the reciprocal multiplication (z) => caught  [normalizeSkinWeights (12ms)]
+OK   S10d division instead of the reciprocal multiplication (w) => caught  [normalizeSkinWeights (13ms)]
+OK   S11 infinity test missing => caught  [normalizeSkinWeights (18ms)]
+OK   S12 infinity test with the wrong sign => caught  [normalizeSkinWeights (15ms)]
+OK   S13 reasonable value: x = 0 => caught  [normalizeSkinWeights (13ms)]
+OK   S14 reasonable value: y = 1 => caught  [normalizeSkinWeights (15ms)]
+OK   S15 reasonable value: z = 1 => caught  [normalizeSkinWeights (16ms)]
+OK   S16 reasonable value: w = 1 => caught  [normalizeSkinWeights (14ms)]
+OK   S17 reasonable value is not written (y) => caught  [normalizeSkinWeights (13ms)]
+OK   S18 y not scaled => caught  [normalizeSkinWeights (93ms)]
+OK   S19 z not scaled => caught  [normalizeSkinWeights (102ms)]
+OK   S20 w not scaled => caught  [normalizeSkinWeights (104ms)]
+OK   S21 x not scaled => caught  [normalizeSkinWeights (100ms)]
+OK   S22 last vertex skipped => caught  [normalizeSkinWeights (13ms)]
+OK   S23 the loop covers the whole array (a view of a larger buffer) => caught  [normalizeSkinWeights (13ms)]
+OK   S24 step 3 => caught  [normalizeSkinWeights (17ms)]
+OK   S25 count not multiplied by 4 (only the first quarter) => caught  [normalizeSkinWeights (93ms)]
+OK   S26 the generic loop runs after the fast path as well (second pass over the data) => caught  [normalizeSkinWeights (14ms)]
+OK   S27 fast path never taken (original loop only) => SURVIVED
+OK   S28 normalized attributes excluded (Float32 normalize is the identity) => SURVIVED
+OK   S29 the function gets the length of the array instead of the count (a view of a larger buffer) => caught  [normalizeSkinWeights (14ms)]
+OK   S30 the last vertex is left out through the count that the function gets => caught  [normalizeSkinWeights (13ms)]
+OK   S31 the other kinds of weights go to the Float32 function => caught  [normalizeSkinWeights (12ms)]
+exit 0

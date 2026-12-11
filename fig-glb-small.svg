@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="620" viewBox="0 0 1180 620" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">SkinnedMesh.normalizeSkinWeights() and LoaderUtils.resolveURL(), before and after</title>
+<desc id="d">Left: nanoseconds per vertex of normalizeSkinWeights for Float32 weights, clean and polluted process. Right: time of resolveURL for a data URI of growing size: the old expression, one character class expression, and the indexOf calls of the pull request.</desc>
+<rect width="1180" height="620" fill="#ffffff"/>
+<text x="24.0" y="36.0" font-size="22" fill="#191919" font-weight="600" text-anchor="start">Two loader paths: skin weights and data URIs</text>
+<text x="24.0" y="62.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Node 22 ( V8 ), one process per measurement, median of 8 ( skin weights ) and 5 to 6 ( data URIs ) alternating rounds. Both axes are logarithmic.</text>
+<text x="24.0" y="84.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">The old code is grey, the new code blue. Dashed: the clean process ( left ) and the expression with a character class that is not used ( right ).</text>
+<text x="24.0" y="106.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Polluted process: it has also used attributes of other typed array types, which makes the accessors megamorphic. Clean process: Float32 only.</text>
+<text x="120.0" y="140.0" font-size="14" fill="#191919" font-weight="600" text-anchor="start">normalizeSkinWeights(), Float32 weights: nanoseconds per vertex</text>
+<line x1="150.0" y1="480.0" x2="570.0" y2="480.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="142.0" y="484.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1</text>
+<line x1="150.0" y1="373.3" x2="570.0" y2="373.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="142.0" y="377.3" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10</text>
+<line x1="150.0" y1="266.7" x2="570.0" y2="266.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="142.0" y="270.7" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100</text>
+<line x1="150.0" y1="160.0" x2="570.0" y2="160.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="142.0" y="164.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1000</text>
+<text x="170.0" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">16,384</text>
+<text x="315.0" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">131,072</text>
+<text x="460.0" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1,048,576</text>
+<text x="360.0" y="562.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">vertices</text>
+<polyline points="170.0,380.1 315.0,384.5 460.0,366.1" fill="none" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="170.0" cy="380.1" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, clean, 16,384 vertices: 8.6 ns per vertex</title></circle>
+<circle cx="315.0" cy="384.5" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, clean, 131,072 vertices: 7.9 ns per vertex</title></circle>
+<circle cx="460.0" cy="366.1" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, clean, 1,048,576 vertices: 11.7 ns per vertex</title></circle>
+<polyline points="170.0,241.0 315.0,240.2 460.0,240.0" fill="none" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="170.0" cy="241.0" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, polluted, 16,384 vertices: 174.2 ns per vertex</title></circle>
+<circle cx="315.0" cy="240.2" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, polluted, 131,072 vertices: 177.0 ns per vertex</title></circle>
+<circle cx="460.0" cy="240.0" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, polluted, 1,048,576 vertices: 178.0 ns per vertex</title></circle>
+<polyline points="170.0,386.9 315.0,393.1 460.0,394.7" fill="none" stroke="#5b9fe8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="170.0" cy="386.9" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>new, clean, 16,384 vertices: 7.5 ns per vertex</title></circle>
+<circle cx="315.0" cy="393.1" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>new, clean, 131,072 vertices: 6.5 ns per vertex</title></circle>
+<circle cx="460.0" cy="394.7" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>new, clean, 1,048,576 vertices: 6.3 ns per vertex</title></circle>
+<polyline points="170.0,387.0 315.0,393.4 460.0,394.6" fill="none" stroke="#1f6fc9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="170.0" cy="387.0" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, polluted, 16,384 vertices: 7.4 ns per vertex</title></circle>
+<circle cx="315.0" cy="393.4" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, polluted, 131,072 vertices: 6.5 ns per vertex</title></circle>
+<circle cx="460.0" cy="394.6" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, polluted, 1,048,576 vertices: 6.3 ns per vertex</title></circle>
+<text x="470.0" y="244.0" font-size="11" fill="#595959" font-weight="400" text-anchor="start">old, polluted</text>
+<text x="470.0" y="370.1" font-size="11" fill="#595959" font-weight="400" text-anchor="start">old, clean</text>
+<text x="470.0" y="398.6" font-size="11" fill="#595959" font-weight="400" text-anchor="start">new, polluted</text>
+<text x="470.0" y="413.6" font-size="11" fill="#595959" font-weight="400" text-anchor="start">new, clean</text>
+<text x="142.0" y="520.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">old ÷ new, polluted</text>
+<text x="170.0" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">23.4×</text>
+<text x="315.0" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">27.3×</text>
+<text x="460.0" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">28.2×</text>
+<text x="142.0" y="536.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">old ÷ new, clean</text>
+<text x="170.0" y="536.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">1.16×</text>
+<text x="315.0" y="536.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">1.21×</text>
+<text x="460.0" y="536.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">1.85×</text>
+<text x="660.0" y="140.0" font-size="14" fill="#191919" font-weight="600" text-anchor="start">resolveURL() of a data URI: time of one call</text>
+<line x1="700.0" y1="480.0" x2="1100.0" y2="480.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="484.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 µs</text>
+<line x1="700.0" y1="426.7" x2="1100.0" y2="426.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="430.7" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 µs</text>
+<line x1="700.0" y1="373.3" x2="1100.0" y2="373.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="377.3" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 µs</text>
+<line x1="700.0" y1="320.0" x2="1100.0" y2="320.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="324.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="700.0" y1="266.7" x2="1100.0" y2="266.7" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="270.7" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="700.0" y1="213.3" x2="1100.0" y2="213.3" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="217.3" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 ms</text>
+<line x1="700.0" y1="160.0" x2="1100.0" y2="160.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="692.0" y="164.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 s</text>
+<text x="720.0" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1 KB</text>
+<text x="840.4" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100 KB</text>
+<text x="901.2" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1 MB</text>
+<text x="973.8" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">16 MB</text>
+<text x="1010.0" y="500.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">64 MB</text>
+<text x="692.0" y="520.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">old ÷ new</text>
+<text x="720.0" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">2.04×</text>
+<text x="840.4" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">17.6×</text>
+<text x="901.2" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">29.2×</text>
+<text x="973.8" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">18.4×</text>
+<text x="1010.0" y="520.0" font-size="11" fill="#191919" font-weight="600" text-anchor="middle">17.8×</text>
+<text x="900.0" y="562.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">size of the data URI ( base64 payload )</text>
+<polyline points="720.0,412.0 840.4,347.0 901.2,294.4 973.8,230.8 1010.0,197.2" fill="none" stroke="#8c8c8c" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="720.0" cy="412.0" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, 1,024 bytes: 18.8 µs</title></circle>
+<circle cx="840.4" cy="347.0" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, 102,400 bytes: 311.8 µs</title></circle>
+<circle cx="901.2" cy="294.4" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, 1,048,576 bytes: 3.01 ms</title></circle>
+<circle cx="973.8" cy="230.8" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, 16,777,216 bytes: 47.0 ms</title></circle>
+<circle cx="1010.0" cy="197.2" r="4" fill="#8c8c8c" stroke="#ffffff" stroke-width="2"><title>old, 67,108,864 bytes: 201 ms</title></circle>
+<polyline points="720.0,419.0 840.4,375.9 901.2,323.4 973.8,259.4 1010.0,224.8" fill="none" stroke="#5b9fe8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="5 4"/>
+<circle cx="720.0" cy="419.0" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>one character class, 1,024 bytes: 13.9 µs</title></circle>
+<circle cx="840.4" cy="375.9" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>one character class, 102,400 bytes: 89.3 µs</title></circle>
+<circle cx="901.2" cy="323.4" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>one character class, 1,048,576 bytes: 863.6 µs</title></circle>
+<circle cx="973.8" cy="259.4" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>one character class, 16,777,216 bytes: 13.7 ms</title></circle>
+<circle cx="1010.0" cy="224.8" r="4" fill="#5b9fe8" stroke="#ffffff" stroke-width="2"><title>one character class, 67,108,864 bytes: 61.0 ms</title></circle>
+<polyline points="720.0,428.6 840.4,413.4 901.2,372.6 973.8,298.3 1010.0,263.9" fill="none" stroke="#1f6fc9" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="720.0" cy="428.6" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, 1,024 bytes: 9.20 µs</title></circle>
+<circle cx="840.4" cy="413.4" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, 102,400 bytes: 17.7 µs</title></circle>
+<circle cx="901.2" cy="372.6" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, 1,048,576 bytes: 103.2 µs</title></circle>
+<circle cx="973.8" cy="298.3" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, 16,777,216 bytes: 2.56 ms</title></circle>
+<circle cx="1010.0" cy="263.9" r="4" fill="#1f6fc9" stroke="#ffffff" stroke-width="2"><title>new, 67,108,864 bytes: 11.3 ms</title></circle>
+<text x="1020.0" y="201.2" font-size="11" fill="#595959" font-weight="400" text-anchor="start">old</text>
+<text x="1020.0" y="228.8" font-size="11" fill="#595959" font-weight="400" text-anchor="start">one character class</text>
+<text x="1020.0" y="267.9" font-size="11" fill="#595959" font-weight="400" text-anchor="start">new</text>
+</svg>

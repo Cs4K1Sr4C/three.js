@@ -1,0 +1,441 @@
+{
+ "codeRoot": "/tmp/claude-0/s/109114456749/scratchpad/snap-final",
+ "label": "final",
+ "results": [
+  {
+   "asset": "AVIFTest/forest_house.glb",
+   "meshes": 12,
+   "skinned": 0,
+   "verts": 11924,
+   "animations": 0,
+   "geometrySha": "ad0213108ba4eabe0e4e4b5c2ebb79e6027a6cb9273e8aca5b64eada19dc85d2",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "AnimatedMorphSphere/glTF/AnimatedMorphSphere.gltf",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 1876,
+   "animations": 1,
+   "geometrySha": "0239cd6167a2780e68ea8467d3cb8c1b7a0cf6ac53b7d2dacd8f190103a7320a",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "AnisotropyBarnLamp.glb",
+   "meshes": 3,
+   "skinned": 0,
+   "verts": 7716,
+   "animations": 0,
+   "geometrySha": "fee65ddfc5259ceea09b884d880f1a181cc1bc98cdfa854e901d68b4101b4468",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "BoomBox.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 3575,
+   "animations": 0,
+   "geometrySha": "cbc879768d6611a6d11d4345c0ba6aa275a50303afd015bf61794b5ec7994a6f",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "CarbonFrameBike.glb",
+   "error": "THREE.GLTFLoader: setKTX2Loader must be called before loading KTX2 textures"
+  },
+  {
+   "asset": "ClearcoatTest/ClearcoatTest.glb",
+   "meshes": 27,
+   "skinned": 0,
+   "verts": 20106,
+   "animations": 0,
+   "geometrySha": "8fefa9b227adb978ff1efc066d26c090eba5344d3db2be0c586cbac0ab76695d",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "DamagedHelmet/glTF/DamagedHelmet.gltf",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 14556,
+   "animations": 0,
+   "geometrySha": "6cf00ba0d9517ac2b5519977c6151e5b2a59b183507f5e123283378394b227fc",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "DamagedHelmet/glTF-instancing/DamagedHelmetGpuInstancing.gltf",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 14556,
+   "animations": 0,
+   "geometrySha": "6cf00ba0d9517ac2b5519977c6151e5b2a59b183507f5e123283378394b227fc",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "DiffuseRoughnessParameterSweep.glb",
+   "meshes": 24,
+   "skinned": 0,
+   "verts": 38808,
+   "animations": 0,
+   "geometrySha": "408f28d8bfeeeb78fd8f526b102d44962faf00f6eeced3b7cddc869b281776b1",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "DispersionTest.glb",
+   "meshes": 27,
+   "skinned": 0,
+   "verts": 37794,
+   "animations": 0,
+   "geometrySha": "146ba7066074885e0761e48995c23e00f49c7f572c4594e41f5bc28d82375f92",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "DragonAttenuation.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 139379,
+   "animations": 0,
+   "geometrySha": "70622ba73b57f12e73049ceab41c816e0e0397af6ccc18126ae4a87eeec8563b",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Flamingo.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 337,
+   "animations": 1,
+   "geometrySha": "6f3d311b187ddb94d657719bfddabe57bfd84405609ee57ae9af2856afbca460",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Flower/Flower.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 218,
+   "animations": 0,
+   "geometrySha": "e076b1e590fd9671a73fcfeb0819aa42fa9abe79e3baca2661923c0552c5699b",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Horse.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 796,
+   "animations": 1,
+   "geometrySha": "deda69f3a4a507f77001e02413f3676387c0f438171c3195cc62669aa98bbf4b",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "IridescenceLamp.glb",
+   "meshes": 3,
+   "skinned": 0,
+   "verts": 10683,
+   "animations": 0,
+   "geometrySha": "64a48433775190d3a53ca4178c6dce60902cd18c663f22eef062b46b5577585b",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "IridescentDishWithOlives.glb",
+   "meshes": 4,
+   "skinned": 0,
+   "verts": 14864,
+   "animations": 1,
+   "geometrySha": "5c302b79a4ea9baca27507fcf271ed148f3656d6af20a464809b090d6a08066d",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "LeePerrySmith/LeePerrySmith.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 9279,
+   "animations": 0,
+   "geometrySha": "5b41b4f73fc865ad2f6bb312d584c798545ed588778d549ea929539432f22f15",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "LittlestTokyo.glb",
+   "meshes": 71,
+   "skinned": 8,
+   "verts": 193125,
+   "animations": 1,
+   "geometrySha": "e195c64d3413a0648d9faf858b28e0912d33bc6824673df67ce97c7f287b07a0",
+   "skinWeightSha": "25d379dfd4272c37b63916c505e99d244203963b06dfdb451a73da67da350a31"
+  },
+  {
+   "asset": "MaterialsVariantsShoe/glTF/MaterialsVariantsShoe.gltf",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 13540,
+   "animations": 0,
+   "geometrySha": "599dc699a8f3787fb4dc6667f8adee4e15f0da8adf4ec0ff3fda074bdc799972",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Michelle.glb",
+   "meshes": 1,
+   "skinned": 1,
+   "verts": 16340,
+   "animations": 2,
+   "geometrySha": "003610c2c87b714a6f83a951346766a7702049df1553b25d8a08d36f9b0c6a2f",
+   "skinWeightSha": "4ed02a4aa6dc0970df0a2ebd3320ae770ba5b0b388798401ece3d4db1d652884"
+  },
+  {
+   "asset": "Nefertiti/Nefertiti.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 11378,
+   "animations": 0,
+   "geometrySha": "79bce041539bf016f166778285f63ff647e09656aef0001c2cfc4ed833f9f27b",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Parrot.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 497,
+   "animations": 1,
+   "geometrySha": "40f9a05798175e31b85a65eb1bd747e96eba007b59602a3bb5a549c54dd18fca",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "PrimaryIonDrive.glb",
+   "meshes": 6,
+   "skinned": 0,
+   "verts": 91798,
+   "animations": 1,
+   "geometrySha": "23d3ee7e74a32f5c6c4e4d6dcd3215dae49e25cb7d33e158fca7a66190faa1b5",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "RobotExpressive/RobotExpressive.glb",
+   "meshes": 19,
+   "skinned": 4,
+   "verts": 7214,
+   "animations": 14,
+   "geometrySha": "0b349a6d43a60a32f01e7e5ab04b1afc3812a23561e9946fd5703dfe87d7e737",
+   "skinWeightSha": "5db99db0e7b6b6ef4caf96e9d9d0ddf4f1164e4855aa5bcc63bc3b6d03f7bcb7"
+  },
+  {
+   "asset": "ShaderBall.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 45368,
+   "animations": 0,
+   "geometrySha": "4f90d93d252d3390f733744e71fa6c5de01523a0f63e5f39e464f1d28b30702c",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "ShaderBall2.glb",
+   "meshes": 3,
+   "skinned": 0,
+   "verts": 8377,
+   "animations": 0,
+   "geometrySha": "d2ec997c790ae9011e43d1c669b91e1dd1b425007e0b657b538677c96c27f956",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "ShadowmappableMesh.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 11612,
+   "animations": 0,
+   "geometrySha": "57672b276ea79676aa5ccfb166944dc134fe0b9c4882a8c5aa9b77b7b571dc8e",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "SheenChair.glb",
+   "meshes": 4,
+   "skinned": 0,
+   "verts": 22459,
+   "animations": 0,
+   "geometrySha": "1920fecc968196b9655d3087650a1f21df5f9ec328a249d246fcc9c5177abc08",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Soldier.glb",
+   "meshes": 2,
+   "skinned": 2,
+   "verts": 7434,
+   "animations": 4,
+   "geometrySha": "ba191d6c7e252ae21674cf91d3f532f2e501d62bceec3162ead76bab09e7bb80",
+   "skinWeightSha": "99e8a0a5d7e17e831554b2b464537f4d455dcdf87f5f7a94ad8c37822c129a1c"
+  },
+  {
+   "asset": "Stork.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 358,
+   "animations": 1,
+   "geometrySha": "6c24fb4eb3568c139d0f6bce588b67fe4188baf3e83e4cab3bb51ca2794852e2",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "Xbot.glb",
+   "meshes": 2,
+   "skinned": 2,
+   "verts": 28374,
+   "animations": 7,
+   "geometrySha": "9863d2f5d8abf22025e950ade4912b7497fd17d35f38871540bf60794213826b",
+   "skinWeightSha": "482f82c51736f04bab214fc66ff1f00e96954b4b8a2486e9e57f2beaa859df85"
+  },
+  {
+   "asset": "bath_day.glb",
+   "meshes": 25,
+   "skinned": 5,
+   "verts": 21813,
+   "animations": 1,
+   "geometrySha": "b97ce999601ed089ef8d923729e136f7caa350d60999949385b72f7853e3dee8",
+   "skinWeightSha": "29515e6bb66c8f8488afd5eaedbfa5e609f8d2e814dd3ff12b6d4bb32ce17b26"
+  },
+  {
+   "asset": "coffeeMug.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 939,
+   "animations": 0,
+   "geometrySha": "2184b99e3709847dfe6d4892504f7f4bcc52e82dc9dbe619a855b61937a17114",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "coffeemat.glb",
+   "error": "THREE.GLTFLoader: setKTX2Loader must be called before loading KTX2 textures"
+  },
+  {
+   "asset": "collision-world.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 2478,
+   "animations": 0,
+   "geometrySha": "aac4d19725a6bb95325b4978fb965cfc87f330871a5dacd3e06535b8aaef84e2",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "duck.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 2277,
+   "animations": 0,
+   "geometrySha": "4108e23d8dd7b7427076e1ab067d95fbf57ea770e90450770b373fd3a313e4ed",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "dungeon_warkarma.glb",
+   "meshes": 798,
+   "skinned": 0,
+   "verts": 145805,
+   "animations": 0,
+   "geometrySha": "08b3d87913781086520229e6c251f921d87cc4ddb93badf48d32d1d9487d3a1f",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "facecap.glb",
+   "error": "THREE.GLTFLoader: setKTX2Loader must be called before loading KTX2 textures"
+  },
+  {
+   "asset": "ferrari.glb",
+   "meshes": 51,
+   "skinned": 0,
+   "verts": 337834,
+   "animations": 0,
+   "geometrySha": "80b3f85b6187b2a2fe00a3c806cc2a59607d1a9f661f93f7945f6b03b8a4dcc9",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "gears.glb",
+   "meshes": 3,
+   "skinned": 0,
+   "verts": 23426,
+   "animations": 0,
+   "geometrySha": "a01b7832ef6c8e90e10a02ed5b1d4b2a6d473f3acbb7b0b021615b1d7a65b548",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "godrays_demo.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 2075,
+   "animations": 0,
+   "geometrySha": "59f4b5963e5f4f6f0871b2c571550ea5cda552f499c17cd1a96390a8908fe313",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "kira.glb",
+   "meshes": 43,
+   "skinned": 3,
+   "verts": 55486,
+   "animations": 0,
+   "geometrySha": "2827bca92b4646d62dcc7aaf3e4033c98a7657d9da84b72e455948a655a529be",
+   "skinWeightSha": "e46258932dbc96f00fc9db4f71df0e2e0b98d3b5d4a5d643d5e904fe47d5a5bb"
+  },
+  {
+   "asset": "nemetona.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 349197,
+   "animations": 0,
+   "geometrySha": "00a3ffbc5f60c31ef1a5a404f08ef689051ffc4e14c900d498dd264dff253008",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "pool.glb",
+   "meshes": 2,
+   "skinned": 0,
+   "verts": 13501,
+   "animations": 0,
+   "geometrySha": "51f0599baeff8bacefb2f9fda3fbdb54bac4829070ba187dc18fffe72e1f8915",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "readyplayer.me.glb",
+   "meshes": 10,
+   "skinned": 10,
+   "verts": 9596,
+   "animations": 0,
+   "geometrySha": "fc3d674e54f1fdf5423a050142a79b7de333da9b32a7de1f32400c0431013306",
+   "skinWeightSha": "aa22a488b9bdd063abc493ce82cdef3fa8cfafd11902a4c719e2faab462c24e1"
+  },
+  {
+   "asset": "rolex.glb",
+   "meshes": 34,
+   "skinned": 0,
+   "verts": 96356,
+   "animations": 0,
+   "geometrySha": "728867c45ccd113996ee7922da20ae4bcb472503bf034a2a16cb5c995ce75022",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "space_ship_hallway.glb",
+   "meshes": 8,
+   "skinned": 0,
+   "verts": 70210,
+   "animations": 0,
+   "geometrySha": "c141a84426ef1cb21021e57c38774efcb369f40ffd5fa7b561028e4f42b84edd",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "steampunk_camera.glb",
+   "meshes": 3,
+   "skinned": 0,
+   "verts": 22378,
+   "animations": 0,
+   "geometrySha": "a53c628dac6d9dc09a0c0b7391e24f6ae7f2dcbf475884f033c0b8044e82cbd2",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "tennyson-bust.glb",
+   "meshes": 1,
+   "skinned": 0,
+   "verts": 88964,
+   "animations": 0,
+   "geometrySha": "e11ec33309244c5bb99e4f2ea0c432eca2a4f7048a83a7c595c18d9aa1aa8cdf",
+   "skinWeightSha": null
+  },
+  {
+   "asset": "venice_mask.glb",
+   "meshes": 5,
+   "skinned": 0,
+   "verts": 173876,
+   "animations": 0,
+   "geometrySha": "058c52dffd0645d5d650c395c154879aa239fe6d13838979480b0697cb9b6636",
+   "skinWeightSha": null
+  }
+ ]
+}

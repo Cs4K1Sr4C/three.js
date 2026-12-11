@@ -1,0 +1,123 @@
+M01 min/max: lowest clamp removed -> caught (failed 3)
+M02 min/max: start ignored -> caught (failed 1)
+M03 min/max: end one element too far -> caught (failed 13)
+M04 min/max: min uses Math.max -> caught (failed 13)
+M05 min/max: max not stored -> caught (failed 13)
+M06 min/max: last component skipped -> caught (failed 13)
+M10 copy: byteOffset dropped (contiguous) -> caught (failed 1)
+M11 copy: start dropped (contiguous) -> caught (failed 2)
+M12 copy: one byte missing (contiguous) -> caught (failed 13)
+M13 copy: contiguous although stride is padded -> caught (failed 4)
+M14 copy: contiguous although the lowest value needs a change -> caught (failed 3)
+M15 copy 16 bit: stride in elements -> caught (failed 3)
+M16 copy 16 bit: lowest bits -> caught (failed 3)
+M17 copy 8 bit: lowest bits -> caught (failed 2)
+M18 copy 16 bit: lowest value not changed -> caught (failed 3)
+M19 copy 8 bit: lowest value not changed -> caught (failed 2)
+M20 copy 8 bit: element offset uses itemSize -> caught (failed 4)
+M21 copy 16 bit: byteOffset dropped -> caught (failed 1)
+M22 copy 8 bit: byteOffset dropped -> caught (failed 1)
+M23 copy 16 bit: start dropped -> SURVIVED (failed 0)
+M24 copy 8 bit: start dropped -> SURVIVED (failed 0)
+M25 copy: 16 and 8 bit branches swapped -> caught (failed 5)
+M30 plain: getX not compared -> caught (failed 1)
+M31 plain: getY not compared -> caught (failed 1)
+M32 plain: getZ not compared -> caught (failed 1)
+M33 plain: getW not compared -> caught (failed 1)
+M34 plain: integer ranges not checked -> caught (failed 1)
+M35 plain: negative start not checked -> caught (failed 1)
+M36 plain: negative count not checked -> SURVIVED (failed 0)
+M37 plain: normalized types not restricted -> caught (failed 1)
+M38 plain: normalized restriction for 4 components dropped -> caught (failed 1)
+M39 plain: Int16 not in the list of normalized types (generic loops instead) -> SURVIVED (failed 0)
+M40 lowest: Int8 -> caught (failed 2)
+M41 lowest: Int16 -> caught (failed 3)
+M42 lowest: more than 4 components -> caught (failed 1)
+M43 lowest: not normalized -> caught (failed 2)
+M50 canCopy: range is not checked against the array -> caught (failed 1)
+M51 canCopy: component type is not compared -> caught (failed 1)
+M52 canCopy: range may be one element too long -> caught (failed 1)
+M53 canCopy: endianness not checked (little endian host) -> SURVIVED (failed 0)
+M54 canCopy: Int16 mapped to the wrong component type -> SURVIVED (failed 0)
+M60 bufferView: stride argument -> caught (failed 4)
+M61 bufferView: always the generic loops -> SURVIVED (failed 0)
+M70 GLB: total length -> caught (failed 3)
+M71 GLB: JSON padded with zeros -> caught (failed 12)
+M72 GLB: binary chunk type -> caught (failed 2)
+M73 GLB: JSON chunk type -> caught (failed 2)
+M74 GLB: view offset dropped -> caught (failed 1)
+M75 GLB: binary chunk length not padded -> caught (failed 1)
+M76 GLB: JSON chunk length not padded -> caught (failed 3)
+M77 GLB: binary chunk length field -> caught (failed 1)
+M78 GLB: buffers are not copied -> caught (failed 11)
+M79 GLB: copy at the start of the chunk -> caught (failed 14)
+M80 buffers: others than ArrayBuffers are not detected -> caught (failed 1)
+M81 buffers: views are sent to the fallback (Blob) -> SURVIVED (failed 0)
+M82 buffers: size of the views -> caught (failed 1)
+M90 write: byteLength of the buffer is padded -> caught (failed 1)
+M91 write: the JSON mode writes a container -> caught (failed 1)
+restored: True
+mutants: 59  unexpected: 9
+OK   M01 min/max: lowest clamp removed => caught  [typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (161ms) ; normalized integers: the lowest value of]
+OK   M02 min/max: start ignored => caught  [ranges that are out of the array, negative or fractional, and accessors without a target (2ms)]
+OK   M03 min/max: end one element too far => caught  [binary container (31ms) ; Float32 attributes with 16 and 32 bit indices (172ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (5ms) ]
+OK   M04 min/max: min uses Math.max => caught  [binary container (28ms) ; Float32 attributes with 16 and 32 bit indices (140ms) ; index ranges of geometry groups (7ms) ; typed arrays with a byte offset (3ms) ]
+OK   M05 min/max: max not stored => caught  [binary container (24ms) ; Float32 attributes with 16 and 32 bit indices (166ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (4ms) ]
+OK   M06 min/max: last component skipped => caught  [binary container (26ms) ; Float32 attributes with 16 and 32 bit indices (141ms) ; index ranges of geometry groups (4ms) ; typed arrays with a byte offset (3ms) ]
+OK   M10 copy: byteOffset dropped (contiguous) => caught  [typed arrays with a byte offset (8ms)]
+OK   M11 copy: start dropped (contiguous) => caught  [index ranges of geometry groups (6ms) ; ranges that are out of the array, negative or fractional, and accessors without a target (2ms)]
+OK   M12 copy: one byte missing (contiguous) => caught  [binary container (29ms) ; Float32 attributes with 16 and 32 bit indices (155ms) ; index ranges of geometry groups (4ms) ; typed arrays with a byte offset (6ms) ]
+OK   M13 copy: contiguous although stride is padded => caught  [typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (168ms) ; elements are padded to 4 bytes inside a ]
+OK   M14 copy: contiguous although the lowest value needs a change => caught  [typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (171ms) ; normalized integers: the lowest value of]
+OK   M15 copy 16 bit: stride in elements => caught  [typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (172ms) ; elements are padded to 4 bytes inside a ]
+OK   M16 copy 16 bit: lowest bits => caught  [typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (171ms) ; normalized integers: the lowest value of]
+OK   M17 copy 8 bit: lowest bits => caught  [integer attributes: every value, normalized or not, 1 to 5 components (167ms) ; normalized integers: the lowest value of a signed type is written as the next hi]
+OK   M18 copy 16 bit: lowest value not changed => caught  [typed arrays with a byte offset (4ms) ; integer attributes: every value, normalized or not, 1 to 5 components (175ms) ; normalized integers: the lowest value of]
+OK   M19 copy 8 bit: lowest value not changed => caught  [integer attributes: every value, normalized or not, 1 to 5 components (158ms) ; normalized integers: the lowest value of a signed type is written as the next hi]
+OK   M20 copy 8 bit: element offset uses itemSize => caught  [typed arrays with a byte offset (3ms) ; integer attributes: every value, normalized or not, 1 to 5 components (173ms) ; elements are padded to 4 bytes inside a ]
+OK   M21 copy 16 bit: byteOffset dropped => caught  [typed arrays with a byte offset (3ms)]
+OK   M22 copy 8 bit: byteOffset dropped => caught  [typed arrays with a byte offset (3ms)]
+DIFF M23 copy 16 bit: start dropped => SURVIVED
+DIFF M24 copy 8 bit: start dropped => SURVIVED
+OK   M25 copy: 16 and 8 bit branches swapped => caught  [typed arrays with a byte offset (5ms) ; integer attributes: every value, normalized or not, 1 to 5 components (3ms) ; normalized integers: the lowest value of a]
+OK   M30 plain: getX not compared => caught  [elements that an accessor of the attribute overrides are read through it (3ms)]
+OK   M31 plain: getY not compared => caught  [elements that an accessor of the attribute overrides are read through it (3ms)]
+OK   M32 plain: getZ not compared => caught  [elements that an accessor of the attribute overrides are read through it (3ms)]
+OK   M33 plain: getW not compared => caught  [elements that an accessor of the attribute overrides are read through it (3ms)]
+OK   M34 plain: integer ranges not checked => caught  [ranges that are out of the array, negative or fractional, and accessors without a target (3ms)]
+OK   M35 plain: negative start not checked => caught  [ranges that are out of the array, negative or fractional, and accessors without a target (3ms)]
+DIFF M36 plain: negative count not checked => SURVIVED
+OK   M37 plain: normalized types not restricted => caught  [normalized 32 bit integers: the lowest value is written as the next higher one (6ms)]
+OK   M38 plain: normalized restriction for 4 components dropped => caught  [normalized 32 bit integers: the lowest value is written as the next higher one (6ms)]
+DIFF M39 plain: Int16 not in the list of normalized types (generic loops instead) => SURVIVED
+OK   M40 lowest: Int8 => caught  [integer attributes: every value, normalized or not, 1 to 5 components (166ms) ; normalized integers: the lowest value of a signed type is written as the next hi]
+OK   M41 lowest: Int16 => caught  [typed arrays with a byte offset (5ms) ; integer attributes: every value, normalized or not, 1 to 5 components (173ms) ; normalized integers: the lowest value of]
+OK   M42 lowest: more than 4 components => caught  [integer attributes: every value, normalized or not, 1 to 5 components (176ms)]
+OK   M43 lowest: not normalized => caught  [integer attributes: every value, normalized or not, 1 to 5 components (186ms) ; normalized integers: the lowest value of a signed type is written as the next hi]
+OK   M50 canCopy: range is not checked against the array => caught  [ranges that are out of the array, negative or fractional, and accessors without a target (1ms)]
+OK   M51 canCopy: component type is not compared => caught  [a component type that is not the one of the array (2ms)]
+OK   M52 canCopy: range may be one element too long => caught  [ranges that are out of the array, negative or fractional, and accessors without a target (1ms)]
+DIFF M53 canCopy: endianness not checked (little endian host) => SURVIVED
+DIFF M54 canCopy: Int16 mapped to the wrong component type => SURVIVED
+OK   M60 bufferView: stride argument => caught  [typed arrays with a byte offset (2ms) ; integer attributes: every value, normalized or not, 1 to 5 components (181ms) ; elements are padded to 4 bytes inside a ]
+DIFF M61 bufferView: always the generic loops => SURVIVED
+OK   M70 GLB: total length => caught  [binary container (23ms) ; buffers that are ArrayBuffers, views or Blobs (12ms) ; an empty scene (6ms)]
+OK   M71 GLB: JSON padded with zeros => caught  [binary container (26ms) ; typed arrays with a byte offset (3ms) ; elements are padded to 4 bytes inside a vertex buffer view (5ms) ; values that are not finite,]
+OK   M72 GLB: binary chunk type => caught  [binary container (24ms) ; buffers that are ArrayBuffers, views or Blobs (12ms)]
+OK   M73 GLB: JSON chunk type => caught  [binary container (23ms) ; buffers that are ArrayBuffers, views or Blobs (14ms)]
+OK   M74 GLB: view offset dropped => caught  [buffers that are ArrayBuffers, views or Blobs (13ms)]
+OK   M75 GLB: binary chunk length not padded => caught  [buffers that are ArrayBuffers, views or Blobs (17ms)]
+OK   M76 GLB: JSON chunk length not padded => caught  [binary container (25ms) ; buffers that are ArrayBuffers, views or Blobs (9ms) ; the JSON chunk is padded with spaces (2ms)]
+OK   M77 GLB: binary chunk length field => caught  [buffers that are ArrayBuffers, views or Blobs (10ms)]
+OK   M78 GLB: buffers are not copied => caught  [binary container (26ms) ; index ranges of geometry groups (5ms) ; typed arrays with a byte offset (79ms) ; normalized integers: the lowest value of a signed typ]
+OK   M79 GLB: copy at the start of the chunk => caught  [binary container (23ms) ; index ranges of geometry groups (4ms) ; typed arrays with a byte offset (3ms) ; normalized integers: the lowest value of a signed type]
+OK   M80 buffers: others than ArrayBuffers are not detected => caught  [buffers that are ArrayBuffers, views or Blobs (6ms)]
+DIFF M81 buffers: views are sent to the fallback (Blob) => SURVIVED
+OK   M82 buffers: size of the views => caught  [buffers that are ArrayBuffers, views or Blobs (11ms)]
+OK   M90 write: byteLength of the buffer is padded => caught  [buffers that are ArrayBuffers, views or Blobs (8ms)]
+OK   M91 write: the JSON mode writes a container => caught  [json output (5ms)]
+DIFF M92 write: onDone is called in the promise => BAD-PATTERN(0)
+
+real	2m7.954s
+user	1m44.176s
+sys	0m41.575s

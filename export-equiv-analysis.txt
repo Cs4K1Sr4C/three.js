@@ -1,0 +1,52 @@
+asset                              real: base/base2 sha | base/cand sha | canon(all3) | json | bin(canon-eq) | jsonMode    none: base/cand sha | base/base2 | cand/cand2 | base/cand jsonMode
+AnisotropyBarnLamp.glb             = = canon= = = = | = = = =
+BoomBox.glb                        = = canon= = = = | = = = =
+CarbonFrameBike.glb                ERROR identical in all 7 runs THREE.GLTFLoader: setKTX2Loader must be called before loadin
+DiffuseRoughnessParameterSweep.glb = = canon= = = = | = = = =
+DispersionTest.glb                 = = canon= = = = | = = = =
+DragonAttenuation.glb              = = canon= = = = | = = = =
+Flamingo.glb                       = = canon= = = = | = = = =
+Horse.glb                          = = canon= = = = | = = = =
+IridescenceLamp.glb                = = canon= = = = | = = = =
+IridescentDishWithOlives.glb       ≠ ≠ canon= ≠ ≠ = | = = = =
+LittlestTokyo.glb                  ≠ ≠ canon= ≠ ≠ = | = = = =
+Michelle.glb                       = = canon= = = = | = = = =
+Parrot.glb                         = = canon= = = = | = = = =
+PrimaryIonDrive.glb                = = canon= = = = | = = = =
+ShaderBall.glb                     = = canon= = = = | = = = =
+ShaderBall2.glb                    = = canon= = = = | = = = =
+ShadowmappableMesh.glb             = = canon= = = = | = = = =
+SheenChair.glb                     ≠ ≠ canon= ≠ ≠ = | = = = =
+Soldier.glb                        = = canon= = = = | = = = =
+Stork.glb                          = = canon= = = = | = = = =
+Xbot.glb                           = = canon= = = = | = = = =
+bath_day.glb                       = = canon= = = = | = = = =
+coffeeMug.glb                      = = canon= = = = | = = = =
+coffeemat.glb                      ERROR identical in all 7 runs THREE.GLTFLoader: setKTX2Loader must be called before loadin
+collision-world.glb                = = canon= = = = | = = = =
+duck.glb                           = = canon= = = = | = = = =
+dungeon_warkarma.glb               ≠ ≠ canon= ≠ ≠ = | = = = =
+facecap.glb                        ERROR identical in all 7 runs THREE.GLTFLoader: setKTX2Loader must be called before loadin
+ferrari.glb                        = = canon= = = = | = = = =
+gears.glb                          = = canon= = = = | = = = =
+godrays_demo.glb                   = = canon= = = = | = = = =
+kira.glb                           = = canon= = = = | = = = =
+nemetona.glb                       ≠ ≠ canon= ≠ ≠ = | = = = =
+pool.glb                           = ≠ canon= ≠ ≠ = | = = = =
+readyplayer.me.glb                 = ≠ canon= ≠ ≠ = | = = = =
+rolex.glb                          = = canon= = = = | = = = =
+space_ship_hallway.glb             = = canon= = = = | = = = =
+steampunk_camera.glb               ≠ ≠ canon= ≠ ≠ = | = = = =
+tennyson-bust.glb                  = = canon= = = = | = = = =
+venice_mask.glb                    ≠ ≠ canon= ≠ ≠ = | = = = =
+{
+  realShaBB: 30,
+  realShaBC: 28,
+  canonAll: 37,
+  noneShaBC: 37,
+  noneShaBB: 37,
+  noneShaCC: 37,
+  realJsonModeBC: 37,
+  noneJsonModeBC: 37,
+  errs: 3
+} of 37 non-error assets

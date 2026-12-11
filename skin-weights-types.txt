@@ -1,0 +1,10 @@
+gltf/CarbonFrameBike.glb                                       4 {"Float32":1342} KHR_draco_mesh_compression
+gltf/LittlestTokyo.glb                                         8 {"Float32":817} KHR_draco_mesh_compression
+gltf/Michelle.glb                                              1 {"Float32":16340} 
+gltf/RobotExpressive/RobotExpressive.glb                       4 {"Float32":1108} 
+gltf/Soldier.glb                                               2 {"Float32":7434} 
+gltf/Xbot.glb                                                  2 {"Float32":28374} 
+gltf/bath_day.glb                                              5 {"Float32":302} KHR_draco_mesh_compression
+gltf/kira.glb                                                  3 {"Float32":2725} KHR_draco_mesh_compression
+gltf/readyplayer.me.glb                                       10 {"Float32":9596} 
+files with skin weights: 9 of 50

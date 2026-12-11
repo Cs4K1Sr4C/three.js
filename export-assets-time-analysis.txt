@@ -1,0 +1,41 @@
+asset                                   MB  base med  cand med  x(med)  base min  cand min  x(min)  pair1  pair2
+nemetona.glb                         19.65     232.8      78.1    2.98     210.9      67.8    3.11   2.76   3.26
+ferrari.glb                          14.48     213.5      60.9    3.51     174.0      56.5    3.08   4.10   2.95
+venice_mask.glb                      11.35     169.9      44.5    3.81     142.6      40.9    3.49   3.69   3.94
+LittlestTokyo.glb                    11.33     155.5      45.0    3.46     131.6      40.6    3.24   3.62   3.29
+dungeon_warkarma.glb                  5.59     104.7      87.0    1.20      86.8      63.8    1.36   1.49   0.99
+DragonAttenuation.glb                 5.55      87.8      18.6    4.73      68.7      13.9    4.94   4.87   4.57
+Xbot.glb                              3.41      83.1      48.1    1.73      62.1      41.6    1.49   1.81   1.65
+tennyson-bust.glb                     4.07      78.6      18.4    4.28      64.0      15.7    4.08   4.06   4.52
+rolex.glb                             4.64      70.3      25.6    2.75      64.4      18.6    3.46   2.29   3.45
+PrimaryIonDrive.glb                   5.53      69.5      13.3    5.22      55.8      12.4    4.50   5.40   5.03
+Michelle.glb                          2.97      58.8      14.8    3.98      54.5      11.7    4.66   3.77   4.22
+ShaderBall.glb                        1.37      53.3      28.4    1.88      43.6      22.0    1.98   1.68   2.15
+space_ship_hallway.glb                2.76      48.0      13.9    3.45      39.3      10.6    3.71   2.92   4.28
+kira.glb                              2.32      35.1      15.2    2.32      31.3      11.6    2.70   2.63   2.04
+Soldier.glb                           1.40      32.8      19.4    1.69      25.9      13.5    1.92   1.71   1.67
+DispersionTest.glb                    1.30      27.1      15.7    1.73      25.0       9.7    2.58   1.87   1.61
+steampunk_camera.glb                  1.15      25.2      11.8    2.13      19.3       8.1    2.38   1.80   2.61
+bath_day.glb                          1.17      23.0       7.4    3.14      16.6       5.5    3.02   3.03   3.29
+SheenChair.glb                        1.09      22.6       6.7    3.41      18.3       4.6    3.98   3.45   3.36
+readyplayer.me.glb                    0.80      22.0      10.7    2.06      14.7       7.8    1.88   2.33   1.85
+IridescentDishWithOlives.glb          0.94      14.7       3.3    4.45      11.6       2.8    4.14   4.45   4.45
+pool.glb                              0.67      12.5       3.0    4.10      11.8       2.6    4.54   3.76   4.52
+gears.glb                             0.79      12.1       4.3    2.85      10.4       3.7    2.81   3.53   2.30
+ShaderBall2.glb                       0.61      10.6       3.6    2.94       8.6       2.8    3.07   3.52   2.51
+DiffuseRoughnessParameterSweep.glb    0.06      10.2       2.3    4.53       4.4       0.9    4.89   5.84   3.58
+IridescenceLamp.glb                   0.44      10.2       1.8    5.83       9.5       1.4    6.79   5.15   6.73
+AnisotropyBarnLamp.glb                0.39       9.5       5.1    1.88       7.8       3.4    2.29   2.78   1.36
+ShadowmappableMesh.glb                0.36       7.3       2.3    3.24       6.2       1.7    3.65   2.75   4.06
+BoomBox.glb                           0.20       5.4       2.4    2.30       4.4       1.4    3.14   3.00   1.78
+Horse.glb                             0.17       4.4       1.1    4.00       4.1       0.9    4.56   3.38   4.89
+Flamingo.glb                          0.07       3.3       0.8    4.40       3.1       0.6    5.17   5.67   3.56
+duck.glb                              0.12       2.9       0.8    3.80       2.1       0.6    3.50   4.57   3.13
+Stork.glb                             0.07       2.8       0.8    3.44       2.2       0.6    3.67   3.25   3.62
+Parrot.glb                            0.09       2.6       0.5    5.30       2.0       0.3    6.67   6.00   4.60
+collision-world.glb                   0.09       2.5       0.6    4.17       1.8       0.4    4.50   4.20   4.14
+godrays_demo.glb                      0.07       2.5       0.7    3.50       2.0       0.5    4.00   3.43   3.57
+coffeeMug.glb                         0.03       1.6       0.3    5.33       1.4       0.0 Infinity   5.00   5.67
+geomean x(med): 3.175  x(min): Infinity
+total base med 1729 ms; total cand med 617 ms; ratio 2.80
+lowest speedups: dungeon_warkarma.glb 1.20, Soldier.glb 1.69, Xbot.glb 1.73, DispersionTest.glb 1.73, ShaderBall.glb 1.88

@@ -1,0 +1,175 @@
+{
+ "totalMs": 1095.5,
+ "fns": [
+  [
+   "(program) ((program)):0",
+   324.55
+  ],
+  [
+   "_invokeOne /examples/jsm/loaders/GLTFLoader.js:2942",
+   91.36
+  ],
+  [
+   "(garbage collector) ((garbage collector)):0",
+   89.02
+  ],
+  [
+   "(idle) ((idle)):0",
+   78.82
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3168",
+   48.14
+  ],
+  [
+   "close (close):0",
+   46.71
+  ],
+  [
+   "enqueue (enqueue):0",
+   46.39
+  ],
+  [
+   "GLTFBinaryExtension /examples/jsm/loaders/GLTFLoader.js:1926",
+   39.15
+  ],
+  [
+   "_invokeAll /examples/jsm/loaders/GLTFLoader.js:2959",
+   32.78
+  ],
+  [
+   "get /examples/jsm/loaders/GLTFLoader.js:595",
+   30.04
+  ],
+  [
+   "Object3D /src/core/Object3D.js:72",
+   27.16
+  ],
+  [
+   "parse /examples/jsm/loaders/GLTFLoader.js:439",
+   26.97
+  ],
+  [
+   "loadNode /examples/jsm/loaders/GLTFLoader.js:4338",
+   15.45
+  ],
+  [
+   "getDependency /examples/jsm/loaders/GLTFLoader.js:2986",
+   12.23
+  ],
+  [
+   "loadGeometries /examples/jsm/loaders/GLTFLoader.js:3865",
+   12.08
+  ],
+  [
+   "createUniqueName /examples/jsm/loaders/GLTFLoader.js:3838",
+   9.99
+  ],
+  [
+   "sanitizeNodeName /src/animation/PropertyBinding.js:185",
+   8.56
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3222",
+   8.32
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:4442",
+   7.88
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:4474",
+   7.58
+  ],
+  [
+   "loadAccessor /examples/jsm/loaders/GLTFLoader.js:3185",
+   5.74
+  ],
+  [
+   "read (read):0",
+   5.56
+  ],
+  [
+   "add /examples/jsm/loaders/GLTFLoader.js:601",
+   5.33
+  ],
+  [
+   "fetch (fetch):0",
+   4.88
+  ],
+  [
+   "generateUUID /src/math/MathUtils.js:17",
+   4.78
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3969",
+   4.57
+  ],
+  [
+   "decode (decode):0",
+   4.57
+  ],
+  [
+   "(anon) /examples/jsm/loaders/GLTFLoader.js:3000",
+   4.48
+  ]
+ ],
+ "files": [
+  [
+   "/examples/jsm/loaders/GLTFLoader.js",
+   402.88
+  ],
+  [
+   "((program))",
+   324.55
+  ],
+  [
+   "((garbage collector))",
+   89.02
+  ],
+  [
+   "((idle))",
+   78.82
+  ],
+  [
+   "(close)",
+   46.71
+  ],
+  [
+   "(enqueue)",
+   46.39
+  ],
+  [
+   "/src/core/Object3D.js",
+   33.88
+  ],
+  [
+   "/src/animation/PropertyBinding.js",
+   8.56
+  ],
+  [
+   "/src/math/Matrix4.js",
+   5.75
+  ],
+  [
+   "(read)",
+   5.56
+  ],
+  [
+   "/src/math/MathUtils.js",
+   4.98
+  ],
+  [
+   "/src/math/Euler.js",
+   4.96
+  ],
+  [
+   "/src/loaders/FileLoader.js",
+   4.92
+  ],
+  [
+   "(fetch)",
+   4.88
+  ]
+ ]
+}

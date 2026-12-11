@@ -1,0 +1,87 @@
+{
+ "codeRoot": "/tmp/claude-0/s/109114456749/scratchpad/snap-final",
+ "label": "cand-3",
+ "results": [
+  {
+   "file": "DragonAttenuation.gltf",
+   "chars": 7759755,
+   "resolveMs": 0.6,
+   "uriChars": 7756565,
+   "ms": 153.5,
+   "min": 146.5,
+   "geometrySha": "3f5f3f00b73114f60f54ed2d6de58996550ca4c8d2816128c1c147c8f77b8fef"
+  },
+  {
+   "file": "LittlestTokyo.gltf",
+   "chars": 15768698,
+   "resolveMs": 1.2,
+   "uriChars": 15568181,
+   "ms": 319,
+   "min": 306.3,
+   "geometrySha": "26e0cabf1024932bf4f5c3d8e3bb6c613dc5a15a5774c585c2b8c6b571c62a62"
+  },
+  {
+   "file": "Michelle.gltf",
+   "chars": 4069380,
+   "resolveMs": 0.3,
+   "uriChars": 3837501,
+   "ms": 75.2,
+   "min": 73.3,
+   "geometrySha": "b932aafeb9025e9662d91ea932fe155914e39325d5ec81da67b55502a27d1c2d"
+  },
+  {
+   "file": "Soldier.gltf",
+   "chars": 1848340,
+   "resolveMs": 0,
+   "uriChars": 1504817,
+   "ms": 35.4,
+   "min": 33.3,
+   "geometrySha": "b5e3743ff1362351494c19bb8b2fec3c55d12e08172c17396ce6364d30d6fcbe"
+  },
+  {
+   "file": "duck.gltf",
+   "chars": 166009,
+   "resolveMs": 0,
+   "uriChars": 164581,
+   "ms": 2.6,
+   "min": 2.5,
+   "geometrySha": "754be4150053c10eae263338b2ded092b23eb75ca2daec071be9fa888b0a475e"
+  },
+  {
+   "file": "ferrari.gltf",
+   "chars": 20223897,
+   "resolveMs": 1.6,
+   "uriChars": 20154897,
+   "ms": 436.1,
+   "min": 415.9,
+   "geometrySha": "756ca2b3d25125c9b4078cb269a254ca2efbd1c99bf5eeac2cf9a349a191a61c"
+  },
+  {
+   "file": "nemetona.gltf",
+   "chars": 27476209,
+   "resolveMs": 2,
+   "uriChars": 27474277,
+   "ms": 575.8,
+   "min": 551.3,
+   "geometrySha": "344dafa45d43e940fe8e786359d5305b7647f4ea9ac5272e4a209020b30aa66a"
+  },
+  {
+   "file": "tennyson-bust.gltf",
+   "chars": 5693379,
+   "resolveMs": 0.5,
+   "uriChars": 5692069,
+   "ms": 108.4,
+   "min": 106.6,
+   "geometrySha": "aa0efa521f42356c5fdcc709228c4f587a4b52d911f6400591574e2e1ffd4b81"
+  },
+  {
+   "file": "venice_mask.gltf",
+   "chars": 15866192,
+   "resolveMs": 1.2,
+   "uriChars": 15857701,
+   "ms": 354.9,
+   "min": 328.7,
+   "geometrySha": "3c94b8fa295b75a5355dada32cf5e4abad55508c11e843f3955ae22d2b474469"
+  }
+ ]
+}

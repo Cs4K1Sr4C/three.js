@@ -1,0 +1,146 @@
+[
+ [
+  "L01 prefix test removed",
+  "caught",
+  "caught",
+  "resolveURL (16ms)"
+ ],
+ [
+  "L02 prefix test case sensitive",
+  "caught",
+  "caught",
+  "resolveURL (9ms)"
+ ],
+ [
+  "L03 prefix test not anchored",
+  "caught",
+  "caught",
+  "resolveURL (9ms)"
+ ],
+ [
+  "L04 comma search from the start (the prefix has no comma)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "L05 comma search starts behind a comma directly after the prefix",
+  "caught",
+  "caught",
+  "resolveURL (12ms)"
+ ],
+ [
+  "L06 comma search starts inside the prefix (impossible to see)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "L07 comma required, but result inverted",
+  "caught",
+  "caught",
+  "resolveURL (15ms)"
+ ],
+ [
+  "L08 comma not required",
+  "caught",
+  "caught",
+  "resolveURL (12ms)"
+ ],
+ [
+  "L09a line feed not checked",
+  "caught",
+  "caught",
+  "resolveURL (9ms)"
+ ],
+ [
+  "L09b carriage return not checked",
+  "caught",
+  "caught",
+  "resolveURL (12ms)"
+ ],
+ [
+  "L09c line separator not checked",
+  "caught",
+  "caught",
+  "resolveURL (8ms)"
+ ],
+ [
+  "L09d paragraph separator not checked",
+  "caught",
+  "caught",
+  "resolveURL (12ms)"
+ ],
+ [
+  "L10a line feed test inverted",
+  "caught",
+  "caught",
+  "resolveURL (19ms)"
+ ],
+ [
+  "L10b carriage return test inverted",
+  "caught",
+  "caught",
+  "resolveURL (15ms)"
+ ],
+ [
+  "L10c line separator test inverted",
+  "caught",
+  "caught",
+  "resolveURL (15ms)"
+ ],
+ [
+  "L10d paragraph separator test inverted",
+  "caught",
+  "caught",
+  "resolveURL (18ms)"
+ ],
+ [
+  "L11a line feed: another character is searched",
+  "caught",
+  "caught",
+  "resolveURL (12ms)"
+ ],
+ [
+  "L11b carriage return: another character is searched",
+  "caught",
+  "caught",
+  "resolveURL (8ms)"
+ ],
+ [
+  "L11c line separator: another character is searched",
+  "caught",
+  "caught",
+  "resolveURL (8ms)"
+ ],
+ [
+  "L11d paragraph separator: another character is searched",
+  "caught",
+  "caught",
+  "resolveURL (15ms)"
+ ],
+ [
+  "L12 line feed searched from the end of the prefix (the prefix has none)",
+  "equivalent",
+  "SURVIVED",
+  ""
+ ],
+ [
+  "L13 line feed only searched behind the first comma",
+  "caught",
+  "caught",
+  "resolveURL (9ms)"
+ ],
+ [
+  "L14 vertical tab treated as a terminator (it is not one)",
+  "caught",
+  "caught",
+  "resolveURL (9ms)"
+ ],
+ [
+  "L15 carriage return only searched before the first comma",
+  "caught",
+  "caught",
+  "resolveURL (8ms)"
+ ]
+]
