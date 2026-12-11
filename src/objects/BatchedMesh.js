@@ -1,6 +1,7 @@
 import { BufferAttribute } from '../core/BufferAttribute.js';
 import { BufferGeometry } from '../core/BufferGeometry.js';
 import { DataTexture } from '../textures/DataTexture.js';
+import { TextureSource } from '../textures/TextureSource.js';
 import { FloatType, RedIntegerFormat, UnsignedIntType, RGBAFormat } from '../constants.js';
 import { Matrix4 } from '../math/Matrix4.js';
 import { Mesh } from './Mesh.js';
@@ -142,6 +143,18 @@ function copyArrayContents( src, target ) {
 		target.set( new src.constructor( src.buffer, 0, len ) );
 
 	}
+
+}
+
+// clones a data texture with a copy of its data, Texture.clone() shares the source of the original
+function cloneDataTexture( texture ) {
+
+	const clone = texture.clone();
+
+	clone.source = new TextureSource( { ...texture.image, data: texture.image.data.slice() } );
+	clone.needsUpdate = true;
+
+	return clone;
 
 }
 
@@ -1546,16 +1559,12 @@ class BatchedMesh extends Mesh {
 		this._multiDrawCount = source._multiDrawCount;
 		this._mergedDrawCount = source._mergedDrawCount;
 
-		this._indirectTexture = source._indirectTexture.clone();
-		this._indirectTexture.image.data = this._indirectTexture.image.data.slice();
-
-		this._matricesTexture = source._matricesTexture.clone();
-		this._matricesTexture.image.data = this._matricesTexture.image.data.slice();
+		this._indirectTexture = cloneDataTexture( source._indirectTexture );
+		this._matricesTexture = cloneDataTexture( source._matricesTexture );
 
 		if ( source._colorsTexture !== null ) {
 
-			this._colorsTexture = source._colorsTexture.clone();
-			this._colorsTexture.image.data = this._colorsTexture.image.data.slice();
+			this._colorsTexture = cloneDataTexture( source._colorsTexture );
 
 		} else {
 
