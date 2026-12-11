@@ -65,6 +65,7 @@ import './src/core/UniformsGroup.tests.js';
 
 //src/extras
 import './src/extras/DataUtils.tests.js';
+import './src/extras/ImageUtils.tests.js';
 import './src/extras/PMREMGenerator.tests.js';
 
 //src/extras/core
