@@ -1,6 +1,12 @@
 import { Object3D } from '../../../../src/core/Object3D.js';
 import { Raycaster } from '../../../../src/core/Raycaster.js';
 import { LOD } from '../../../../src/objects/LOD.js';
+import { Mesh } from '../../../../src/objects/Mesh.js';
+import { Group } from '../../../../src/objects/Group.js';
+import { BoxGeometry } from '../../../../src/geometries/BoxGeometry.js';
+import { MeshBasicMaterial } from '../../../../src/materials/MeshBasicMaterial.js';
+import { Vector3 } from '../../../../src/math/Vector3.js';
+import { DoubleSide } from '../../../../src/constants.js';
 
 export default QUnit.module( 'Objects', () => {
 
@@ -129,6 +135,64 @@ export default QUnit.module( 'Objects', () => {
 			lod.raycast( raycaster, intersections );
 
 			assert.strictEqual( intersections.length, 0, 'Does not fail if raycasting is used with a LOD object without levels.' );
+
+		} );
+
+		QUnit.test( 'raycast/levels', ( assert ) => {
+
+			const createBox = () => new Mesh( new BoxGeometry(), new MeshBasicMaterial( { side: DoubleSide } ) );
+
+			// three boxes in the same place: a ray along the z axis hits the two faces of each box
+
+			const lod = new LOD();
+			const boxes = [ createBox(), createBox(), createBox() ];
+
+			boxes.forEach( ( box, i ) => lod.addLevel( box, i * 100 ) );
+			lod.updateMatrixWorld( true );
+
+			const raycaster = new Raycaster( new Vector3( 0.2, 0.1, 5 ), new Vector3( 0, 0, - 1 ) );
+
+			let hits = raycaster.intersectObject( lod, true );
+
+			assert.strictEqual( hits.length, 2, 'A recursive raycast hits the level for the distance once, front and back face' );
+			assert.ok( hits.every( ( hit ) => hit.object === boxes[ 0 ] ), 'The hits belong to the level for the distance' );
+			assert.strictEqual( raycaster.intersectObject( lod, false ).length, hits.length, 'A raycast without recursion finds the same hits' );
+
+			// the level follows the distance between the origin of the ray and the LOD
+
+			raycaster.ray.origin.z = 150;
+			hits = raycaster.intersectObject( lod, true );
+
+			assert.strictEqual( hits.length, 2, 'The middle level is hit once from the middle distance' );
+			assert.ok( hits.every( ( hit ) => hit.object === boxes[ 1 ] ), 'The hits belong to the middle level' );
+
+			// the objects of a level that is a group are hit when the level is the one for the distance
+
+			const group = new Group();
+			const near = createBox();
+			const far = createBox();
+
+			far.position.x = 3;
+			group.add( near, far );
+
+			const groupLod = new LOD();
+
+			groupLod.addLevel( group, 0 );
+			groupLod.addLevel( createBox(), 100 );
+			groupLod.updateMatrixWorld( true );
+
+			raycaster.ray.origin.set( 0.2, 0.1, 5 );
+			hits = raycaster.intersectObject( groupLod, true );
+
+			assert.strictEqual( hits.length, 2, 'The children of the group level are hit once' );
+			assert.ok( hits.every( ( hit ) => hit.object === near ), 'The hits belong to the child in the ray' );
+
+			// a level has to be in the layers of the raycaster
+
+			boxes[ 0 ].layers.set( 1 );
+			raycaster.ray.origin.set( 0.2, 0.1, 5 );
+
+			assert.strictEqual( raycaster.intersectObject( lod, true ).length, 0, 'The level for the distance is not hit when it is not in the layers of the raycaster' );
 
 		} );
 
