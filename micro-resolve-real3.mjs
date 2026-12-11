@@ -1,5 +1,6 @@
-// R21 micro benchmark: LoaderUtils.resolveURL on data URIs of growing size, original vs candidate.
-//   node --expose-gc micro-resolve.mjs <codeRoot> <orig|cand> <size bytes> [samples=21] [kind=b64|b64-nl]
+// R21 micro benchmark: LoaderUtils.resolveURL() on data URIs of growing size, the real source tree that the variant names.
+//   ROOT_ORIG=<root> ROOT_CAND3=<root> node --expose-gc micro-resolve-real3.mjs x <variant: orig|cand|cand3> <size bytes> [samples=21] [kind=b64|b64-nl]
+// The code is the real src/loaders/LoaderUtils.js of the root in ROOT_<VARIANT> ( the first argument is not used ); resolveURLCandidate() below is an inline variant of an earlier run that nothing calls.
 import { pathToFileURL } from 'node:url';
 
 const [ , , root, variant, sizeArg, samplesArg = '21', kind = 'b64' ] = process.argv;

@@ -1,6 +1,6 @@
-// R21 micro benchmark ( real sources ): SkinnedMesh.normalizeSkinWeights, ROOT_ORIG vs ROOT_CAND.
-//   node --expose-gc micro-skin.mjs <codeRoot> <variant: orig|cand> <mode: clean|polluted> <N vertices> [samples=15] [kind=f32|u8|u16|f32-degenerate]
-// One variant per process. The candidate is a function installed on SkinnedMesh.prototype by this file (the source tree is not modified).
+// R21 micro benchmark ( real sources ): SkinnedMesh.normalizeSkinWeights() of ROOT_ORIG ( variant orig ) or of ROOT_CAND ( any other variant ). The earlier two-variant version of micro-skin-real3.mjs, which the scripts of this branch run.
+//   ROOT_ORIG=<root> ROOT_CAND=<root> node --expose-gc micro-skin-real.mjs x <variant: orig|cand> <mode: clean|polluted> <N vertices> [samples=15] [kind=f32|u8|u16|f32-degenerate]
+// One variant per process ( the first argument is not used ); no source tree is modified, and normalizeSkinWeightsCandidate() below is an inline variant of an earlier run that nothing calls.
 import { pathToFileURL } from 'node:url';
 
 const [ , , root, variant, mode, nArg, samplesArg = '15', kind = 'f32' ] = process.argv;
