@@ -586,9 +586,21 @@ class AnimationMixer extends EventDispatcher {
 
 			const existingAction = actionsForClip.actionByRoot[ rootUuid ];
 
-			if ( existingAction !== undefined && existingAction.blendMode === blendMode ) {
+			if ( existingAction !== undefined ) {
 
-				return existingAction;
+				if ( existingAction.blendMode === blendMode ) return existingAction;
+
+				// the root has an action with another blend mode, which may have been created for this one earlier
+
+				const knownActions = actionsForClip.knownActions;
+
+				for ( let i = 0, n = knownActions.length; i !== n; ++ i ) {
+
+					const knownAction = knownActions[ i ];
+
+					if ( knownAction.blendMode === blendMode && ( knownAction._localRoot || this._root ).uuid === rootUuid ) return knownAction;
+
+				}
 
 			}
 
