@@ -47,8 +47,8 @@ class PlaneGeometry extends BufferGeometry {
 		const width_half = width / 2;
 		const height_half = height / 2;
 
-		const gridX = Math.floor( widthSegments );
-		const gridY = Math.floor( heightSegments );
+		const gridX = Math.max( 1, Math.floor( widthSegments ) );
+		const gridY = Math.max( 1, Math.floor( heightSegments ) );
 
 		const gridX1 = gridX + 1;
 		const gridY1 = gridY + 1;
