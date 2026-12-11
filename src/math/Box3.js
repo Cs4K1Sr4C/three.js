@@ -703,6 +703,55 @@ class Box3 {
 		// transform of empty box is an empty box.
 		if ( this.isEmpty() ) return this;
 
+		const e = matrix.elements;
+
+		// A matrix whose last row is ( 0, 0, 0, 1 ) maps the box to a parallelepiped. Each bound of the new box is the sum of the
+		// smaller (or larger) one of the two products of every matrix column, so nine products replace the eight transformed corners.
+		// The sums are written in the order of Vector3.applyMatrix4() and rounding is monotonic, so the bounds are the ones of the
+		// transformed corners, bit for bit. Bounds that are not finite are left to the corners below, which tell Infinity from NaN.
+
+		if ( e[ 3 ] === 0 && e[ 7 ] === 0 && e[ 11 ] === 0 && e[ 15 ] === 1 ) {
+
+			const min = this.min, max = this.max;
+			const x0 = min.x, y0 = min.y, z0 = min.z, x1 = max.x, y1 = max.y, z1 = max.z;
+
+			let a = e[ 0 ] * x0, b = e[ 0 ] * x1;
+			const xx0 = Math.min( a, b ), xx1 = Math.max( a, b );
+			a = e[ 4 ] * y0; b = e[ 4 ] * y1;
+			const xy0 = Math.min( a, b ), xy1 = Math.max( a, b );
+			a = e[ 8 ] * z0; b = e[ 8 ] * z1;
+			const xz0 = Math.min( a, b ), xz1 = Math.max( a, b );
+
+			a = e[ 1 ] * x0; b = e[ 1 ] * x1;
+			const yx0 = Math.min( a, b ), yx1 = Math.max( a, b );
+			a = e[ 5 ] * y0; b = e[ 5 ] * y1;
+			const yy0 = Math.min( a, b ), yy1 = Math.max( a, b );
+			a = e[ 9 ] * z0; b = e[ 9 ] * z1;
+			const yz0 = Math.min( a, b ), yz1 = Math.max( a, b );
+
+			a = e[ 2 ] * x0; b = e[ 2 ] * x1;
+			const zx0 = Math.min( a, b ), zx1 = Math.max( a, b );
+			a = e[ 6 ] * y0; b = e[ 6 ] * y1;
+			const zy0 = Math.min( a, b ), zy1 = Math.max( a, b );
+			a = e[ 10 ] * z0; b = e[ 10 ] * z1;
+			const zz0 = Math.min( a, b ), zz1 = Math.max( a, b );
+
+			const nx = xx0 + xy0 + xz0 + e[ 12 ], ny = yx0 + yy0 + yz0 + e[ 13 ], nz = zx0 + zy0 + zz0 + e[ 14 ];
+			const px = xx1 + xy1 + xz1 + e[ 12 ], py = yx1 + yy1 + yz1 + e[ 13 ], pz = zx1 + zy1 + zz1 + e[ 14 ];
+
+			const sum = nx + ny + nz + px + py + pz;
+
+			if ( sum - sum === 0 ) {
+
+				min.set( nx, ny, nz );
+				max.set( px, py, pz );
+
+				return this;
+
+			}
+
+		}
+
 		// NOTE: I am using a binary pattern to specify all 2^3 combinations below
 		_points[ 0 ].set( this.min.x, this.min.y, this.min.z ).applyMatrix4( matrix ); // 000
 		_points[ 1 ].set( this.min.x, this.min.y, this.max.z ).applyMatrix4( matrix ); // 001

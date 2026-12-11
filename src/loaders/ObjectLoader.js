@@ -1174,6 +1174,7 @@ class ObjectLoader extends Loader {
 		}
 
 		if ( data.matrixWorldAutoUpdate !== undefined ) object.matrixWorldAutoUpdate = data.matrixWorldAutoUpdate;
+		if ( data.matrixChildrenAutoUpdate !== undefined ) object.matrixChildrenAutoUpdate = data.matrixChildrenAutoUpdate;
 
 		if ( data.up !== undefined ) object.up.fromArray( data.up );
 
