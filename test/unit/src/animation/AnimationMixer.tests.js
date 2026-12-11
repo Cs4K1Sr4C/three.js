@@ -77,6 +77,29 @@ export default QUnit.module( 'Animation', () => {
 
 		} );
 
+		QUnit.test( 'uncacheAction', ( assert ) => {
+
+			const obj = new Object3D();
+			const animMixer = new AnimationMixer( obj );
+			const clip = getClips( zero3, one3, two3, one3, 1 )[ 1 ];
+			const action = animMixer.clipAction( clip );
+
+			action.play();
+			animMixer.update( 0.5 );
+			action.stop();
+			animMixer.uncacheAction( clip );
+
+			assert.strictEqual( animMixer.existingAction( clip ), null, 'The action is not cached any more' );
+
+			// the action keeps its property bindings, they have to be cached again when it is played again
+
+			action.play();
+			animMixer.update( 0.5 );
+
+			assert.strictEqual( obj.position.x, 0.5, 'An action that was uncached plays again' );
+
+		} );
+
 		QUnit.test( 'getRoot', ( assert ) => {
 
 			const obj = new Object3D();
