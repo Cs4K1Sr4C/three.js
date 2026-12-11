@@ -456,6 +456,8 @@ class AnimationMixer extends EventDispatcher {
 		bindings[ cacheIndex ] = lastInactiveBinding;
 		bindings.pop();
 
+		binding._cacheIndex = null;
+
 		delete bindingByName[ trackName ];
 
 		if ( Object.keys( bindingByName ).length === 0 ) {
