@@ -13,3 +13,12 @@
 | Points.raycast, 1 point, 1 hit | polluted | 219 ns | 209 ns | 0.80 - 0.99 - 1.30 | 0.99 0.80 0.93 1.00 0.83 1.30 0.99 | 10 % / 11 % |
 | Points.raycast, 100 points, 1 hit | clean | 1.08 us | 1.08 us | 0.94 - 1.01 - 1.06 | 1.06 0.99 0.94 1.02 0.99 1.03 1.01 | 5 % / 6 % |
 | Points.raycast, 100 points, 1 hit | polluted | 3.39 us | 1.08 us | 0.30 - 0.32 - 0.35 | 0.33 0.35 0.32 0.32 0.30 0.33 0.30 | 16 % / 7 % |
+
+                                                  | clean dev  clean PR        | poll. dev  poll. PR       
+Mesh.raycast, box, 12 triangles, 2 hits           |   1.88 us   1.81 us  noise |   3.79 us   2.52 us   1.5x
+Mesh.raycast, box, ray misses the bounding sphere |   55.0 ns   54.1 ns  noise |   54.2 ns   53.0 ns  noise
+InstancedMesh.raycast, 1000 boxes, 2 hits         | 112.55 us 116.10 us  noise | 112.84 us 114.33 us  noise
+Line.raycast, 2 points, 1 hit                     |    247 ns    246 ns  noise |    291 ns    240 ns   1.2x
+Line.raycast, 100 points, 1 hit                   |   5.21 us   4.31 us   1.2x |   8.98 us   4.33 us   2.1x
+Points.raycast, 1 point, 1 hit                    |    219 ns    211 ns  noise |    219 ns    209 ns  noise
+Points.raycast, 100 points, 1 hit                 |   1.08 us   1.08 us  noise |   3.39 us   1.08 us   3.1x

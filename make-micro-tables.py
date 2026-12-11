@@ -25,3 +25,30 @@ for k in keys:
     for mode in ('clean', 'polluted'):
         x = rows[(k, mode)]
         print(f"| {k} | {mode} | {fmt(x['b'])} | {fmt(x['c'])} | {x['lo']:.2f} - {x['md']:.2f} - {x['hi']:.2f} | {' '.join(f'{v:.2f}' for v in x['ratios'])} | {x['sb']*100:.0f} % / {x['sc']*100:.0f} % |")
+
+# the same records as the text table of the pull request ( median of the rounds; "noise" = the paired rounds do not agree on the direction )
+print()
+
+
+def tm( ns ):
+
+	if ns >= 1e6: return '%.2f ms' % ( ns / 1e6 )
+	if ns >= 1e3: return '%.2f us' % ( ns / 1e3 )
+	return '%.1f ns' % ns if ns < 100 else '%.0f ns' % ns
+
+
+def fr( x ):
+
+	if x[ 'lo' ] <= 1.0 <= x[ 'hi' ]: return 'noise'
+	r = x[ 'b' ] / x[ 'c' ]
+	if 0.95 <= r <= 1.05: return 'same'
+	if r >= 1: return '%.1fx' % r if r < 10 else '%.0fx' % r
+	return '%.2fx slower' % ( 1 / r )
+
+
+W = max( len( k ) for k in keys )
+print( '%-*s | %9s %9s %6s | %9s %9s %6s' % ( W, '', 'clean dev', 'clean PR', '', 'poll. dev', 'poll. PR', '' ) )
+for k in keys:
+
+	c, p = rows[ ( k, 'clean' ) ], rows[ ( k, 'polluted' ) ]
+	print( '%-*s | %9s %9s %6s | %9s %9s %6s' % ( W, k, tm( c[ 'b' ] ), tm( c[ 'c' ] ), fr( c ), tm( p[ 'b' ] ), tm( p[ 'c' ] ), fr( p ) ) )
