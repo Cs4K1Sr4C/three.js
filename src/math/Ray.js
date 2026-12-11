@@ -653,10 +653,11 @@ class Ray {
 		if ( det === 0 ) return null;
 
 		// scaled hit distance; t = tScaled / det must lie in front of the origin
+		// (the test is written so that a NaN distance has no intersection)
 
 		const tScaled = sz * ( u * akz + v * bkz + w * ckz );
 
-		if ( det > 0 ? tScaled < 0 : tScaled > 0 ) return null;
+		if ( ! ( det > 0 ? tScaled >= 0 : tScaled <= 0 ) ) return null;
 
 		return this.at( tScaled / det, target );
 
