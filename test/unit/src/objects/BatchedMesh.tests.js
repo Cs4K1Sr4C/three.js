@@ -68,6 +68,29 @@ export default QUnit.module( 'Objects', () => {
 
 		} );
 
+		QUnit.test( 'addInstance validates the geometry id', ( assert ) => {
+
+			const batchedMesh = new BatchedMesh( 4, 64, 128, new MeshBasicMaterial() );
+			const geometryId = batchedMesh.addGeometry( new BoxGeometry() );
+
+			for ( const id of [ - 1, 1, 99 ] ) {
+
+				assert.throws( () => batchedMesh.addInstance( id ), /Invalid geometryId/, 'addInstance( ' + id + ' ) throws for a geometry that was not added' );
+
+			}
+
+			assert.strictEqual( batchedMesh.instanceCount, 0, 'No instance was added for an invalid id' );
+
+			batchedMesh.deleteGeometry( geometryId );
+
+			assert.throws( () => batchedMesh.addInstance( geometryId ), /Invalid geometryId/, 'addInstance() throws for a deleted geometry' );
+			assert.strictEqual( batchedMesh.instanceCount, 0, 'No instance was added for a deleted geometry' );
+
+			assert.strictEqual( batchedMesh.addInstance( batchedMesh.addGeometry( new BoxGeometry() ) ), 0, 'A valid geometry id adds the instance' );
+			assert.strictEqual( batchedMesh.instanceCount, 1, 'The instance is counted' );
+
+		} );
+
 		QUnit.test( 'setGeometrySize', ( assert ) => {
 
 			const material = new MeshBasicMaterial();
