@@ -775,12 +775,12 @@ class AnimationMixer extends EventDispatcher {
 				const cacheIndex = action._cacheIndex,
 					lastInactiveAction = actions[ actions.length - 1 ];
 
-				action._cacheIndex = null;
-				action._byClipCacheIndex = null;
-
 				lastInactiveAction._cacheIndex = cacheIndex;
 				actions[ cacheIndex ] = lastInactiveAction;
 				actions.pop();
+
+				action._cacheIndex = null;
+				action._byClipCacheIndex = null;
 
 				this._removeInactiveBindingsForAction( action );
 
