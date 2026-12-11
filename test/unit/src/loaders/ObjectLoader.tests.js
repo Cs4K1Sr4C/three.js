@@ -46,6 +46,18 @@ export default QUnit.module( 'Loaders', () => {
 
 		} );
 
+		QUnit.test( 'parse (matrixChildrenAutoUpdate)', ( assert ) => {
+
+			const object = new Object3D();
+
+			assert.strictEqual( new ObjectLoader().parse( object.toJSON() ).matrixChildrenAutoUpdate, true, 'The default is restored' );
+
+			object.matrixChildrenAutoUpdate = false;
+
+			assert.strictEqual( new ObjectLoader().parse( object.toJSON() ).matrixChildrenAutoUpdate, false, 'false is restored' );
+
+		} );
+
 		QUnit.test( 'parse (Sprite center)', ( assert ) => {
 
 			const sprite = new Sprite();
