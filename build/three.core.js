@@ -2335,6 +2335,10 @@ class EventDispatcher {
 
 		if ( listenerArray !== undefined ) {
 
+			// a listener may dispatch the same event object again, the dispatch that is still running keeps its target
+
+			const target = event.target;
+
 			event.target = this;
 
 			// Make a copy, in case listeners are removed while iterating.
@@ -2346,7 +2350,7 @@ class EventDispatcher {
 
 			}
 
-			event.target = null;
+			event.target = target || null;
 
 		}
 
@@ -2354,7 +2358,7 @@ class EventDispatcher {
 
 }
 
-const _lut = [ '00', '01', '02', '03', '04', '05', '06', '07', '08', '09', '0a', '0b', '0c', '0d', '0e', '0f', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '1a', '1b', '1c', '1d', '1e', '1f', '20', '21', '22', '23', '24', '25', '26', '27', '28', '29', '2a', '2b', '2c', '2d', '2e', '2f', '30', '31', '32', '33', '34', '35', '36', '37', '38', '39', '3a', '3b', '3c', '3d', '3e', '3f', '40', '41', '42', '43', '44', '45', '46', '47', '48', '49', '4a', '4b', '4c', '4d', '4e', '4f', '50', '51', '52', '53', '54', '55', '56', '57', '58', '59', '5a', '5b', '5c', '5d', '5e', '5f', '60', '61', '62', '63', '64', '65', '66', '67', '68', '69', '6a', '6b', '6c', '6d', '6e', '6f', '70', '71', '72', '73', '74', '75', '76', '77', '78', '79', '7a', '7b', '7c', '7d', '7e', '7f', '80', '81', '82', '83', '84', '85', '86', '87', '88', '89', '8a', '8b', '8c', '8d', '8e', '8f', '90', '91', '92', '93', '94', '95', '96', '97', '98', '99', '9a', '9b', '9c', '9d', '9e', '9f', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'a8', 'a9', 'aa', 'ab', 'ac', 'ad', 'ae', 'af', 'b0', 'b1', 'b2', 'b3', 'b4', 'b5', 'b6', 'b7', 'b8', 'b9', 'ba', 'bb', 'bc', 'bd', 'be', 'bf', 'c0', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6', 'c7', 'c8', 'c9', 'ca', 'cb', 'cc', 'cd', 'ce', 'cf', 'd0', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7', 'd8', 'd9', 'da', 'db', 'dc', 'dd', 'de', 'df', 'e0', 'e1', 'e2', 'e3', 'e4', 'e5', 'e6', 'e7', 'e8', 'e9', 'ea', 'eb', 'ec', 'ed', 'ee', 'ef', 'f0', 'f1', 'f2', 'f3', 'f4', 'f5', 'f6', 'f7', 'f8', 'f9', 'fa', 'fb', 'fc', 'fd', 'fe', 'ff' ];
+const _hex = [ 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 97, 98, 99, 100, 101, 102 ]; // the character codes of the hexadecimal digits
 
 let _seed = 1234567;
 
@@ -2376,13 +2380,17 @@ function generateUUID() {
 	const d1 = Math.random() * 0xffffffff | 0;
 	const d2 = Math.random() * 0xffffffff | 0;
 	const d3 = Math.random() * 0xffffffff | 0;
-	const uuid = _lut[ d0 & 0xff ] + _lut[ d0 >> 8 & 0xff ] + _lut[ d0 >> 16 & 0xff ] + _lut[ d0 >> 24 & 0xff ] + '-' +
-			_lut[ d1 & 0xff ] + _lut[ d1 >> 8 & 0xff ] + '-' + _lut[ d1 >> 16 & 0x0f | 0x40 ] + _lut[ d1 >> 24 & 0xff ] + '-' +
-			_lut[ d2 & 0x3f | 0x80 ] + _lut[ d2 >> 8 & 0xff ] + '-' + _lut[ d2 >> 16 & 0xff ] + _lut[ d2 >> 24 & 0xff ] +
-			_lut[ d3 & 0xff ] + _lut[ d3 >> 8 & 0xff ] + _lut[ d3 >> 16 & 0xff ] + _lut[ d3 >> 24 & 0xff ];
 
-	// .toLowerCase() here flattens concatenated strings to save heap memory space.
-	return uuid.toLowerCase();
+	// one call builds the flat string, 45 is '-' and 52 is the version digit '4'
+
+	return String.fromCharCode(
+		_hex[ d0 >> 4 & 15 ], _hex[ d0 & 15 ], _hex[ d0 >> 12 & 15 ], _hex[ d0 >> 8 & 15 ], _hex[ d0 >> 20 & 15 ], _hex[ d0 >> 16 & 15 ], _hex[ d0 >> 28 & 15 ], _hex[ d0 >> 24 & 15 ], 45,
+		_hex[ d1 >> 4 & 15 ], _hex[ d1 & 15 ], _hex[ d1 >> 12 & 15 ], _hex[ d1 >> 8 & 15 ], 45,
+		52, _hex[ d1 >> 16 & 15 ], _hex[ d1 >> 28 & 15 ], _hex[ d1 >> 24 & 15 ], 45,
+		_hex[ d2 >> 4 & 3 | 8 ], _hex[ d2 & 15 ], _hex[ d2 >> 12 & 15 ], _hex[ d2 >> 8 & 15 ], 45,
+		_hex[ d2 >> 20 & 15 ], _hex[ d2 >> 16 & 15 ], _hex[ d2 >> 28 & 15 ], _hex[ d2 >> 24 & 15 ],
+		_hex[ d3 >> 4 & 15 ], _hex[ d3 & 15 ], _hex[ d3 >> 12 & 15 ], _hex[ d3 >> 8 & 15 ], _hex[ d3 >> 20 & 15 ], _hex[ d3 >> 16 & 15 ], _hex[ d3 >> 28 & 15 ], _hex[ d3 >> 24 & 15 ]
+	);
 
 }
 
@@ -11987,7 +11995,10 @@ class Layers {
 let _object3DId = 0;
 
 const _v1$6 = /*@__PURE__*/ new Vector3();
-const _q1 = /*@__PURE__*/ new Quaternion();
+// The first quaternion with a fraction decides how V8 stores the fields of all quaternions. A quaternion that exists before it
+// and is never written (the identity of an object that does not rotate) keeps the old layout, and the optimizing compiler then
+// compiles and drops updateMatrix(), getWorldQuaternion() and getWorldScale() again and again.
+const _q1 = /*@__PURE__*/ new Quaternion( 0.5, 0.5, 0.5, 0.5 );
 const _m1$1 = /*@__PURE__*/ new Matrix4();
 const _target = /*@__PURE__*/ new Vector3();
 
@@ -12002,8 +12013,6 @@ const _zAxis = /*@__PURE__*/ new Vector3( 0, 0, 1 );
 /**
  * Fires when the object has been added to its parent object.
  *
- * Adding 3D objects inside a listener of this event is not supported.
- *
  * @event Object3D#added
  * @type {Object}
  */
@@ -12011,8 +12020,6 @@ const _addedEvent = { type: 'added' };
 
 /**
  * Fires when the object has been removed from its parent object.
- *
- * Removing 3D objects inside a listener of this event is not supported.
  *
  * @event Object3D#removed
  * @type {Object}
@@ -12022,8 +12029,6 @@ const _removedEvent = { type: 'removed' };
 /**
  * Fires when a new child object has been added.
  *
- * Adding 3D objects inside a listener of this event is not supported.
- *
  * @event Object3D#childadded
  * @type {Object}
  */
@@ -12031,8 +12036,6 @@ const _childaddedEvent = { type: 'childadded', child: null };
 
 /**
  * Fires when a child object has been removed.
- *
- * Removing 3D objects inside a listener of this event is not supported.
  *
  * @event Object3D#childremoved
  * @type {Object}
@@ -12773,9 +12776,11 @@ class Object3D extends EventDispatcher {
 
 			object.dispatchEvent( _addedEvent );
 
+			const child = _childaddedEvent.child;
+
 			_childaddedEvent.child = object;
 			this.dispatchEvent( _childaddedEvent );
-			_childaddedEvent.child = null;
+			_childaddedEvent.child = child;
 
 		} else {
 
@@ -12810,18 +12815,24 @@ class Object3D extends EventDispatcher {
 
 		}
 
-		const index = this.children.indexOf( object );
+		// look at the last child first, a group that is taken apart from the back would search its whole array for every child
+
+		const children = this.children;
+		const last = children.length - 1;
+		const index = ( last >= 0 && children[ last ] === object ) ? last : children.indexOf( object );
 
 		if ( index !== -1 ) {
 
 			object.parent = null;
-			this.children.splice( index, 1 );
+			children.splice( index, 1 );
 
 			object.dispatchEvent( _removedEvent );
 
+			const child = _childremovedEvent.child;
+
 			_childremovedEvent.child = object;
 			this.dispatchEvent( _childremovedEvent );
-			_childremovedEvent.child = null;
+			_childremovedEvent.child = child;
 
 		}
 
@@ -12881,9 +12892,11 @@ class Object3D extends EventDispatcher {
 
 					object.dispatchEvent( _removedEvent );
 
+					const child = _childremovedEvent.child;
+
 					_childremovedEvent.child = object;
 					this.dispatchEvent( _childremovedEvent );
-					_childremovedEvent.child = null;
+					_childremovedEvent.child = child;
 
 				}
 
@@ -12940,9 +12953,11 @@ class Object3D extends EventDispatcher {
 
 		object.dispatchEvent( _addedEvent );
 
+		const child = _childaddedEvent.child;
+
 		_childaddedEvent.child = object;
 		this.dispatchEvent( _childaddedEvent );
-		_childaddedEvent.child = null;
+		_childaddedEvent.child = child;
 
 		return this;
 
@@ -17180,6 +17195,56 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	applyMatrix3( m ) {
 
+		const array = this.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			if ( this.itemSize === 2 ) {
+
+				for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+					const j = i * 2;
+
+					_vector2$1.x = array[ j ];
+					_vector2$1.y = array[ j + 1 ];
+
+					_vector2$1.applyMatrix3( m );
+
+					array[ j ] = _vector2$1.x;
+					array[ j + 1 ] = _vector2$1.y;
+
+				}
+
+				return this;
+
+			}
+
+			if ( this.itemSize === 3 ) {
+
+				for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+					const j = i * 3;
+
+					_vector$a.x = array[ j ];
+					_vector$a.y = array[ j + 1 ];
+					_vector$a.z = array[ j + 2 ];
+
+					_vector$a.applyMatrix3( m );
+
+					array[ j ] = _vector$a.x;
+					array[ j + 1 ] = _vector$a.y;
+					array[ j + 2 ] = _vector$a.z;
+
+				}
+
+				return this;
+
+			}
+
+		}
+
 		if ( this.itemSize === 2 ) {
 
 			for ( let i = 0, l = this.count; i < l; i ++ ) {
@@ -17314,6 +17379,33 @@ class BufferAttribute extends EventDispatcher {
 	 * @return {BufferAttribute} A reference to this instance.
 	 */
 	transformDirection( m ) {
+
+		const array = this.array;
+		const itemSize = this.itemSize;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * itemSize;
+
+				_vector$a.x = array[ j ];
+				_vector$a.y = array[ j + 1 ];
+				_vector$a.z = array[ j + 2 ];
+
+				_vector$a.transformDirection( m );
+
+				array[ j ] = _vector$a.x;
+				array[ j + 1 ] = _vector$a.y;
+				array[ j + 2 ] = _vector$a.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
@@ -17622,7 +17714,9 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	clone() {
 
-		return new this.constructor( this.array, this.itemSize ).copy( this );
+		// the constructors of the typed subclasses copy the array they are given and copy() replaces it, so give them an empty one
+
+		return new this.constructor( new this.array.constructor( 0 ), this.itemSize ).copy( this );
 
 	}
 
@@ -17633,10 +17727,19 @@ class BufferAttribute extends EventDispatcher {
 	 */
 	toJSON() {
 
+		const source = this.array;
+		const array = new Array( source.length );
+
+		for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+			array[ i ] = source[ i ];
+
+		}
+
 		const data = {
 			itemSize: this.itemSize,
-			type: this.array.constructor.name,
-			array: Array.from( this.array ),
+			type: source.constructor.name,
+			array: array,
 			normalized: this.normalized
 		};
 
@@ -18343,7 +18446,44 @@ const _max = /*@__PURE__*/ new Vector3();
 
 function isFloat32Vector3( attribute ) {
 
-	return attribute.isBufferAttribute === true && attribute.itemSize === 3 && attribute.array instanceof Float32Array;
+	return isFloat32Attribute( attribute, 3 );
+
+}
+
+function isFloat32Attribute( attribute, itemSize ) {
+
+	return attribute.isBufferAttribute === true && attribute.itemSize === itemSize && attribute.array instanceof Float32Array;
+
+}
+
+// The first two or three components of every item of an attribute as numbers in an array: the array of the attribute
+// itself for a plain Float32 attribute with this item size, the values of the accessors for all other attributes.
+
+function getFloatValues( attribute, itemSize ) {
+
+	if ( isFloat32Attribute( attribute, itemSize ) ) return attribute.array;
+
+	const count = attribute.count;
+	const values = new Float64Array( count * itemSize );
+
+	for ( let i = 0, k = 0; i < count; i ++ ) {
+
+		values[ k ++ ] = attribute.getX( i );
+		values[ k ++ ] = attribute.getY( i );
+
+		if ( itemSize === 3 ) values[ k ++ ] = attribute.getZ( i );
+
+	}
+
+	return values;
+
+}
+
+function addToValues( values, index, vector ) {
+
+	values[ index ] += vector.x;
+	values[ index + 1 ] += vector.y;
+	values[ index + 2 ] += vector.z;
 
 }
 
@@ -19009,10 +19149,28 @@ class BufferGeometry extends EventDispatcher {
 
 			const l = Math.min( points.length, positionAttribute.count ); // make sure data do not exceed buffer size
 
-			for ( let i = 0; i < l; i ++ ) {
+			if ( isFloat32Vector3( positionAttribute ) ) {
 
-				const point = points[ i ];
-				positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+				const array = positionAttribute.array;
+
+				for ( let i = 0, j = 0; i < l; i ++, j += 3 ) {
+
+					const point = points[ i ];
+
+					array[ j ] = point.x;
+					array[ j + 1 ] = point.y;
+					array[ j + 2 ] = point.z || 0;
+
+				}
+
+			} else {
+
+				for ( let i = 0; i < l; i ++ ) {
+
+					const point = points[ i ];
+					positionAttribute.setXYZ( i, point.x, point.y, point.z || 0 );
+
+				}
 
 			}
 
@@ -19286,15 +19444,15 @@ class BufferGeometry extends EventDispatcher {
 
 		}
 
-		const tan1 = [], tan2 = [];
-		const used = new Uint8Array( positionAttribute.count );
+		const vertexCount = positionAttribute.count;
 
-		for ( let i = 0; i < positionAttribute.count; i ++ ) {
+		const tan1 = new Float64Array( vertexCount * 3 ), tan2 = new Float64Array( vertexCount * 3 );
+		const used = new Uint8Array( vertexCount );
 
-			tan1[ i ] = new Vector3();
-			tan2[ i ] = new Vector3();
-
-		}
+		const positions = getFloatValues( positionAttribute, 3 );
+		const normals = getFloatValues( normalAttribute, 3 );
+		const uvs = getFloatValues( uvAttribute, 2 );
+		const tangents = isFloat32Attribute( tangentAttribute, 4 ) ? tangentAttribute.array : null;
 
 		const vA = new Vector3(),
 			vB = new Vector3(),
@@ -19311,13 +19469,13 @@ class BufferGeometry extends EventDispatcher {
 
 			used[ a ] = used[ b ] = used[ c ] = 1;
 
-			vA.fromBufferAttribute( positionAttribute, a );
-			vB.fromBufferAttribute( positionAttribute, b );
-			vC.fromBufferAttribute( positionAttribute, c );
+			vA.set( positions[ a * 3 ], positions[ a * 3 + 1 ], positions[ a * 3 + 2 ] );
+			vB.set( positions[ b * 3 ], positions[ b * 3 + 1 ], positions[ b * 3 + 2 ] );
+			vC.set( positions[ c * 3 ], positions[ c * 3 + 1 ], positions[ c * 3 + 2 ] );
 
-			uvA.fromBufferAttribute( uvAttribute, a );
-			uvB.fromBufferAttribute( uvAttribute, b );
-			uvC.fromBufferAttribute( uvAttribute, c );
+			uvA.set( uvs[ a * 2 ], uvs[ a * 2 + 1 ] );
+			uvB.set( uvs[ b * 2 ], uvs[ b * 2 + 1 ] );
+			uvC.set( uvs[ c * 2 ], uvs[ c * 2 + 1 ] );
 
 			vB.sub( vA );
 			vC.sub( vA );
@@ -19334,13 +19492,13 @@ class BufferGeometry extends EventDispatcher {
 			sdir.copy( vB ).multiplyScalar( uvC.y ).addScaledVector( vC, - uvB.y ).multiplyScalar( r );
 			tdir.copy( vC ).multiplyScalar( uvB.x ).addScaledVector( vB, - uvC.x ).multiplyScalar( r );
 
-			tan1[ a ].add( sdir );
-			tan1[ b ].add( sdir );
-			tan1[ c ].add( sdir );
+			addToValues( tan1, a * 3, sdir );
+			addToValues( tan1, b * 3, sdir );
+			addToValues( tan1, c * 3, sdir );
 
-			tan2[ a ].add( tdir );
-			tan2[ b ].add( tdir );
-			tan2[ c ].add( tdir );
+			addToValues( tan2, a * 3, tdir );
+			addToValues( tan2, b * 3, tdir );
+			addToValues( tan2, c * 3, tdir );
 
 		}
 
@@ -19376,13 +19534,14 @@ class BufferGeometry extends EventDispatcher {
 
 		const tmp = new Vector3(), tmp2 = new Vector3();
 		const n = new Vector3(), n2 = new Vector3();
+		const t = new Vector3(), t2 = new Vector3();
 
 		function handleVertex( v ) {
 
-			n.fromBufferAttribute( normalAttribute, v );
+			n.set( normals[ v * 3 ], normals[ v * 3 + 1 ], normals[ v * 3 + 2 ] );
 			n2.copy( n );
 
-			const t = tan1[ v ];
+			t.set( tan1[ v * 3 ], tan1[ v * 3 + 1 ], tan1[ v * 3 + 2 ] );
 
 			// Gram-Schmidt orthogonalize
 
@@ -19410,10 +19569,22 @@ class BufferGeometry extends EventDispatcher {
 			// Calculate handedness
 
 			tmp2.crossVectors( n2, t );
-			const test = tmp2.dot( tan2[ v ] );
+			t2.set( tan2[ v * 3 ], tan2[ v * 3 + 1 ], tan2[ v * 3 + 2 ] );
+			const test = tmp2.dot( t2 );
 			const w = ( test < 0.0 ) ? -1 : 1.0;
 
-			tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, w );
+			if ( tangents !== null ) {
+
+				tangents[ v * 4 ] = tmp.x;
+				tangents[ v * 4 + 1 ] = tmp.y;
+				tangents[ v * 4 + 2 ] = tmp.z;
+				tangents[ v * 4 + 3 ] = w;
+
+			} else {
+
+				tangentAttribute.setXYZW( v, tmp.x, tmp.y, tmp.z, w );
+
+			}
 
 		}
 
@@ -19737,9 +19908,18 @@ class BufferGeometry extends EventDispatcher {
 
 		if ( index !== null ) {
 
+			const source = index.array;
+			const array = new Array( source.length );
+
+			for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+				array[ i ] = source[ i ];
+
+			}
+
 			data.data.index = {
-				type: index.array.constructor.name,
-				array: Array.prototype.slice.call( index.array )
+				type: source.constructor.name,
+				array: array
 			};
 
 		}
@@ -20210,7 +20390,16 @@ class InterleavedBuffer {
 
 		if ( data.arrayBuffers[ key ] === undefined ) {
 
-			data.arrayBuffers[ key ] = Array.from( new Uint32Array( this.array.slice( 0 ).buffer ) );
+			const words = new Uint32Array( this.array.slice( 0 ).buffer );
+			const array = new Array( words.length );
+
+			for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+				array[ i ] = words[ i ];
+
+			}
+
+			data.arrayBuffers[ key ] = array;
 
 		}
 
@@ -20371,6 +20560,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyMatrix4( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.data.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector$8.x = array[ j ];
+				_vector$8.y = array[ j + 1 ];
+				_vector$8.z = array[ j + 2 ];
+
+				_vector$8.applyMatrix4( m );
+
+				array[ j ] = _vector$8.x;
+				array[ j + 1 ] = _vector$8.y;
+				array[ j + 2 ] = _vector$8.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.data.count; i < l; i ++ ) {
 
 			_vector$8.fromBufferAttribute( this, i );
@@ -20394,6 +20612,35 @@ class InterleavedBufferAttribute {
 	 */
 	applyNormalMatrix( m ) {
 
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector$8.x = array[ j ];
+				_vector$8.y = array[ j + 1 ];
+				_vector$8.z = array[ j + 2 ];
+
+				_vector$8.applyNormalMatrix( m );
+
+				array[ j ] = _vector$8.x;
+				array[ j + 1 ] = _vector$8.y;
+				array[ j + 2 ] = _vector$8.z;
+
+			}
+
+			return this;
+
+		}
+
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
 			_vector$8.fromBufferAttribute( this, i );
@@ -20416,6 +20663,35 @@ class InterleavedBufferAttribute {
 	 * @return {InterleavedBufferAttribute} A reference to this instance.
 	 */
 	transformDirection( m ) {
+
+		const array = this.data.array;
+
+		if ( array instanceof Float32Array ) {
+
+			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
+
+			const stride = this.data.stride;
+			const offset = this.offset;
+
+			for ( let i = 0, l = this.count; i < l; i ++ ) {
+
+				const j = i * stride + offset;
+
+				_vector$8.x = array[ j ];
+				_vector$8.y = array[ j + 1 ];
+				_vector$8.z = array[ j + 2 ];
+
+				_vector$8.transformDirection( m );
+
+				array[ j ] = _vector$8.x;
+				array[ j + 1 ] = _vector$8.y;
+				array[ j + 2 ] = _vector$8.z;
+
+			}
+
+			return this;
+
+		}
 
 		for ( let i = 0, l = this.count; i < l; i ++ ) {
 
@@ -20699,7 +20975,11 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.clone(): Cloning an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			// the array has the size of the loop below, even when the buffer ends in the middle of the last vertex
+
+			const array = new this.array.constructor( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -20707,13 +20987,13 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 
 			}
 
-			return new BufferAttribute( new this.array.constructor( array ), this.itemSize, this.normalized );
+			return new BufferAttribute( array, this.itemSize, this.normalized );
 
 		} else {
 
@@ -20749,7 +21029,9 @@ class InterleavedBufferAttribute {
 
 			log( 'InterleavedBufferAttribute.toJSON(): Serializing an interleaved buffer attribute will de-interleave buffer data.' );
 
-			const array = [];
+			const array = new Array( Math.ceil( this.count ) * this.itemSize );
+
+			let k = 0;
 
 			for ( let i = 0; i < this.count; i ++ ) {
 
@@ -20757,7 +21039,7 @@ class InterleavedBufferAttribute {
 
 				for ( let j = 0; j < this.itemSize; j ++ ) {
 
-					array.push( this.data.array[ index + j ] );
+					array[ k ++ ] = this.data.array[ index + j ];
 
 				}
 
@@ -24188,6 +24470,37 @@ const _morphA = /*@__PURE__*/ new Vector3();
 const _intersectionPoint = /*@__PURE__*/ new Vector3();
 const _intersectionPointWorld = /*@__PURE__*/ new Vector3();
 
+// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+// uses several of them, so plain Float32 positions and plain indices are read from their arrays while a mesh is raycast.
+
+function getPositionArray( object, geometry ) {
+
+	const position = geometry.attributes.position;
+
+	if ( position === undefined || position.isBufferAttribute !== true || position.itemSize !== 3 || ! ( position.array instanceof Float32Array ) ) return null;
+
+	// morph targets and skinning change the vertices that getVertexPosition() returns
+
+	if ( geometry.morphAttributes.position && object.morphTargetInfluences ) return null;
+
+	if ( object.getVertexPosition !== Mesh.prototype.getVertexPosition ) return null;
+
+	return position.array;
+
+}
+
+function getIndexArray( index ) {
+
+	return ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
+}
+
+function getIndex( index, indexArray, i ) {
+
+	return indexArray !== null ? indexArray[ i ] : index.getX( i );
+
+}
+
 /**
  * Class representing triangular polygon mesh based objects.
  *
@@ -24470,6 +24783,9 @@ class Mesh extends Object3D {
 		const groups = geometry.groups;
 		const drawRange = geometry.drawRange;
 
+		const positionArray = getPositionArray( this, geometry );
+		const indexArray = getIndexArray( index );
+
 		if ( index !== null ) {
 
 			// indexed buffer geometry
@@ -24486,11 +24802,11 @@ class Mesh extends Object3D {
 
 					for ( let j = start, jl = end; j < jl; j += 3 ) {
 
-						const a = index.getX( j );
-						const b = index.getX( j + 1 );
-						const c = index.getX( j + 2 );
+						const a = getIndex( index, indexArray, j );
+						const b = getIndex( index, indexArray, j + 1 );
+						const c = getIndex( index, indexArray, j + 2 );
 
-						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 						if ( intersection ) {
 
@@ -24511,11 +24827,11 @@ class Mesh extends Object3D {
 
 				for ( let i = start, il = end; i < il; i += 3 ) {
 
-					const a = index.getX( i );
-					const b = index.getX( i + 1 );
-					const c = index.getX( i + 2 );
+					const a = getIndex( index, indexArray, i );
+					const b = getIndex( index, indexArray, i + 1 );
+					const c = getIndex( index, indexArray, i + 2 );
 
-					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 					if ( intersection ) {
 
@@ -24548,7 +24864,7 @@ class Mesh extends Object3D {
 						const b = j + 1;
 						const c = j + 2;
 
-						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 						if ( intersection ) {
 
@@ -24573,7 +24889,7 @@ class Mesh extends Object3D {
 					const b = i + 1;
 					const c = i + 2;
 
-					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 					if ( intersection ) {
 
@@ -24623,11 +24939,21 @@ function checkIntersection$1( object, material, raycaster, ray, pA, pB, pC, poin
 
 }
 
-function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, normal, a, b, c ) {
+function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, normal, a, b, c, positionArray ) {
 
-	object.getVertexPosition( a, _vA );
-	object.getVertexPosition( b, _vB );
-	object.getVertexPosition( c, _vC );
+	if ( positionArray !== null ) {
+
+		_vA.x = positionArray[ a * 3 ]; _vA.y = positionArray[ a * 3 + 1 ]; _vA.z = positionArray[ a * 3 + 2 ];
+		_vB.x = positionArray[ b * 3 ]; _vB.y = positionArray[ b * 3 + 1 ]; _vB.z = positionArray[ b * 3 + 2 ];
+		_vC.x = positionArray[ c * 3 ]; _vC.y = positionArray[ c * 3 + 1 ]; _vC.z = positionArray[ c * 3 + 2 ];
+
+	} else {
+
+		object.getVertexPosition( a, _vA );
+		object.getVertexPosition( b, _vB );
+		object.getVertexPosition( c, _vC );
+
+	}
 
 	const intersection = checkIntersection$1( object, material, raycaster, ray, _vA, _vB, _vC, _intersectionPoint );
 
@@ -28696,15 +29022,35 @@ class Line extends Object3D {
 		if ( geometry.index === null ) {
 
 			const positionAttribute = geometry.attributes.position;
-			const lineDistances = [ 0 ];
+			const positionArray = ( positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+			const count = positionAttribute.count;
+			const lineDistances = new Float32Array( Math.max( Math.ceil( count ), 1 ) );
 
-			for ( let i = 1, l = positionAttribute.count; i < l; i ++ ) {
+			let distance = 0;
 
-				_vStart.fromBufferAttribute( positionAttribute, i - 1 );
-				_vEnd.fromBufferAttribute( positionAttribute, i );
+			if ( positionArray !== null ) {
 
-				lineDistances[ i ] = lineDistances[ i - 1 ];
-				lineDistances[ i ] += _vStart.distanceTo( _vEnd );
+				for ( let i = 1; i < count; i ++ ) {
+
+					_vStart.x = positionArray[ i * 3 - 3 ]; _vStart.y = positionArray[ i * 3 - 2 ]; _vStart.z = positionArray[ i * 3 - 1 ];
+					_vEnd.x = positionArray[ i * 3 ]; _vEnd.y = positionArray[ i * 3 + 1 ]; _vEnd.z = positionArray[ i * 3 + 2 ];
+
+					distance += _vStart.distanceTo( _vEnd );
+					lineDistances[ i ] = distance;
+
+				}
+
+			} else {
+
+				for ( let i = 1; i < count; i ++ ) {
+
+					_vStart.fromBufferAttribute( positionAttribute, i - 1 );
+					_vEnd.fromBufferAttribute( positionAttribute, i );
+
+					distance += _vStart.distanceTo( _vEnd );
+					lineDistances[ i ] = distance;
+
+				}
 
 			}
 
@@ -28769,6 +29115,12 @@ class Line extends Object3D {
 		const attributes = geometry.attributes;
 		const positionAttribute = attributes.position;
 
+		// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+		// uses several of them, so plain Float32 positions and plain indices are read from their arrays.
+
+		const positionArray = ( positionAttribute !== undefined && positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+		const indexArray = ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
 		if ( index !== null ) {
 
 			const start = Math.max( 0, drawRange.start );
@@ -28776,10 +29128,10 @@ class Line extends Object3D {
 
 			for ( let i = start, l = end - 1; i < l; i += step ) {
 
-				const a = index.getX( i );
-				const b = index.getX( i + 1 );
+				const a = indexArray !== null ? indexArray[ i ] : index.getX( i );
+				const b = indexArray !== null ? indexArray[ i + 1 ] : index.getX( i + 1 );
 
-				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, a, b, i );
+				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, a, b, i, positionArray );
 
 				if ( intersect ) {
 
@@ -28791,10 +29143,10 @@ class Line extends Object3D {
 
 			if ( this.isLineLoop ) {
 
-				const a = index.getX( end - 1 );
-				const b = index.getX( start );
+				const a = indexArray !== null ? indexArray[ end - 1 ] : index.getX( end - 1 );
+				const b = indexArray !== null ? indexArray[ start ] : index.getX( start );
 
-				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, a, b, end - 1 );
+				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, a, b, end - 1, positionArray );
 
 				if ( intersect ) {
 
@@ -28811,7 +29163,7 @@ class Line extends Object3D {
 
 			for ( let i = start, l = end - 1; i < l; i += step ) {
 
-				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, i, i + 1, i );
+				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, i, i + 1, i, positionArray );
 
 				if ( intersect ) {
 
@@ -28823,7 +29175,7 @@ class Line extends Object3D {
 
 			if ( this.isLineLoop ) {
 
-				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, end - 1, start, end - 1 );
+				const intersect = checkIntersection( this, raycaster, _ray$1, localThresholdSq, end - 1, start, end - 1, positionArray );
 
 				if ( intersect ) {
 
@@ -28874,12 +29226,21 @@ class Line extends Object3D {
 
 }
 
-function checkIntersection( object, raycaster, ray, thresholdSq, a, b, i ) {
+function checkIntersection( object, raycaster, ray, thresholdSq, a, b, i, positionArray ) {
 
-	const positionAttribute = object.geometry.attributes.position;
+	if ( positionArray !== null ) {
 
-	_vStart.fromBufferAttribute( positionAttribute, a );
-	_vEnd.fromBufferAttribute( positionAttribute, b );
+		_vStart.x = positionArray[ a * 3 ]; _vStart.y = positionArray[ a * 3 + 1 ]; _vStart.z = positionArray[ a * 3 + 2 ];
+		_vEnd.x = positionArray[ b * 3 ]; _vEnd.y = positionArray[ b * 3 + 1 ]; _vEnd.z = positionArray[ b * 3 + 2 ];
+
+	} else {
+
+		const positionAttribute = object.geometry.attributes.position;
+
+		_vStart.fromBufferAttribute( positionAttribute, a );
+		_vEnd.fromBufferAttribute( positionAttribute, b );
+
+	}
 
 	const distSq = ray.distanceSqToSegment( _vStart, _vEnd, _intersectPointOnRay, _intersectPointOnSegment );
 
@@ -28949,15 +29310,37 @@ class LineSegments extends Line {
 		if ( geometry.index === null ) {
 
 			const positionAttribute = geometry.attributes.position;
-			const lineDistances = [];
+			const positionArray = ( positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+			const count = positionAttribute.count;
+			const lineDistances = new Float32Array( Math.ceil( count / 2 ) * 2 );
 
-			for ( let i = 0, l = positionAttribute.count; i < l; i += 2 ) {
+			let distance = 0;
 
-				_start.fromBufferAttribute( positionAttribute, i );
-				_end.fromBufferAttribute( positionAttribute, i + 1 );
+			if ( positionArray !== null ) {
 
-				lineDistances[ i ] = ( i === 0 ) ? 0 : lineDistances[ i - 1 ];
-				lineDistances[ i + 1 ] = lineDistances[ i ] + _start.distanceTo( _end );
+				for ( let i = 0; i < count; i += 2 ) {
+
+					_start.x = positionArray[ i * 3 ]; _start.y = positionArray[ i * 3 + 1 ]; _start.z = positionArray[ i * 3 + 2 ];
+					_end.x = positionArray[ i * 3 + 3 ]; _end.y = positionArray[ i * 3 + 4 ]; _end.z = positionArray[ i * 3 + 5 ];
+
+					lineDistances[ i ] = distance;
+					distance += _start.distanceTo( _end );
+					lineDistances[ i + 1 ] = distance;
+
+				}
+
+			} else {
+
+				for ( let i = 0; i < count; i += 2 ) {
+
+					_start.fromBufferAttribute( positionAttribute, i );
+					_end.fromBufferAttribute( positionAttribute, i + 1 );
+
+					lineDistances[ i ] = distance;
+					distance += _start.distanceTo( _end );
+					lineDistances[ i + 1 ] = distance;
+
+				}
 
 			}
 
@@ -29303,6 +29686,12 @@ class Points extends Object3D {
 		const attributes = geometry.attributes;
 		const positionAttribute = attributes.position;
 
+		// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+		// uses several of them, so plain Float32 positions and plain indices are read from their arrays.
+
+		const positionArray = ( positionAttribute !== undefined && positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+		const indexArray = ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
 		if ( index !== null ) {
 
 			const start = Math.max( 0, drawRange.start );
@@ -29310,9 +29699,19 @@ class Points extends Object3D {
 
 			for ( let i = start, il = end; i < il; i ++ ) {
 
-				const a = index.getX( i );
+				const a = indexArray !== null ? indexArray[ i ] : index.getX( i );
 
-				_position$3.fromBufferAttribute( positionAttribute, a );
+				if ( positionArray !== null ) {
+
+					_position$3.x = positionArray[ a * 3 ];
+					_position$3.y = positionArray[ a * 3 + 1 ];
+					_position$3.z = positionArray[ a * 3 + 2 ];
+
+				} else {
+
+					_position$3.fromBufferAttribute( positionAttribute, a );
+
+				}
 
 				testPoint( _position$3, a, localThresholdSq, matrixWorld, raycaster, intersects, this );
 
@@ -29325,7 +29724,17 @@ class Points extends Object3D {
 
 			for ( let i = start, l = end; i < l; i ++ ) {
 
-				_position$3.fromBufferAttribute( positionAttribute, i );
+				if ( positionArray !== null ) {
+
+					_position$3.x = positionArray[ i * 3 ];
+					_position$3.y = positionArray[ i * 3 + 1 ];
+					_position$3.z = positionArray[ i * 3 + 2 ];
+
+				} else {
+
+					_position$3.fromBufferAttribute( positionAttribute, i );
+
+				}
 
 				testPoint( _position$3, i, localThresholdSq, matrixWorld, raycaster, intersects, this );
 
