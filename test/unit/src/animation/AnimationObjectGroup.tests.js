@@ -94,6 +94,49 @@ export default QUnit.module( 'Animation', () => {
 
 		} );
 
+		QUnit.test( 'subscribe_ and unsubscribe_', ( assert ) => {
+
+			const group = new AnimationObjectGroup( new Object3D(), new Object3D() );
+
+			const bindingsA = group.subscribe_( PathA, ParsedPathA );
+			const bindingsB = group.subscribe_( PathB, ParsedPathB );
+			const bindingsC = group.subscribe_( PathC, ParsedPathC );
+
+			const pathsOf = ( bindings ) => bindings.map( ( binding ) => binding.path );
+
+			assert.strictEqual( group.subscribe_( PathB, ParsedPathB ), bindingsB, 'A path that is subscribed again returns its array' );
+
+			// the last path takes the place of the path that is unsubscribed
+
+			group.unsubscribe_( PathB );
+
+			assert.strictEqual( group.subscribe_( PathA, ParsedPathA ), bindingsA, 'The path before the unsubscribed one keeps its array' );
+			assert.strictEqual( group.subscribe_( PathC, ParsedPathC ), bindingsC, 'The path that took the place keeps its array' );
+
+			const bindingsB2 = group.subscribe_( PathB, ParsedPathB );
+
+			assert.notStrictEqual( bindingsB2, bindingsC, 'A path that is subscribed after unsubscribe_ does not get the array of another path' );
+			assert.deepEqual( pathsOf( bindingsB2 ), [ PathB, PathB ], 'A path that is subscribed after unsubscribe_ has bindings of its path for each object' );
+
+			// the last path is unsubscribed
+
+			group.unsubscribe_( PathB );
+
+			const bindingsB3 = group.subscribe_( PathB, ParsedPathB );
+
+			assert.ok( Array.isArray( bindingsB3 ), 'The path that was the last one is subscribed again with an array' );
+			assert.deepEqual( pathsOf( bindingsB3 ), [ PathB, PathB ], 'The path that was the last one has bindings of its path for each object' );
+
+			// the arrays of the subscribed paths follow the objects of the group
+
+			group.add( new Object3D() );
+
+			assert.strictEqual( bindingsA.length, 3, 'The array of the first path follows the objects' );
+			assert.strictEqual( bindingsC.length, 3, 'The array of the third path follows the objects' );
+			assert.strictEqual( bindingsB3.length, 3, 'The array of the path that was subscribed again follows the objects' );
+
+		} );
+
 		// OTHERS
 		QUnit.test( 'smoke test', ( assert ) => {
 
