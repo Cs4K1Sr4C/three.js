@@ -67,6 +67,83 @@ function addToValues( values, index, vector ) {
 
 }
 
+// The largest index of an array of unsigned integers, Infinity for any other array: negative and fractional indices
+// are left to the loop over the elements in toNonIndexed().
+
+function maxIndex( indices ) {
+
+	if ( ! ( indices instanceof Uint16Array || indices instanceof Uint32Array || indices instanceof Uint8Array ) ) return Infinity;
+
+	let max = 0;
+
+	for ( let i = 0, l = indices.length; i < l; i ++ ) {
+
+		if ( indices[ i ] > max ) max = indices[ i ];
+
+	}
+
+	return max;
+
+}
+
+// Copies the items of an attribute to the order of the indices, the largest of which is max. The items are moved as words of 4, 2 or
+// 1 byte, whatever the type of the elements: the loop sees three types of arrays at most, where a loop over the elements sees every
+// type of the page, and the bytes arrive unchanged. Returns false without writing when an index points behind the data, which the
+// loop over the elements has to handle.
+
+function gatherItems( attribute, array2, indices, max ) {
+
+	const array = attribute.array;
+	const itemSize = attribute.itemSize;
+	const stride = attribute.isInterleavedBufferAttribute ? attribute.data.stride : itemSize;
+	const offset = attribute.isInterleavedBufferAttribute ? attribute.offset : 0;
+
+	const bytes = array.BYTES_PER_ELEMENT;
+	const itemBytes = itemSize * bytes, strideBytes = stride * bytes, offsetBytes = offset * bytes;
+
+	let shift = 0;
+
+	if ( array.byteOffset % 4 === 0 && itemBytes % 4 === 0 && strideBytes % 4 === 0 && offsetBytes % 4 === 0 ) shift = 2;
+	else if ( array.byteOffset % 2 === 0 && itemBytes % 2 === 0 && strideBytes % 2 === 0 && offsetBytes % 2 === 0 ) shift = 1;
+
+	const word = 1 << shift;
+	const words = itemBytes >> shift, strideWords = strideBytes >> shift, offsetWords = offsetBytes >> shift;
+	const length = Math.floor( array.byteLength / word );
+
+	if ( ! ( max * strideWords + offsetWords + words <= length ) ) return false;
+
+	const Words = shift === 2 ? Uint32Array : ( shift === 1 ? Uint16Array : Uint8Array );
+
+	const source = new Words( array.buffer, array.byteOffset, length );
+	const target = new Words( array2.buffer, array2.byteOffset, array2.byteLength / word );
+
+	for ( let i = 0, d = 0, l = indices.length; i < l; i ++ ) {
+
+		let s = indices[ i ] * strideWords + offsetWords;
+
+		if ( words === 3 ) {
+
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+
+		} else if ( words === 2 ) {
+
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+
+		} else {
+
+			for ( let j = 0; j < words; j ++ ) target[ d ++ ] = source[ s ++ ];
+
+		}
+
+	}
+
+	return true;
+
+}
+
 // Adds the face normals to the vertex normals. Performs the same operations in the same order as the
 // Vector3 based implementation in computeVertexNormals() so that both paths produce identical results.
 
@@ -1344,13 +1421,15 @@ class BufferGeometry extends EventDispatcher {
 	 */
 	toNonIndexed() {
 
-		function convertBufferAttribute( attribute, indices ) {
+		function convertBufferAttribute( attribute, indices, max ) {
 
 			const array = attribute.array;
 			const itemSize = attribute.itemSize;
 			const normalized = attribute.normalized;
 
 			const array2 = new array.constructor( indices.length * itemSize );
+
+			if ( gatherItems( attribute, array2, indices, max ) ) return new BufferAttribute( array2, itemSize, normalized );
 
 			let index = 0, index2 = 0;
 
@@ -1391,6 +1470,7 @@ class BufferGeometry extends EventDispatcher {
 
 		const indices = this.index.array;
 		const attributes = this.attributes;
+		const max = maxIndex( indices );
 
 		// attributes
 
@@ -1398,7 +1478,7 @@ class BufferGeometry extends EventDispatcher {
 
 			const attribute = attributes[ name ];
 
-			const newAttribute = convertBufferAttribute( attribute, indices );
+			const newAttribute = convertBufferAttribute( attribute, indices, max );
 
 			geometry2.setAttribute( name, newAttribute );
 
@@ -1417,7 +1497,7 @@ class BufferGeometry extends EventDispatcher {
 
 				const attribute = morphAttribute[ i ];
 
-				const newAttribute = convertBufferAttribute( attribute, indices );
+				const newAttribute = convertBufferAttribute( attribute, indices, max );
 
 				morphArray.push( newAttribute );
 
