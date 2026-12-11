@@ -343,6 +343,8 @@ class Color {
 
 					}
 
+					warn( 'Color: Invalid rgb color ' + style );
+
 					break;
 
 				case 'hsl':
@@ -362,6 +364,8 @@ class Color {
 						);
 
 					}
+
+					warn( 'Color: Invalid hsl color ' + style );
 
 					break;
 
