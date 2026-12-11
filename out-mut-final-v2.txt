@@ -1,0 +1,27 @@
+m01-no-bounds-padding differences= 0 queries= 292104 first= -
+m02-padding-1e-9 differences= 0 queries= 292104 first= -
+m03-tmax-short differences= 41881 queries= 292104 first= length 1 vs 0
+m04-tmax-no-slack differences= 3 queries= 292104 first= length 1 vs 0
+m05-no-always-list differences= 1010 queries= 292104 first= length 1 vs 0
+m06-no-sort differences= 0 queries= 292104 first= -
+m06b-no-sort-at-all differences= 23285 queries= 292104 first= hit 0: distance/faceIndex
+m07-leaf-short differences= 120672 queries= 292104 first= length 1 vs 0
+m08-tfar-strict differences= 0 queries= 292104 first= -
+m09-tfar-positive differences= 0 queries= 292104 first= -
+m10-no-sliver-rule differences= 0 queries= 292104 first= -
+m11-sliver-rule-1e-6 differences= 0 queries= 292104 first= -
+m12-floor-triangles differences= 0 queries= 292104 first= -
+m13-faceindex differences= 189769 queries= 292104 first= hit 0: distance/faceIndex
+m14-no-normal-flip differences= 100249 queries= 292104 first= hit 0: normal
+m15-no-query-padding differences= 0 queries= 292104 first= -
+m16-nonfinite-not-always differences= 335 queries= 292104 first= length 37 vs 36
+m17-backside differences= 62752 queries= 292104 first= hit 0: distance/faceIndex
+m18-bounds-end-1 differences= 25913 queries= 292104 first= length 1 vs 0
+m19-right-child-skip differences= 166141 queries= 292104 first= length 1 vs 0
+m20-equal-vertices-kept differences= 0 queries= 292104 first= -
+m21-far-ignored-dir-scale differences= 17230 queries= 292104 first= length 1 vs 0
+m22-slab-ignore-x differences= 0 queries= 292104 first= -
+m23-uv-skipped differences= 75114 queries= 292104 first= hit 0: uv1
+m24-matrix-row-guard-off differences= 1729 queries= 292104 first= length 2 vs 0
+m26-unpadded-boxes differences= 0 queries= 292104 first= -
+m27-unpadded-no-query-padding differences= 1405 queries= 292104 first= length 2 vs 1

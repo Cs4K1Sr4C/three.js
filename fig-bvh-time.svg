@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="880" viewBox="0 0 1180 880" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">BVHMesh: time of one raycast against the number of triangles</title>
+<desc id="d">Four panels, one per geometry. Each has two lines, the time of Mesh and the time of BVHMesh for one ray, against the number of triangles, both axes logarithmic. The two lines are as far apart as the speedup in the table of the pull request.</desc>
+<rect width="1180" height="880" fill="#ffffff"/>
+<text x="24.0" y="36.0" font-size="22" fill="#191919" font-weight="600" text-anchor="start">BVHMesh: time of one raycast against the number of triangles</text>
+<text x="24.0" y="62.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">raycaster.intersectObject( mesh ), median of 5 rounds that alternate between the two classes, Node 22 on a shared four-core machine, lower is better.</text>
+<text x="24.0" y="82.0" font-size="14" fill="#595959" font-weight="400" text-anchor="start">Both axes are logarithmic and the same in every panel. The dashed line is 100 triangles, the default of minTriangles: a geometry with fewer triangles gets no hierarchy.</text>
+<circle cx="34.0" cy="108.0" r="5" fill="#595959" stroke="#ffffff" stroke-width="2"></circle>
+<text x="46.0" y="112.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">Mesh</text>
+<circle cx="112.0" cy="108.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="124.0" cy="108.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="136.0" cy="108.0" r="5" fill="#00b894" stroke="#ffffff" stroke-width="2"></circle>
+<circle cx="148.0" cy="108.0" r="5" fill="#f2a600" stroke="#ffffff" stroke-width="2"></circle>
+<text x="160.0" y="112.0" font-size="13" fill="#191919" font-weight="400" text-anchor="start">BVHMesh, in the color of the geometry</text>
+<text x="38.0" y="136.0" font-size="15" fill="#191919" font-weight="600" text-anchor="start">Sphere</text>
+<text x="38.0" y="156.0" font-size="12" fill="#595959" font-weight="400" text-anchor="start">about 2 hits per ray</text>
+<line x1="86.0" y1="397.8" x2="458.0" y2="397.8" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="401.8" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 µs</text>
+<line x1="86.0" y1="350.6" x2="458.0" y2="350.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="354.6" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 µs</text>
+<line x1="86.0" y1="303.4" x2="458.0" y2="303.4" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="307.4" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 µs</text>
+<line x1="86.0" y1="256.2" x2="458.0" y2="256.2" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="260.2" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="86.0" y1="209.0" x2="458.0" y2="209.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="213.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="153.6" y1="176.0" x2="153.6" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="153.6" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100</text>
+<line x1="232.8" y1="176.0" x2="232.8" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="232.8" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1,000</text>
+<line x1="311.9" y1="176.0" x2="311.9" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="311.9" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">10,000</text>
+<line x1="391.1" y1="176.0" x2="391.1" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="391.1" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100,000</text>
+<line x1="153.6" y1="176.0" x2="153.6" y2="412.0" stroke="#595959" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="159.6" y="188.0" font-size="11" fill="#595959" font-weight="400" text-anchor="start">minTriangles</text>
+<text x="272.0" y="450.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">triangles</text>
+<polyline points="104.5,381.3 128.4,374.4 145.9,369.7 159.9,363.3 181.3,354.4 231.4,329.5 303.9,288.9 376.3,245.5 448.0,202.5" fill="none" stroke="#595959" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="104.5,378.6 128.4,376.0 145.9,374.1 159.9,373.1 181.3,371.1 231.4,369.3 303.9,365.0 376.3,365.7 448.0,373.5" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="104.5" cy="381.3" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 24 triangles: Mesh 2.2 µs per ray, BVHMesh 2.5 µs per ray, 0.88×</title></circle>
+<circle cx="128.4" cy="374.4" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 48 triangles: Mesh 3.1 µs per ray, BVHMesh 2.9 µs per ray, 1.08×</title></circle>
+<circle cx="145.9" cy="369.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 80 triangles: Mesh 3.9 µs per ray, BVHMesh 3.2 µs per ray, 1.24×</title></circle>
+<circle cx="159.9" cy="363.3" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 120 triangles: Mesh 5.4 µs per ray, BVHMesh 3.3 µs per ray, 1.61×</title></circle>
+<circle cx="181.3" cy="354.4" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 224 triangles: Mesh 8.3 µs per ray, BVHMesh 3.7 µs per ray, 2.26×</title></circle>
+<circle cx="231.4" cy="329.5" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 960 triangles: Mesh 28.0 µs per ray, BVHMesh 4.0 µs per ray, 6.97×</title></circle>
+<circle cx="303.9" cy="288.9" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 7920 triangles: Mesh 202.5 µs per ray, BVHMesh 5.0 µs per ray, 40.9×</title></circle>
+<circle cx="376.3" cy="245.5" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 65024 triangles: Mesh 1.7 ms per ray, BVHMesh 4.8 µs per ray, 351×</title></circle>
+<circle cx="448.0" cy="202.5" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>sphere, 522728 triangles: Mesh 13.8 ms per ray, BVHMesh 3.3 µs per ray, 4197×</title></circle>
+<circle cx="104.5" cy="378.6" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 24 triangles: Mesh 2.2 µs per ray, BVHMesh 2.5 µs per ray, 0.88×</title></circle>
+<circle cx="128.4" cy="376.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 48 triangles: Mesh 3.1 µs per ray, BVHMesh 2.9 µs per ray, 1.08×</title></circle>
+<circle cx="145.9" cy="374.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 80 triangles: Mesh 3.9 µs per ray, BVHMesh 3.2 µs per ray, 1.24×</title></circle>
+<circle cx="159.9" cy="373.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 120 triangles: Mesh 5.4 µs per ray, BVHMesh 3.3 µs per ray, 1.61×</title></circle>
+<circle cx="181.3" cy="371.1" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 224 triangles: Mesh 8.3 µs per ray, BVHMesh 3.7 µs per ray, 2.26×</title></circle>
+<circle cx="231.4" cy="369.3" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 960 triangles: Mesh 28.0 µs per ray, BVHMesh 4.0 µs per ray, 6.97×</title></circle>
+<circle cx="303.9" cy="365.0" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 7920 triangles: Mesh 202.5 µs per ray, BVHMesh 5.0 µs per ray, 40.9×</title></circle>
+<circle cx="376.3" cy="365.7" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 65024 triangles: Mesh 1.7 ms per ray, BVHMesh 4.8 µs per ray, 351×</title></circle>
+<circle cx="448.0" cy="373.5" r="4.5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>sphere, 522728 triangles: Mesh 13.8 ms per ray, BVHMesh 3.3 µs per ray, 4197×</title></circle>
+<text x="460.0" y="206.5" font-size="12" fill="#191919" font-weight="400" text-anchor="start">Mesh  13.8 ms</text>
+<text x="460.0" y="377.5" font-size="12" fill="#191919" font-weight="400" text-anchor="start">BVHMesh  3.3 µs</text>
+<text x="614.0" y="136.0" font-size="15" fill="#191919" font-weight="600" text-anchor="start">Terrain ( a grid with heights )</text>
+<text x="614.0" y="156.0" font-size="12" fill="#595959" font-weight="400" text-anchor="start">0.6 to 0.8 hits per ray</text>
+<line x1="662.0" y1="397.8" x2="1034.0" y2="397.8" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="401.8" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 µs</text>
+<line x1="662.0" y1="350.6" x2="1034.0" y2="350.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="354.6" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 µs</text>
+<line x1="662.0" y1="303.4" x2="1034.0" y2="303.4" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="307.4" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 µs</text>
+<line x1="662.0" y1="256.2" x2="1034.0" y2="256.2" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="260.2" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="662.0" y1="209.0" x2="1034.0" y2="209.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="213.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="729.6" y1="176.0" x2="729.6" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="729.6" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100</text>
+<line x1="808.8" y1="176.0" x2="808.8" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="808.8" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1,000</text>
+<line x1="887.9" y1="176.0" x2="887.9" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="887.9" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">10,000</text>
+<line x1="967.1" y1="176.0" x2="967.1" y2="412.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="967.1" y="430.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100,000</text>
+<line x1="729.6" y1="176.0" x2="729.6" y2="412.0" stroke="#595959" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="735.6" y="188.0" font-size="11" fill="#595959" font-weight="400" text-anchor="start">minTriangles</text>
+<text x="848.0" y="450.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">triangles</text>
+<polyline points="670.6,395.7 690.4,388.4 718.3,376.2 728.9,370.2 738.1,365.7 760.0,354.0 810.7,325.8 881.1,285.0 952.6,243.9 1024.1,201.3" fill="none" stroke="#595959" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="670.6,403.8 690.4,399.5 718.3,398.3 728.9,395.6 738.1,393.7 760.0,392.0 810.7,385.8 881.1,381.3 952.6,389.3 1024.1,384.1" fill="none" stroke="#f47230" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="670.6" cy="395.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 18 triangles: Mesh 1.1 µs per ray, BVHMesh 746 ns per ray, 1.48×</title></circle>
+<circle cx="690.4" cy="388.4" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 32 triangles: Mesh 1.6 µs per ray, BVHMesh 919 ns per ray, 1.73×</title></circle>
+<circle cx="718.3" cy="376.2" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 72 triangles: Mesh 2.9 µs per ray, BVHMesh 976 ns per ray, 2.93×</title></circle>
+<circle cx="728.9" cy="370.2" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 98 triangles: Mesh 3.9 µs per ray, BVHMesh 1.1 µs per ray, 3.46×</title></circle>
+<circle cx="738.1" cy="365.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 128 triangles: Mesh 4.8 µs per ray, BVHMesh 1.2 µs per ray, 3.91×</title></circle>
+<circle cx="760.0" cy="354.0" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 242 triangles: Mesh 8.5 µs per ray, BVHMesh 1.3 µs per ray, 6.39×</title></circle>
+<circle cx="810.7" cy="325.8" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 1058 triangles: Mesh 33.5 µs per ray, BVHMesh 1.8 µs per ray, 18.6×</title></circle>
+<circle cx="881.1" cy="285.0" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 8192 triangles: Mesh 245.0 µs per ray, BVHMesh 2.2 µs per ray, 109×</title></circle>
+<circle cx="952.6" cy="243.9" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 65522 triangles: Mesh 1.8 ms per ray, BVHMesh 1.5 µs per ray, 1207×</title></circle>
+<circle cx="1024.1" cy="201.3" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>terrain, 524288 triangles: Mesh 14.6 ms per ray, BVHMesh 1.9 µs per ray, 7485×</title></circle>
+<circle cx="670.6" cy="403.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 18 triangles: Mesh 1.1 µs per ray, BVHMesh 746 ns per ray, 1.48×</title></circle>
+<circle cx="690.4" cy="399.5" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 32 triangles: Mesh 1.6 µs per ray, BVHMesh 919 ns per ray, 1.73×</title></circle>
+<circle cx="718.3" cy="398.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 72 triangles: Mesh 2.9 µs per ray, BVHMesh 976 ns per ray, 2.93×</title></circle>
+<circle cx="728.9" cy="395.6" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 98 triangles: Mesh 3.9 µs per ray, BVHMesh 1.1 µs per ray, 3.46×</title></circle>
+<circle cx="738.1" cy="393.7" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 128 triangles: Mesh 4.8 µs per ray, BVHMesh 1.2 µs per ray, 3.91×</title></circle>
+<circle cx="760.0" cy="392.0" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 242 triangles: Mesh 8.5 µs per ray, BVHMesh 1.3 µs per ray, 6.39×</title></circle>
+<circle cx="810.7" cy="385.8" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 1058 triangles: Mesh 33.5 µs per ray, BVHMesh 1.8 µs per ray, 18.6×</title></circle>
+<circle cx="881.1" cy="381.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 8192 triangles: Mesh 245.0 µs per ray, BVHMesh 2.2 µs per ray, 109×</title></circle>
+<circle cx="952.6" cy="389.3" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 65522 triangles: Mesh 1.8 ms per ray, BVHMesh 1.5 µs per ray, 1207×</title></circle>
+<circle cx="1024.1" cy="384.1" r="4.5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>terrain, 524288 triangles: Mesh 14.6 ms per ray, BVHMesh 1.9 µs per ray, 7485×</title></circle>
+<text x="1036.1" y="205.3" font-size="12" fill="#191919" font-weight="400" text-anchor="start">Mesh  14.6 ms</text>
+<text x="1036.1" y="388.1" font-size="12" fill="#191919" font-weight="400" text-anchor="start">BVHMesh  1.9 µs</text>
+<text x="38.0" y="484.0" font-size="15" fill="#191919" font-weight="600" text-anchor="start">Small triangles at random</text>
+<text x="38.0" y="504.0" font-size="12" fill="#595959" font-weight="400" text-anchor="start">0.5 to 17 hits per ray</text>
+<line x1="86.0" y1="745.8" x2="458.0" y2="745.8" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="749.8" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 µs</text>
+<line x1="86.0" y1="698.6" x2="458.0" y2="698.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="702.6" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 µs</text>
+<line x1="86.0" y1="651.4" x2="458.0" y2="651.4" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="655.4" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 µs</text>
+<line x1="86.0" y1="604.2" x2="458.0" y2="604.2" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="608.2" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="86.0" y1="557.0" x2="458.0" y2="557.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="78.0" y="561.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="153.6" y1="524.0" x2="153.6" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="153.6" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100</text>
+<line x1="232.8" y1="524.0" x2="232.8" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="232.8" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1,000</text>
+<line x1="311.9" y1="524.0" x2="311.9" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="311.9" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">10,000</text>
+<line x1="391.1" y1="524.0" x2="391.1" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="391.1" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100,000</text>
+<line x1="153.6" y1="524.0" x2="153.6" y2="760.0" stroke="#595959" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="159.6" y="536.0" font-size="11" fill="#595959" font-weight="400" text-anchor="start">minTriangles</text>
+<text x="272.0" y="798.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">triangles</text>
+<polyline points="118.5,733.3 138.3,722.6 153.6,713.1 166.1,706.1 185.9,695.2 233.6,668.0 305.1,625.7 376.6,582.7 448.1,539.0" fill="none" stroke="#595959" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="118.5,738.2 138.3,732.4 153.6,726.0 166.1,722.3 185.9,719.4 233.6,710.1 305.1,694.4 376.6,678.8 448.1,663.0" fill="none" stroke="#00b894" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="118.5" cy="733.3" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 36 triangles: Mesh 1.8 µs per ray, BVHMesh 1.4 µs per ray, 1.27×</title></circle>
+<circle cx="138.3" cy="722.6" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 64 triangles: Mesh 3.1 µs per ray, BVHMesh 1.9 µs per ray, 1.61×</title></circle>
+<circle cx="153.6" cy="713.1" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 100 triangles: Mesh 4.9 µs per ray, BVHMesh 2.6 µs per ray, 1.88×</title></circle>
+<circle cx="166.1" cy="706.1" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 144 triangles: Mesh 6.9 µs per ray, BVHMesh 3.2 µs per ray, 2.19×</title></circle>
+<circle cx="185.9" cy="695.2" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 256 triangles: Mesh 11.8 µs per ray, BVHMesh 3.6 µs per ray, 3.25×</title></circle>
+<circle cx="233.6" cy="668.0" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 1024 triangles: Mesh 44.5 µs per ray, BVHMesh 5.7 µs per ray, 7.79×</title></circle>
+<circle cx="305.1" cy="625.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 8192 triangles: Mesh 350.4 µs per ray, BVHMesh 12.3 µs per ray, 28.5×</title></circle>
+<circle cx="376.6" cy="582.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 65536 triangles: Mesh 2.9 ms per ray, BVHMesh 26.2 µs per ray, 109×</title></circle>
+<circle cx="448.1" cy="539.0" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>small triangles, 524288 triangles: Mesh 24.1 ms per ray, BVHMesh 56.8 µs per ray, 424×</title></circle>
+<circle cx="118.5" cy="738.2" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 36 triangles: Mesh 1.8 µs per ray, BVHMesh 1.4 µs per ray, 1.27×</title></circle>
+<circle cx="138.3" cy="732.4" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 64 triangles: Mesh 3.1 µs per ray, BVHMesh 1.9 µs per ray, 1.61×</title></circle>
+<circle cx="153.6" cy="726.0" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 100 triangles: Mesh 4.9 µs per ray, BVHMesh 2.6 µs per ray, 1.88×</title></circle>
+<circle cx="166.1" cy="722.3" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 144 triangles: Mesh 6.9 µs per ray, BVHMesh 3.2 µs per ray, 2.19×</title></circle>
+<circle cx="185.9" cy="719.4" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 256 triangles: Mesh 11.8 µs per ray, BVHMesh 3.6 µs per ray, 3.25×</title></circle>
+<circle cx="233.6" cy="710.1" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 1024 triangles: Mesh 44.5 µs per ray, BVHMesh 5.7 µs per ray, 7.79×</title></circle>
+<circle cx="305.1" cy="694.4" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 8192 triangles: Mesh 350.4 µs per ray, BVHMesh 12.3 µs per ray, 28.5×</title></circle>
+<circle cx="376.6" cy="678.8" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 65536 triangles: Mesh 2.9 ms per ray, BVHMesh 26.2 µs per ray, 109×</title></circle>
+<circle cx="448.1" cy="663.0" r="4.5" fill="#00b894" stroke="#ffffff" stroke-width="2"><title>small triangles, 524288 triangles: Mesh 24.1 ms per ray, BVHMesh 56.8 µs per ray, 424×</title></circle>
+<text x="460.1" y="543.0" font-size="12" fill="#191919" font-weight="400" text-anchor="start">Mesh  24.1 ms</text>
+<text x="460.1" y="667.0" font-size="12" fill="#191919" font-weight="400" text-anchor="start">BVHMesh  56.8 µs</text>
+<text x="614.0" y="484.0" font-size="15" fill="#191919" font-weight="600" text-anchor="start">Large triangles at random ( they all overlap )</text>
+<text x="614.0" y="504.0" font-size="12" fill="#595959" font-weight="400" text-anchor="start">0.5 to 5098 hits per ray</text>
+<line x1="662.0" y1="745.8" x2="1034.0" y2="745.8" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="749.8" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 µs</text>
+<line x1="662.0" y1="698.6" x2="1034.0" y2="698.6" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="702.6" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 µs</text>
+<line x1="662.0" y1="651.4" x2="1034.0" y2="651.4" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="655.4" font-size="11" fill="#595959" font-weight="400" text-anchor="end">100 µs</text>
+<line x1="662.0" y1="604.2" x2="1034.0" y2="604.2" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="608.2" font-size="11" fill="#595959" font-weight="400" text-anchor="end">1 ms</text>
+<line x1="662.0" y1="557.0" x2="1034.0" y2="557.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="654.0" y="561.0" font-size="11" fill="#595959" font-weight="400" text-anchor="end">10 ms</text>
+<line x1="729.6" y1="524.0" x2="729.6" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="729.6" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100</text>
+<line x1="808.8" y1="524.0" x2="808.8" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="808.8" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">1,000</text>
+<line x1="887.9" y1="524.0" x2="887.9" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="887.9" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">10,000</text>
+<line x1="967.1" y1="524.0" x2="967.1" y2="760.0" stroke="#e6e6e6" stroke-width="1"/>
+<text x="967.1" y="778.0" font-size="11" fill="#595959" font-weight="400" text-anchor="middle">100,000</text>
+<line x1="729.6" y1="524.0" x2="729.6" y2="760.0" stroke="#595959" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text x="735.6" y="536.0" font-size="11" fill="#595959" font-weight="400" text-anchor="start">minTriangles</text>
+<text x="848.0" y="798.0" font-size="12" fill="#595959" font-weight="400" text-anchor="middle">triangles</text>
+<polyline points="694.5,733.5 714.3,722.1 729.6,712.9 742.1,705.6 761.9,693.9 809.6,666.2 881.1,623.3 952.6,580.9 1024.1,536.7" fill="none" stroke="#595959" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="694.5,738.3 714.3,728.7 729.6,720.6 742.1,714.8 761.9,706.0 809.6,684.0 881.1,643.0 952.6,602.9 1024.1,555.8" fill="none" stroke="#f2a600" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="694.5" cy="733.5" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 36 triangles: Mesh 1.8 µs per ray, BVHMesh 1.4 µs per ray, 1.26×</title></circle>
+<circle cx="714.3" cy="722.1" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 64 triangles: Mesh 3.2 µs per ray, BVHMesh 2.3 µs per ray, 1.38×</title></circle>
+<circle cx="729.6" cy="712.9" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 100 triangles: Mesh 5.0 µs per ray, BVHMesh 3.4 µs per ray, 1.46×</title></circle>
+<circle cx="742.1" cy="705.6" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 144 triangles: Mesh 7.1 µs per ray, BVHMesh 4.5 µs per ray, 1.56×</title></circle>
+<circle cx="761.9" cy="693.9" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 256 triangles: Mesh 12.6 µs per ray, BVHMesh 7.0 µs per ray, 1.80×</title></circle>
+<circle cx="809.6" cy="666.2" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 1024 triangles: Mesh 48.6 µs per ray, BVHMesh 20.4 µs per ray, 2.39×</title></circle>
+<circle cx="881.1" cy="623.3" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 8192 triangles: Mesh 393.4 µs per ray, BVHMesh 150.5 µs per ray, 2.61×</title></circle>
+<circle cx="952.6" cy="580.9" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 65536 triangles: Mesh 3.1 ms per ray, BVHMesh 1.1 ms per ray, 2.92×</title></circle>
+<circle cx="1024.1" cy="536.7" r="4.5" fill="#595959" stroke="#ffffff" stroke-width="2"><title>large triangles, 524288 triangles: Mesh 26.9 ms per ray, BVHMesh 10.6 ms per ray, 2.54×</title></circle>
+<circle cx="694.5" cy="738.3" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 36 triangles: Mesh 1.8 µs per ray, BVHMesh 1.4 µs per ray, 1.26×</title></circle>
+<circle cx="714.3" cy="728.7" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 64 triangles: Mesh 3.2 µs per ray, BVHMesh 2.3 µs per ray, 1.38×</title></circle>
+<circle cx="729.6" cy="720.6" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 100 triangles: Mesh 5.0 µs per ray, BVHMesh 3.4 µs per ray, 1.46×</title></circle>
+<circle cx="742.1" cy="714.8" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 144 triangles: Mesh 7.1 µs per ray, BVHMesh 4.5 µs per ray, 1.56×</title></circle>
+<circle cx="761.9" cy="706.0" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 256 triangles: Mesh 12.6 µs per ray, BVHMesh 7.0 µs per ray, 1.80×</title></circle>
+<circle cx="809.6" cy="684.0" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 1024 triangles: Mesh 48.6 µs per ray, BVHMesh 20.4 µs per ray, 2.39×</title></circle>
+<circle cx="881.1" cy="643.0" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 8192 triangles: Mesh 393.4 µs per ray, BVHMesh 150.5 µs per ray, 2.61×</title></circle>
+<circle cx="952.6" cy="602.9" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 65536 triangles: Mesh 3.1 ms per ray, BVHMesh 1.1 ms per ray, 2.92×</title></circle>
+<circle cx="1024.1" cy="555.8" r="4.5" fill="#f2a600" stroke="#ffffff" stroke-width="2"><title>large triangles, 524288 triangles: Mesh 26.9 ms per ray, BVHMesh 10.6 ms per ray, 2.54×</title></circle>
+<text x="1036.1" y="540.7" font-size="12" fill="#191919" font-weight="400" text-anchor="start">Mesh  26.9 ms</text>
+<text x="1036.1" y="559.8" font-size="12" fill="#191919" font-weight="400" text-anchor="start">BVHMesh  10.6 ms</text>
+<text x="24.0" y="856.0" font-size="12" fill="#595959" font-weight="400" text-anchor="start">The tables of the pull request have every row: the two times, the ratio, the lowest and the highest ratio of the 5 rounds, and the hits per ray.</text>
+</svg>

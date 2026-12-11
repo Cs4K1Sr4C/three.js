@@ -1,0 +1,1 @@
+{"root":"/tmp/claude-0/s/109114456749/scratchpad/wt-r14","seeds":600,"first":1,"raysPer":150,"seedsRun":600,"seedsWithBVH":600,"queries":463667,"directed":373667,"bvhPath":463667,"hitsTotal":778213,"nanHits":1064,"differences":0,"firstDiffs":[]}

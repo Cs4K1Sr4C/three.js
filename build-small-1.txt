@@ -1,0 +1,12 @@
+{"geom":"sphere","tris":80,"coldMs":1.479,"warmMedianMs":0.031,"warmMinMs":0.027,"warmP90Ms":0.747}
+{"geom":"sphere","tris":224,"coldMs":2.589,"warmMedianMs":0.113,"warmMinMs":0.099,"warmP90Ms":0.38}
+{"geom":"sphere","tris":960,"coldMs":11.451,"warmMedianMs":0.775,"warmMinMs":0.67,"warmP90Ms":1.769}
+{"geom":"terrain","tris":98,"coldMs":1.647,"warmMedianMs":0.041,"warmMinMs":0.036,"warmP90Ms":0.725}
+{"geom":"terrain","tris":242,"coldMs":2.907,"warmMedianMs":0.107,"warmMinMs":0.099,"warmP90Ms":0.165}
+{"geom":"terrain","tris":1058,"coldMs":11.363,"warmMedianMs":0.797,"warmMinMs":0.739,"warmP90Ms":1.973}
+{"geom":"soup","tris":100,"coldMs":1.744,"warmMedianMs":0.048,"warmMinMs":0.042,"warmP90Ms":1.091}
+{"geom":"soup","tris":256,"coldMs":3.369,"warmMedianMs":0.225,"warmMinMs":0.192,"warmP90Ms":0.297}
+{"geom":"soup","tris":1024,"coldMs":13.234,"warmMedianMs":1.269,"warmMinMs":1.121,"warmP90Ms":2.308}
+{"geom":"soupbig","tris":100,"coldMs":1.693,"warmMedianMs":0.046,"warmMinMs":0.04,"warmP90Ms":0.866}
+{"geom":"soupbig","tris":256,"coldMs":3.011,"warmMedianMs":0.233,"warmMinMs":0.19,"warmP90Ms":0.362}
+{"geom":"soupbig","tris":1024,"coldMs":11.156,"warmMedianMs":1.159,"warmMinMs":1.085,"warmP90Ms":2.21}

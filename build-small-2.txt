@@ -1,0 +1,6 @@
+{"geom":"sphere","tris":960,"coldMs":11.48,"gcMode":"loop","reps":40,"warmMedianMs":0.758,"warmMinMs":0.678,"warmP90Ms":1.976}
+{"geom":"sphere","tris":960,"coldMs":10.152,"gcMode":"gc","reps":40,"warmMedianMs":8.557,"warmMinMs":0.756,"warmP90Ms":9.388}
+{"geom":"sphere","tris":7920,"coldMs":81.326,"gcMode":"loop","reps":40,"warmMedianMs":6.756,"warmMinMs":6.398,"warmP90Ms":7.432}
+{"geom":"sphere","tris":7920,"coldMs":74.113,"gcMode":"gc","reps":40,"warmMedianMs":30.439,"warmMinMs":26.258,"warmP90Ms":34.605}
+{"geom":"sphere","tris":65024,"coldMs":139.298,"gcMode":"loop","reps":40,"warmMedianMs":57.429,"warmMinMs":53.996,"warmP90Ms":61.459}
+{"geom":"sphere","tris":65024,"coldMs":151.74,"gcMode":"gc","reps":40,"warmMedianMs":107.094,"warmMinMs":96.906,"warmP90Ms":116.809}
