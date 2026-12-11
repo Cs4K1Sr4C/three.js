@@ -1,6 +1,7 @@
 import { Material } from '../../../../src/materials/Material.js';
 
 import { EventDispatcher } from '../../../../src/core/EventDispatcher.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 
 export default QUnit.module( 'Materials', () => {
 
@@ -54,6 +55,43 @@ export default QUnit.module( 'Materials', () => {
 
 			const object = new Material();
 			object.dispose();
+
+		} );
+
+		QUnit.test( 'setValues', ( assert ) => {
+
+			const consoleFunction = getConsoleFunction();
+			const logged = [];
+
+			setConsoleFunction( ( type, message ) => logged.push( type + ' ' + message ) );
+
+			try {
+
+				const material = new Material();
+
+				material.setValues( { opacity: 0.5, name: 'material' } );
+
+				assert.strictEqual( material.opacity, 0.5, 'Sets the value of an existing property.' );
+				assert.strictEqual( material.name, 'material', 'Sets a second property.' );
+				assert.strictEqual( logged.length, 0, 'Existing properties log nothing.' );
+
+				material.setValues( { unknown: 1 } );
+
+				assert.strictEqual( logged.length, 1, 'An unknown property logs one warning.' );
+				assert.ok( /'unknown' is not a property of THREE\.Material/.test( logged[ 0 ] ), 'The warning names the property and the material.' );
+				assert.strictEqual( material.unknown, undefined, 'An unknown property is not set.' );
+
+				material.setValues( { opacity: undefined } );
+
+				assert.strictEqual( logged.length, 2, 'An undefined value logs one warning.' );
+				assert.ok( /parameter 'opacity' has value of undefined/.test( logged[ 1 ] ), 'The warning names the parameter.' );
+				assert.strictEqual( material.opacity, 0.5, 'An undefined value does not change the property.' );
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
+
+			}
 
 		} );
 
