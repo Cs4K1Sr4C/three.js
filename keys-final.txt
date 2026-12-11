@@ -1,0 +1,41 @@
+BAT-003|clone Float32BufferAttribute 900k
+BAT-003|clone Uint16BufferAttribute 900k
+BAT-003|clone BufferAttribute 900k
+OBJ-009|back@10000
+OBJ-009|back@50000
+OBJ-009|front@10000
+OBJ-011|lastIndexOf variant, remove newest of 100k
+OBJ-011|remove oldest of 100k
+BAT-007|applyMatrix3 itemSize 3 f32
+BAT-008|transformDirection itemSize 3 f32
+BAT-007|applyMatrix3 itemSize 3 i16n
+INT-001|interleaved applyMatrix4 stride 8
+INT-002|interleaved applyNormalMatrix stride 8
+INT-003|interleaved transformDirection stride 8
+INT-004|InterleavedBufferAttribute.clone() 300k verts
+INT-005|InterleavedBufferAttribute.toJSON() 300k verts
+BAT-024|toJSON 1M floats (Array.from)
+INT-011|InterleavedBuffer.toJSON( data ) 1M floats
+INT-018|InstancedBufferAttribute.toJSON 900k
+GEO-026|geometry.toJSON() index 3M (slice.call) + positions
+GEO-019|computeTangents grid 100489 vertices
+GEO-019|computeTangents grid 1002001 vertices
+GEO-016|setFromPoints into an existing position attribute 300k
+OBJ-024|getWorldQuaternion depth 10
+OBJ-025|getWorldScale depth 10
+OBJ-024|getWorldQuaternion depth 1
+OBJ-025|getWorldScale depth 1
+EVT-001|dispatchEvent 0 listeners
+EVT-001|dispatchEvent 1 listeners
+EVT-001|dispatchEvent 3 listeners
+EVT-001|dispatchEvent 10 listeners
+EVT-009|nested dispatch of the same event object
+OBJ-058|childadded listener that adds another object
+OBJ-059|childremoved listener that removes another object
+OBJ-008|add(a,b,c)
+OBJ-010|remove(a,b,c)
+OBJ-012|attach depth 10
+OBJ-051|add( fresh child )
+OBJ-019|updateMatrix
+OBJ-020|updateMatrixWorld 10k defaults
+OBJ-022|getWorldPosition depth 10
