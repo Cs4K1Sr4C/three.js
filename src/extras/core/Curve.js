@@ -224,6 +224,11 @@ class Curve {
 
 		}
 
+		// the search below needs a target inside of the arc lengths
+
+		if ( targetArcLength < 0 ) return 0;
+		if ( targetArcLength > arcLengths[ il - 1 ] ) return 1;
+
 		// binary search for the index with largest value smaller than target u distance
 
 		let low = 0, high = il - 1, comparison;
