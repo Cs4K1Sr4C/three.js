@@ -425,6 +425,14 @@ function isIdentityMatrix( matrix ) {
 }
 
 /**
+ * The binary chunk of a glTF is little endian, so the bytes of a typed array can be copied as they are on little endian hosts.
+ *
+ * @private
+ * @type {boolean}
+ */
+const IS_LITTLE_ENDIAN = new Uint8Array( new Uint32Array( [ 1 ] ).buffer )[ 0 ] === 1;
+
+/**
  * Returns `true` when the values of the given range are the elements of the typed array of the attribute: it is a
  * `BufferAttribute` with the stock accessors, and a normalized attribute is made of an integer array, so that the
  * generic loops below write back the integers they read (see {@link getLowestValue}).
@@ -486,6 +494,111 @@ function getLowestValue( attribute ) {
 	}
 
 	return Number.NEGATIVE_INFINITY;
+
+}
+
+/**
+ * Returns `true` when the given range of the attribute can be written with {@link copyAttribute}.
+ *
+ * @private
+ * @param {BufferAttribute|InterleavedBufferAttribute} attribute The attribute to test.
+ * @param {number} componentType The component type of the bufferView.
+ * @param {number} start The index of the first element.
+ * @param {number} count The number of elements.
+ * @return {boolean} Whether the range can be copied.
+ */
+function canCopyAttribute( attribute, componentType, start, count ) {
+
+	if ( IS_LITTLE_ENDIAN === false || isPlainRange( attribute, start, count ) === false ) return false;
+
+	const array = attribute.array;
+
+	let arrayComponentType;
+
+	switch ( array.constructor ) {
+
+		case Float32Array: arrayComponentType = WEBGL_CONSTANTS.FLOAT; break;
+		case Int32Array: arrayComponentType = WEBGL_CONSTANTS.INT; break;
+		case Uint32Array: arrayComponentType = WEBGL_CONSTANTS.UNSIGNED_INT; break;
+		case Int16Array: arrayComponentType = WEBGL_CONSTANTS.SHORT; break;
+		case Uint16Array: arrayComponentType = WEBGL_CONSTANTS.UNSIGNED_SHORT; break;
+		case Int8Array: arrayComponentType = WEBGL_CONSTANTS.BYTE; break;
+		case Uint8Array: arrayComponentType = WEBGL_CONSTANTS.UNSIGNED_BYTE; break;
+
+	}
+
+	return arrayComponentType === componentType && ( start + count ) * attribute.itemSize <= array.length;
+
+}
+
+/**
+ * Writes the elements of the given range into a buffer view the same way as the generic loop of
+ * {@link GLTFWriter#processBufferView}, but by copying the bytes.
+ *
+ * @private
+ * @param {BufferAttribute} attribute The attribute, see {@link canCopyAttribute}.
+ * @param {ArrayBuffer} buffer The zero-filled buffer of the bufferView.
+ * @param {number} componentSize The byte size of a component.
+ * @param {number} byteStride The byte stride of the bufferView.
+ * @param {number} start The index of the first element.
+ * @param {number} count The number of elements.
+ */
+function copyAttribute( attribute, buffer, componentSize, byteStride, start, count ) {
+
+	const array = attribute.array;
+	const itemSize = attribute.itemSize;
+	const lowest = getLowestValue( attribute );
+
+	if ( byteStride === itemSize * componentSize && lowest === Number.NEGATIVE_INFINITY ) {
+
+		// Contiguous elements.
+
+		new Uint8Array( buffer ).set( new Uint8Array( array.buffer, array.byteOffset + start * itemSize * componentSize, count * itemSize * componentSize ) );
+
+		return;
+
+	}
+
+	// Elements that are padded to a 4-byte boundary or that start at the lowest integer of a signed type: only 8 and 16 bit components.
+
+	if ( componentSize === 2 ) {
+
+		const source = new Uint16Array( array.buffer, array.byteOffset, array.length );
+		const target = new Uint16Array( buffer );
+		const stride = byteStride / 2;
+		const lowestBits = lowest === - 32767 ? 0x8000 : - 1;
+
+		for ( let i = 0; i < count; i ++ ) {
+
+			for ( let a = 0; a < itemSize; a ++ ) {
+
+				const value = source[ ( start + i ) * itemSize + a ];
+
+				target[ i * stride + a ] = value === lowestBits ? value + 1 : value;
+
+			}
+
+		}
+
+	} else {
+
+		const source = new Uint8Array( array.buffer, array.byteOffset, array.length );
+		const target = new Uint8Array( buffer );
+		const lowestBits = lowest === - 127 ? 0x80 : - 1;
+
+		for ( let i = 0; i < count; i ++ ) {
+
+			for ( let a = 0; a < itemSize; a ++ ) {
+
+				const value = source[ ( start + i ) * itemSize + a ];
+
+				target[ i * byteStride + a ] = value === lowestBits ? value + 1 : value;
+
+			}
+
+		}
+
+	}
 
 }
 
@@ -1284,72 +1397,81 @@ class GLTFWriter {
 
 		const byteLength = getPaddedBufferSize( count * byteStride );
 		const dataView = new DataView( new ArrayBuffer( byteLength ) );
-		let offset = 0;
 
-		for ( let i = start; i < start + count; i ++ ) {
+		if ( canCopyAttribute( attribute, componentType, start, count ) ) {
 
-			for ( let a = 0; a < attribute.itemSize; a ++ ) {
+			copyAttribute( attribute, dataView.buffer, componentSize, byteStride, start, count );
 
-				let value;
+		} else {
 
-				if ( attribute.itemSize > 4 ) {
+			let offset = 0;
 
-					 // no support for interleaved data for itemSize > 4
+			for ( let i = start; i < start + count; i ++ ) {
 
-					value = attribute.array[ i * attribute.itemSize + a ];
+				for ( let a = 0; a < attribute.itemSize; a ++ ) {
 
-				} else {
+					let value;
 
-					if ( a === 0 ) value = attribute.getX( i );
-					else if ( a === 1 ) value = attribute.getY( i );
-					else if ( a === 2 ) value = attribute.getZ( i );
-					else if ( a === 3 ) value = attribute.getW( i );
+					if ( attribute.itemSize > 4 ) {
 
-					if ( attribute.normalized === true ) {
+						 // no support for interleaved data for itemSize > 4
 
-						value = MathUtils.normalize( value, attribute.array );
+						value = attribute.array[ i * attribute.itemSize + a ];
+
+					} else {
+
+						if ( a === 0 ) value = attribute.getX( i );
+						else if ( a === 1 ) value = attribute.getY( i );
+						else if ( a === 2 ) value = attribute.getZ( i );
+						else if ( a === 3 ) value = attribute.getW( i );
+
+						if ( attribute.normalized === true ) {
+
+							value = MathUtils.normalize( value, attribute.array );
+
+						}
 
 					}
 
+					if ( componentType === WEBGL_CONSTANTS.FLOAT ) {
+
+						dataView.setFloat32( offset, value, true );
+
+					} else if ( componentType === WEBGL_CONSTANTS.INT ) {
+
+						dataView.setInt32( offset, value, true );
+
+					} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_INT ) {
+
+						dataView.setUint32( offset, value, true );
+
+					} else if ( componentType === WEBGL_CONSTANTS.SHORT ) {
+
+						dataView.setInt16( offset, value, true );
+
+					} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_SHORT ) {
+
+						dataView.setUint16( offset, value, true );
+
+					} else if ( componentType === WEBGL_CONSTANTS.BYTE ) {
+
+						dataView.setInt8( offset, value );
+
+					} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_BYTE ) {
+
+						dataView.setUint8( offset, value );
+
+					}
+
+					offset += componentSize;
+
 				}
 
-				if ( componentType === WEBGL_CONSTANTS.FLOAT ) {
+				if ( ( offset % byteStride ) !== 0 ) {
 
-					dataView.setFloat32( offset, value, true );
-
-				} else if ( componentType === WEBGL_CONSTANTS.INT ) {
-
-					dataView.setInt32( offset, value, true );
-
-				} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_INT ) {
-
-					dataView.setUint32( offset, value, true );
-
-				} else if ( componentType === WEBGL_CONSTANTS.SHORT ) {
-
-					dataView.setInt16( offset, value, true );
-
-				} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_SHORT ) {
-
-					dataView.setUint16( offset, value, true );
-
-				} else if ( componentType === WEBGL_CONSTANTS.BYTE ) {
-
-					dataView.setInt8( offset, value );
-
-				} else if ( componentType === WEBGL_CONSTANTS.UNSIGNED_BYTE ) {
-
-					dataView.setUint8( offset, value );
+					offset += byteStride - ( offset % byteStride );
 
 				}
-
-				offset += componentSize;
-
-			}
-
-			if ( ( offset % byteStride ) !== 0 ) {
-
-				offset += byteStride - ( offset % byteStride );
 
 			}
 
