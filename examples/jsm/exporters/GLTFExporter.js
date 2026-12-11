@@ -425,6 +425,71 @@ function isIdentityMatrix( matrix ) {
 }
 
 /**
+ * Returns `true` when the values of the given range are the elements of the typed array of the attribute: it is a
+ * `BufferAttribute` with the stock accessors, and a normalized attribute is made of an integer array, so that the
+ * generic loops below write back the integers they read (see {@link getLowestValue}).
+ *
+ * @private
+ * @param {BufferAttribute|InterleavedBufferAttribute} attribute The attribute to test.
+ * @param {number} start The index of the first element.
+ * @param {number} count The number of elements.
+ * @return {boolean} Whether the elements of the typed array can be read directly.
+ */
+function isPlainRange( attribute, start, count ) {
+
+	const prototype = BufferAttribute.prototype;
+
+	if ( attribute.getX !== prototype.getX || attribute.getY !== prototype.getY || attribute.getZ !== prototype.getZ || attribute.getW !== prototype.getW ) return false;
+
+	if ( Number.isInteger( start ) === false || Number.isInteger( count ) === false || start < 0 || count < 0 ) return false;
+
+	if ( attribute.normalized === true && attribute.itemSize <= 4 ) {
+
+		switch ( attribute.array.constructor ) {
+
+			case Uint8Array:
+			case Int8Array:
+			case Uint16Array:
+			case Int16Array:
+
+				return true;
+
+		}
+
+		return false;
+
+	}
+
+	return true;
+
+}
+
+/**
+ * Returns the lowest integer that the generic loops below write for the elements of a signed normalized attribute:
+ * they normalize `Math.max( value / max, - 1 )` again, which maps the lowest value of the type to the next higher one.
+ *
+ * @private
+ * @param {BufferAttribute} attribute The attribute.
+ * @return {number} The lowest value, `- Infinity` when the elements are written as they are.
+ */
+function getLowestValue( attribute ) {
+
+	if ( attribute.normalized === true && attribute.itemSize <= 4 ) {
+
+		switch ( attribute.array.constructor ) {
+
+			case Int8Array: return - 127;
+			case Int16Array: return - 32767;
+
+		}
+
+	}
+
+	return Number.NEGATIVE_INFINITY;
+
+}
+
+/**
  * Get the min and max vectors from the given attribute
  *
  * @private
@@ -441,6 +506,40 @@ function getMinMax( attribute, start, count ) {
 		max: new Array( attribute.itemSize ).fill( Number.NEGATIVE_INFINITY )
 
 	};
+
+	if ( isPlainRange( attribute, start, count ) ) {
+
+		// Same Math.min/Math.max sequence per component as below, without the accessor calls.
+
+		const array = attribute.array;
+		const itemSize = attribute.itemSize;
+		const lowest = getLowestValue( attribute );
+		const end = ( start + count ) * itemSize;
+
+		for ( let a = 0; a < itemSize; a ++ ) {
+
+			let min = output.min[ a ];
+			let max = output.max[ a ];
+
+			for ( let i = start * itemSize + a; i < end; i += itemSize ) {
+
+				let value = array[ i ];
+
+				if ( value < lowest ) value = lowest;
+
+				min = Math.min( min, value );
+				max = Math.max( max, value );
+
+			}
+
+			output.min[ a ] = min;
+			output.max[ a ] = max;
+
+		}
+
+		return output;
+
+	}
 
 	for ( let i = start; i < start + count; i ++ ) {
 
