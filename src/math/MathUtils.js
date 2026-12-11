@@ -250,7 +250,7 @@ function seededRandom( s ) {
 
 	// Mulberry32 generator
 
-	let t = _seed += 0x6D2B79F5;
+	let t = _seed = _seed + 0x6D2B79F5 | 0;
 
 	t = Math.imul( t ^ t >>> 15, t | 1 );
 
