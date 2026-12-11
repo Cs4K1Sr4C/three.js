@@ -61,6 +61,39 @@ export default QUnit.module( 'Animation', () => {
 
 		} );
 
+		QUnit.test( 'shift and scale with shared times', ( assert ) => {
+
+			// tracks that were created with the same typed array share it, like the tracks of a glTF animation do
+
+			const times = new Float32Array( [ 0, 1, 2 ] );
+			const trackA = new NumberKeyframeTrack( '.a', times, [ 0, 1, 2 ] );
+			const trackB = new NumberKeyframeTrack( '.b', times, [ 0, 1, 2 ] );
+
+			assert.strictEqual( trackA.times, trackB.times, 'The tracks share the times that were passed in' );
+
+			trackA.scale( 2 );
+			trackB.scale( 2 );
+
+			assert.smartEqual( Array.from( trackA.times ), [ 0, 2, 4 ], 'scale() of the first track' );
+			assert.smartEqual( Array.from( trackB.times ), [ 0, 2, 4 ], 'scale() of the second track does not scale the times again' );
+
+			trackA.shift( 1 );
+			trackB.shift( 1 );
+
+			assert.smartEqual( Array.from( trackA.times ), [ 1, 3, 5 ], 'shift() of the first track' );
+			assert.smartEqual( Array.from( trackB.times ), [ 1, 3, 5 ], 'shift() of the second track does not shift the times again' );
+
+			assert.smartEqual( Array.from( times ), [ 0, 1, 2 ], 'The times that were passed in are not changed' );
+
+			// a track that is not changed keeps its times
+
+			const trackC = new NumberKeyframeTrack( '.c', times, [ 0, 1, 2 ] );
+
+			assert.strictEqual( trackC.scale( 1 ).times, times, 'scale( 1 ) keeps the times' );
+			assert.strictEqual( trackC.shift( 0 ).times, times, 'shift( 0 ) keeps the times' );
+
+		} );
+
 		QUnit.test( 'validate', ( assert ) => {
 
 			const validTrack = new NumberKeyframeTrack( '.material.opacity', [ 0, 1 ], [ 0, 0.5 ] );
