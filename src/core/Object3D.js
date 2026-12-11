@@ -268,31 +268,6 @@ class Object3D extends EventDispatcher {
 		this.matrixWorldAutoUpdate = Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE; // checked by the renderer
 
 		/**
-		 * When set to `false`, {@link Object3D#updateMatrixWorld} and {@link Object3D#updateWorldMatrix} (with
-		 * `updateChildren` set to `true`) do not visit the descendants of this 3D object, unless the world matrix of this
-		 * 3D object is recomputed in the same call. That is the case when `force` is set, when an ancestor has changed and
-		 * when {@link Object3D#matrixWorldNeedsUpdate} is `true`. A branch of the scene that does not move then costs
-		 * nothing per frame, instead of a visit, a local and a world matrix per descendant.
-		 *
-		 * The app is responsible for the branch while the flag is `false`: a changed transformation of a descendant and
-		 * a descendant that is added or removed take effect after {@link Object3D#matrixWorldNeedsUpdate} of this 3D
-		 * object is set to `true`, which updates the whole branch once. Where flagged branches are nested, set it on the
-		 * outermost. Cameras, lights and bones in the branch are not updated in between either.
-		 *
-		 * An update that does not visit the descendants, like the one of the ancestors in {@link Object3D#getWorldPosition},
-		 * leaves {@link Object3D#matrixWorldNeedsUpdate} of this 3D object set, so that the next update of the scene
-		 * still visits them.
-		 *
-		 * Updating the local matrix marks the world matrix as outdated, so this 3D object and the ancestors that do not
-		 * move (the scene included) need {@link Object3D#matrixAutoUpdate} set to `false` for the branch to be left alone.
-		 * Otherwise the branch is updated every frame, as without the flag.
-		 *
-		 * @type {boolean}
-		 * @default true
-		 */
-		this.matrixChildrenAutoUpdate = true;
-
-		/**
 		 * When set to `true`, it calculates the world matrix in that frame and resets this property
 		 * to `false`.
 		 *
@@ -1299,10 +1274,6 @@ class Object3D extends EventDispatcher {
 
 		}
 
-		// a branch that is left alone is only visited when its world matrix has changed
-
-		if ( ! force && this.matrixChildrenAutoUpdate === false ) return;
-
 		// make sure descendants are updated if required
 
 		const children = this.children;
@@ -1355,17 +1326,15 @@ class Object3D extends EventDispatcher {
 
 			}
 
-			// the mark of a branch that is left alone stays until its descendants have been visited
-
-			this.matrixWorldNeedsUpdate = updateChildren !== true && this.matrixChildrenAutoUpdate === false;
+			this.matrixWorldNeedsUpdate = false;
 
 			force = true;
 
 		}
 
-		// make sure descendants are updated, except for a branch that is left alone and has not changed
+		// make sure descendants are updated
 
-		if ( updateChildren === true && ( force || this.matrixChildrenAutoUpdate !== false ) ) {
+		if ( updateChildren === true ) {
 
 			const children = this.children;
 
@@ -1438,7 +1407,6 @@ class Object3D extends EventDispatcher {
 		object.static = this.static;
 		object.matrixAutoUpdate = this.matrixAutoUpdate;
 		object.matrixWorldAutoUpdate = this.matrixWorldAutoUpdate;
-		if ( this.matrixChildrenAutoUpdate === false ) object.matrixChildrenAutoUpdate = false;
 
 		if ( Object.keys( this.userData ).length > 0 ) object.userData = this.userData;
 
@@ -1734,7 +1702,6 @@ class Object3D extends EventDispatcher {
 		this.matrixAutoUpdate = source.matrixAutoUpdate;
 
 		this.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
-		this.matrixChildrenAutoUpdate = source.matrixChildrenAutoUpdate;
 		this.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
 
 		this.layers.mask = source.layers.mask;
