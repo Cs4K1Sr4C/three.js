@@ -164,6 +164,96 @@ export default QUnit.module( 'Objects', () => {
 
 		} );
 
+		QUnit.test( 'computeLineDistances/attributes', ( assert ) => {
+
+			// Plain Float32 positions are read straight from their array while the distances are computed,
+			// every other attribute type has to give exactly the same distances.
+
+			const coordinates = [ 0, 0, 0, 1, 0, 0, 1, 1, - 1, - 1, 1, 1, 0, - 1, 1, 0, 0, 1 ];
+
+			const positions = {
+
+				'Float32': () => new Float32BufferAttribute( coordinates, 3 ),
+				'Float32 normalized': () => new BufferAttribute( new Float32Array( coordinates ), 3, true ),
+				'Float32 with four components': () => new Float32BufferAttribute( coordinates.flatMap( ( v, i ) => i % 3 === 2 ? [ v, 1 ] : [ v ] ), 4 ),
+				'Float64': () => new BufferAttribute( new Float64Array( coordinates ), 3 ),
+				'Int16 normalized': () => new Int16BufferAttribute( coordinates.map( v => v * 32767 ), 3, true ),
+				'interleaved': () => new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( coordinates.flatMap( ( v, i ) => i % 3 === 0 ? [ 9, v ] : [ v ] ) ), 4 ), 3, 1 )
+
+			};
+
+			function distance( a, b ) {
+
+				const x = coordinates[ a * 3 ] - coordinates[ b * 3 ];
+				const y = coordinates[ a * 3 + 1 ] - coordinates[ b * 3 + 1 ];
+				const z = coordinates[ a * 3 + 2 ] - coordinates[ b * 3 + 2 ];
+
+				return Math.sqrt( x * x + y * y + z * z );
+
+			}
+
+			// a strip adds up the distance of every vertex to its predecessor
+			const strip = [ 0 ];
+			for ( let i = 1; i < 6; i ++ ) strip[ i ] = strip[ i - 1 ] + distance( i - 1, i );
+
+			// the segments start where the previous segment ended
+			const segments = [ 0, distance( 0, 1 ) ];
+			for ( let i = 2; i < 6; i += 2 ) segments.push( segments[ i - 1 ], segments[ i - 1 ] + distance( i, i + 1 ) );
+
+			const types = [
+
+				[ 'Line', Line, strip ],
+				[ 'LineLoop', LineLoop, strip ],
+				[ 'LineSegments', LineSegments, segments ]
+
+			];
+
+			for ( const positionName in positions ) {
+
+				for ( const [ typeName, Type, expected ] of types ) {
+
+					const geometry = new BufferGeometry();
+					geometry.setAttribute( 'position', positions[ positionName ]() );
+
+					const line = new Type( geometry );
+					assert.strictEqual( line.computeLineDistances(), line, `${typeName}: returns the line, ${positionName} positions` );
+
+					const attribute = geometry.getAttribute( 'lineDistance' );
+					assert.strictEqual( attribute.itemSize, 1, `${typeName}: one distance per vertex, ${positionName} positions` );
+					assert.deepEqual( Array.from( attribute.array ), Array.from( new Float32Array( expected ) ), `${typeName}: distances, ${positionName} positions` );
+
+				}
+
+			}
+
+			assert.strictEqual( new Float32Array( strip )[ 1 ], 1, 'the first segment is one unit long' );
+			assert.strictEqual( new Float32Array( segments )[ 2 ], 1, 'the second segment starts where the first one ended' );
+
+		} );
+
+		QUnit.test( 'computeLineDistances/few vertices', ( assert ) => {
+
+			function distances( Type, coordinates ) {
+
+				const geometry = new BufferGeometry();
+				geometry.setAttribute( 'position', new Float32BufferAttribute( coordinates, 3 ) );
+
+				new Type( geometry ).computeLineDistances();
+
+				return Array.from( geometry.getAttribute( 'lineDistance' ).array );
+
+			}
+
+			assert.deepEqual( distances( Line, [] ), [ 0 ], 'Line without vertices' );
+			assert.deepEqual( distances( Line, [ 1, 2, 3 ] ), [ 0 ], 'Line with one vertex' );
+			assert.deepEqual( distances( Line, [ 0, 0, 0, 3, 4, 0 ] ), [ 0, 5 ], 'Line with two vertices' );
+
+			assert.deepEqual( distances( LineSegments, [] ), [], 'LineSegments without vertices' );
+			assert.deepEqual( distances( LineSegments, [ 0, 0, 0, 3, 4, 0 ] ), [ 0, 5 ], 'LineSegments with one segment' );
+			assert.deepEqual( distances( LineSegments, [ 0, 0, 0, 3, 4, 0, 9, 9, 9, 9, 9, 21 ] ), [ 0, 5, 5, 17 ], 'LineSegments with two segments' );
+
+		} );
+
 	} );
 
 } );
