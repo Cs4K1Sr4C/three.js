@@ -412,6 +412,88 @@ function stringToArrayBuffer( text ) {
 }
 
 /**
+ * Returns the total byte length of the given buffers, or `- 1` when one of them is not an `ArrayBuffer`
+ * or a view of one.
+ *
+ * @private
+ * @param {Array<ArrayBuffer>} buffers
+ * @return {number} The byte length.
+ */
+function getBuffersByteLength( buffers ) {
+
+	let byteLength = 0;
+
+	for ( let i = 0, il = buffers.length; i < il; i ++ ) {
+
+		const buffer = buffers[ i ];
+
+		if ( buffer instanceof ArrayBuffer === false && ArrayBuffer.isView( buffer ) === false ) return - 1;
+
+		byteLength += buffer.byteLength;
+
+	}
+
+	return byteLength;
+
+}
+
+/**
+ * Writes the glTF binary container: the header, the JSON chunk and the binary chunk made of the given buffers.
+ *
+ * @private
+ * @param {Object} json
+ * @param {Array<ArrayBuffer>} buffers
+ * @param {number} buffersByteLength The total byte length of the buffers.
+ * @return {ArrayBuffer} The .glb data.
+ */
+function createGLB( json, buffers, buffersByteLength ) {
+
+	const jsonBytes = new Uint8Array( stringToArrayBuffer( JSON.stringify( json ) ) );
+	const jsonChunkLength = getPaddedBufferSize( jsonBytes.byteLength );
+	const binaryChunkLength = getPaddedBufferSize( buffersByteLength );
+
+	const totalByteLength = GLB_HEADER_BYTES
+		+ GLB_CHUNK_PREFIX_BYTES + jsonChunkLength
+		+ GLB_CHUNK_PREFIX_BYTES + binaryChunkLength;
+
+	const glb = new ArrayBuffer( totalByteLength );
+	const view = new DataView( glb );
+	const bytes = new Uint8Array( glb );
+
+	// GLB header.
+	view.setUint32( 0, GLB_HEADER_MAGIC, true );
+	view.setUint32( 4, GLB_VERSION, true );
+	view.setUint32( 8, totalByteLength, true );
+
+	// JSON chunk, padded with spaces.
+	let offset = GLB_HEADER_BYTES;
+	view.setUint32( offset, jsonChunkLength, true );
+	view.setUint32( offset + 4, GLB_CHUNK_TYPE_JSON, true );
+	offset += GLB_CHUNK_PREFIX_BYTES;
+	bytes.set( jsonBytes, offset );
+	bytes.fill( 0x20, offset + jsonBytes.byteLength, offset + jsonChunkLength );
+	offset += jsonChunkLength;
+
+	// Binary chunk, padded with zeros.
+	view.setUint32( offset, binaryChunkLength, true );
+	view.setUint32( offset + 4, GLB_CHUNK_TYPE_BIN, true );
+	offset += GLB_CHUNK_PREFIX_BYTES;
+
+	for ( let i = 0, il = buffers.length; i < il; i ++ ) {
+
+		const buffer = buffers[ i ];
+		const source = buffer instanceof ArrayBuffer ? new Uint8Array( buffer ) : new Uint8Array( buffer.buffer, buffer.byteOffset, buffer.byteLength );
+
+		bytes.set( source, offset );
+		offset += source.byteLength;
+
+	}
+
+	return glb;
+
+}
+
+/**
  * Is identity matrix
  *
  * @private
@@ -888,7 +970,8 @@ class GLTFWriter {
 		const extensionsRequired = writer.extensionsRequired;
 
 		// Merge buffers.
-		const blob = new Blob( buffers, { type: 'application/octet-stream' } );
+		const buffersByteLength = options.binary === true ? getBuffersByteLength( buffers ) : - 1;
+		const blob = buffersByteLength === - 1 ? new Blob( buffers, { type: 'application/octet-stream' } ) : null;
 
 		// Declare extensions.
 		const extensionsUsedList = Object.keys( extensionsUsed );
@@ -898,11 +981,24 @@ class GLTFWriter {
 		if ( extensionsRequiredList.length > 0 ) json.extensionsRequired = extensionsRequiredList;
 
 		// Update bytelength of the single buffer.
-		if ( json.buffers && json.buffers.length > 0 ) json.buffers[ 0 ].byteLength = blob.size;
+		if ( json.buffers && json.buffers.length > 0 ) json.buffers[ 0 ].byteLength = blob !== null ? blob.size : buffersByteLength;
 
 		if ( options.copyright ) json.asset.copyright = options.copyright;
 
-		if ( options.binary === true ) {
+		if ( blob === null ) {
+
+			// https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#glb-file-format-specification
+
+			const glb = createGLB( json, buffers, buffersByteLength );
+
+			// like the callbacks of the FileReader below, outside of the promise of this method
+			queueMicrotask( function () {
+
+				onDone( glb );
+
+			} );
+
+		} else if ( options.binary === true ) {
 
 			// https://github.com/KhronosGroup/glTF/blob/master/specification/2.0/README.md#glb-file-format-specification
 
