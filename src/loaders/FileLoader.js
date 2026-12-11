@@ -117,15 +117,6 @@ class FileLoader extends Loader {
 
 		}
 
-		// Initialise array for duplicate requests
-		loading[ url ] = [];
-
-		loading[ url ].push( {
-			onLoad: onLoad,
-			onProgress: onProgress,
-			onError: onError,
-		} );
-
 		// create request
 		const req = new Request( url, {
 			headers: new Headers( this.requestHeader ),
@@ -133,6 +124,16 @@ class FileLoader extends Loader {
 			priority: this.priority,
 			cache: this.cache,
 			signal: ( typeof AbortSignal.any === 'function' ) ? AbortSignal.any( [ this._abortController.signal, this.manager.abortController.signal ] ) : this._abortController.signal
+		} );
+
+		// Initialise array for duplicate requests
+		// (after the request is created, a URL that throws must not wait for a result that never comes)
+		loading[ url ] = [];
+
+		loading[ url ].push( {
+			onLoad: onLoad,
+			onProgress: onProgress,
+			onError: onError,
 		} );
 
 		// record states ( avoid data race )
