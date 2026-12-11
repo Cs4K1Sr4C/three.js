@@ -16,6 +16,7 @@ import './addons/misc/GPUComputationRenderer.tests.js';
 import './addons/misc/TileCreasedNormalsPlugin.tests.js';
 import './addons/curves/NURBSCurve.tests.js';
 import './addons/loaders/DRACOLoader.tests.js';
+import './addons/objects/StaticGroup.tests.js';
 import './addons/loaders/FBXLoader.tests.js';
 import './addons/loaders/3DMLoader.tests.js';
 import './addons/loaders/GLTFLoader.tests.js';
