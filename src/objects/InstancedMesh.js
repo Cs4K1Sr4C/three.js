@@ -4,6 +4,7 @@ import { Box3 } from '../math/Box3.js';
 import { Matrix4 } from '../math/Matrix4.js';
 import { Sphere } from '../math/Sphere.js';
 import { DataTexture } from '../textures/DataTexture.js';
+import { TextureSource } from '../textures/TextureSource.js';
 import { FloatType, RedFormat } from '../constants.js';
 
 const _instanceLocalMatrix = /*@__PURE__*/ new Matrix4();
@@ -196,6 +197,16 @@ class InstancedMesh extends Mesh {
 		this.instanceMatrix.copy( source.instanceMatrix );
 
 		this.morphTexture = source.morphTexture !== null ? source.morphTexture.clone() : null;
+
+		if ( this.morphTexture !== null ) {
+
+			// Texture.clone() shares the source, and with it the data, of the original
+
+			this.morphTexture.source = new TextureSource( { ...source.morphTexture.image, data: source.morphTexture.image.data.slice() } );
+			this.morphTexture.needsUpdate = true;
+
+		}
+
 		this.instanceColor = source.instanceColor !== null ? source.instanceColor.clone() : null;
 
 		this.count = source.count;
