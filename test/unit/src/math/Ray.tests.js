@@ -470,6 +470,81 @@ export default QUnit.module( 'Maths', () => {
 
 		} );
 
+		QUnit.test( 'intersectTriangle (NaN)', ( assert ) => {
+
+			// A ray or a triangle with a NaN component has no intersection, whatever the projection axis of the ray is
+			// and whether back faces are culled or not. The result is null, not a point with NaN components.
+
+			const turns = [
+
+				( v ) => v.clone(),
+				( v ) => new Vector3( v.y, v.z, v.x ),
+				( v ) => new Vector3( v.z, v.x, v.y )
+
+			];
+
+			// turn by 180 degrees around x: the same winding, the ray points the other way along its axis
+
+			const flips = [
+
+				( v ) => v.clone(),
+				( v ) => new Vector3( v.x, - v.y, - v.z )
+
+			];
+
+			const failures = [];
+			let hits = 0;
+
+			for ( let turn = 0; turn < turns.length; turn ++ ) {
+
+				for ( let flip = 0; flip < flips.length; flip ++ ) {
+
+					const transform = ( v ) => turns[ turn ]( flips[ flip ]( v ) );
+
+					const makeTriangle = () => [
+						transform( new Vector3( - 1, - 1, 2 ) ),
+						transform( new Vector3( 1, - 1, 2 ) ),
+						transform( new Vector3( 0, 1, 2 ) )
+					];
+
+					const makeRay = () => new Ray( transform( new Vector3( 0, 0, 4 ) ), transform( new Vector3( 0, 0, - 1 ) ) );
+
+					const target = new Vector3();
+
+					for ( const culling of [ false, true ] ) {
+
+						const [ a, b, c ] = makeTriangle();
+
+						if ( makeRay().intersectTriangle( a, b, c, culling, target ) !== null ) hits ++;
+
+						// one NaN component in a vertex, the origin or the direction
+
+						for ( let i = 0; i < 15; i ++ ) {
+
+							const triangle = makeTriangle();
+							const ray = makeRay();
+							const holder = i < 9 ? triangle[ Math.floor( i / 3 ) ] : i < 12 ? ray.origin : ray.direction;
+							const component = [ 'x', 'y', 'z' ][ i % 3 ];
+
+							holder[ component ] = NaN;
+
+							const result = ray.intersectTriangle( triangle[ 0 ], triangle[ 1 ], triangle[ 2 ], culling, target );
+
+							if ( result !== null ) failures.push( 'turn ' + turn + ' flip ' + flip + ' culling ' + culling + ' NaN #' + i );
+
+						}
+
+					}
+
+				}
+
+			}
+
+			assert.strictEqual( hits, 12, 'Without a NaN every ray hits the triangle' );
+			assert.deepEqual( failures, [], 'A NaN component gives no intersection' );
+
+		} );
+
 		QUnit.test( 'applyMatrix4', ( assert ) => {
 
 			let a = new Ray( one3.clone(), new Vector3( 0, 0, 1 ) );
