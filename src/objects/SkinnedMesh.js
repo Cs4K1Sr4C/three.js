@@ -267,29 +267,9 @@ class SkinnedMesh extends Mesh {
 
 			normalizeFloat32SkinWeights( skinWeight.array, skinWeight.count );
 
-			return;
+		} else {
 
-		}
-
-		const vector = new Vector4();
-
-		for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
-
-			vector.fromBufferAttribute( skinWeight, i );
-
-			const scale = 1.0 / vector.manhattanLength();
-
-			if ( scale !== Infinity ) {
-
-				vector.multiplyScalar( scale );
-
-			} else {
-
-				vector.set( 1, 0, 0, 0 ); // do something reasonable
-
-			}
-
-			skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
+			normalizeGenericSkinWeights( skinWeight );
 
 		}
 
@@ -375,8 +355,9 @@ class SkinnedMesh extends Mesh {
 
 }
 
+// The two loops are functions of their own: the loop for the other kinds of weights was slower in a method that also held the call of the first one.
+
 // Reads and writes the floats directly, the accessors of BufferAttribute are slow when the application has used many kinds of typed arrays.
-// It is a function of its own because the loop for the other kinds of weights was slower with this loop in the same method.
 function normalizeFloat32SkinWeights( array, count ) {
 
 	for ( let i = 0, l = count * 4; i < l; i += 4 ) {
@@ -404,6 +385,32 @@ function normalizeFloat32SkinWeights( array, count ) {
 			array[ i + 3 ] = 0;
 
 		}
+
+	}
+
+}
+
+function normalizeGenericSkinWeights( skinWeight ) {
+
+	const vector = new Vector4();
+
+	for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
+
+		vector.fromBufferAttribute( skinWeight, i );
+
+		const scale = 1.0 / vector.manhattanLength();
+
+		if ( scale !== Infinity ) {
+
+			vector.multiplyScalar( scale );
+
+		} else {
+
+			vector.set( 1, 0, 0, 0 ); // do something reasonable
+
+		}
+
+		skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
 
 	}
 
