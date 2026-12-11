@@ -220,6 +220,12 @@ class Line extends Object3D {
 		const attributes = geometry.attributes;
 		const positionAttribute = attributes.position;
 
+		// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+		// uses several of them, so plain Float32 positions and plain indices are read from their arrays.
+
+		const positionArray = ( positionAttribute !== undefined && positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+		const indexArray = ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
 		if ( index !== null ) {
 
 			const start = Math.max( 0, drawRange.start );
@@ -227,10 +233,10 @@ class Line extends Object3D {
 
 			for ( let i = start, l = end - 1; i < l; i += step ) {
 
-				const a = index.getX( i );
-				const b = index.getX( i + 1 );
+				const a = indexArray !== null ? indexArray[ i ] : index.getX( i );
+				const b = indexArray !== null ? indexArray[ i + 1 ] : index.getX( i + 1 );
 
-				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, a, b, i );
+				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, a, b, i, positionArray );
 
 				if ( intersect ) {
 
@@ -242,10 +248,10 @@ class Line extends Object3D {
 
 			if ( this.isLineLoop ) {
 
-				const a = index.getX( end - 1 );
-				const b = index.getX( start );
+				const a = indexArray !== null ? indexArray[ end - 1 ] : index.getX( end - 1 );
+				const b = indexArray !== null ? indexArray[ start ] : index.getX( start );
 
-				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, a, b, end - 1 );
+				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, a, b, end - 1, positionArray );
 
 				if ( intersect ) {
 
@@ -262,7 +268,7 @@ class Line extends Object3D {
 
 			for ( let i = start, l = end - 1; i < l; i += step ) {
 
-				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, i, i + 1, i );
+				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, i, i + 1, i, positionArray );
 
 				if ( intersect ) {
 
@@ -274,7 +280,7 @@ class Line extends Object3D {
 
 			if ( this.isLineLoop ) {
 
-				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, end - 1, start, end - 1 );
+				const intersect = checkIntersection( this, raycaster, _ray, localThresholdSq, end - 1, start, end - 1, positionArray );
 
 				if ( intersect ) {
 
@@ -325,12 +331,21 @@ class Line extends Object3D {
 
 }
 
-function checkIntersection( object, raycaster, ray, thresholdSq, a, b, i ) {
+function checkIntersection( object, raycaster, ray, thresholdSq, a, b, i, positionArray ) {
 
-	const positionAttribute = object.geometry.attributes.position;
+	if ( positionArray !== null ) {
 
-	_vStart.fromBufferAttribute( positionAttribute, a );
-	_vEnd.fromBufferAttribute( positionAttribute, b );
+		_vStart.x = positionArray[ a * 3 ]; _vStart.y = positionArray[ a * 3 + 1 ]; _vStart.z = positionArray[ a * 3 + 2 ];
+		_vEnd.x = positionArray[ b * 3 ]; _vEnd.y = positionArray[ b * 3 + 1 ]; _vEnd.z = positionArray[ b * 3 + 2 ];
+
+	} else {
+
+		const positionAttribute = object.geometry.attributes.position;
+
+		_vStart.fromBufferAttribute( positionAttribute, a );
+		_vEnd.fromBufferAttribute( positionAttribute, b );
+
+	}
 
 	const distSq = ray.distanceSqToSegment( _vStart, _vEnd, _intersectPointOnRay, _intersectPointOnSegment );
 
