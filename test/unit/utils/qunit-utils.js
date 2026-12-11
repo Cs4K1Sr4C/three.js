@@ -201,6 +201,27 @@ function runStdGeometryTests( assert, geometries ) {
 
 }
 
+// Check that no attribute of the geometry holds a NaN or an infinite value.
+function checkGeometryFinite( assert, geom, message ) {
+
+	let invalid = 0;
+
+	for ( const name in geom.attributes ) {
+
+		const array = geom.attributes[ name ].array;
+
+		for ( let i = 0, l = array.length; i < l; i ++ ) {
+
+			if ( Number.isFinite( array[ i ] ) === false ) invalid ++;
+
+		}
+
+	}
+
+	assert.strictEqual( invalid, 0, message );
+
+}
+
 //
 //	LIGHT TEST HELPERS
 //
@@ -296,4 +317,4 @@ function checkLightJsonRoundtrip( assert, light ) {
 
 }
 
-export { runStdLightTests, runStdGeometryTests };
+export { runStdLightTests, runStdGeometryTests, checkGeometryFinite };
