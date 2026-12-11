@@ -61,6 +61,20 @@ class ArrayCamera extends PerspectiveCamera {
 
 	}
 
+	copy( source, recursive ) {
+
+		super.copy( source, recursive );
+
+		this.isMultiViewCamera = source.isMultiViewCamera;
+
+		this.cameras = source.cameras.slice();
+
+		this.perCameraFrustumCulled = source.perCameraFrustumCulled;
+
+		return this;
+
+	}
+
 }
 
 export { ArrayCamera };
