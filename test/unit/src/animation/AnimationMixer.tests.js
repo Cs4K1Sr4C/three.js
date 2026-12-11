@@ -5,6 +5,7 @@ import { EventDispatcher } from '../../../../src/core/EventDispatcher.js';
 import { AnimationClip } from '../../../../src/animation/AnimationClip.js';
 import { VectorKeyframeTrack } from '../../../../src/animation/tracks/VectorKeyframeTrack.js';
 import { Object3D } from '../../../../src/core/Object3D.js';
+import { AdditiveAnimationBlendMode, NormalAnimationBlendMode } from '../../../../src/constants.js';
 import { zero3, one3, two3 } from '../../utils/math-constants.js';
 
 function getClips( pos1, pos2, scale1, scale2, dur ) {
@@ -75,6 +76,47 @@ export default QUnit.module( 'Animation', () => {
 				obj.scale.z == 1,
 				'Scale reset as expected'
 			);
+
+		} );
+
+		QUnit.test( 'clipAction', ( assert ) => {
+
+			const obj = new Object3D();
+			const other = new Object3D();
+			const animMixer = new AnimationMixer( obj );
+			const clip = getClips( zero3, one3, two3, one3, 1 )[ 1 ];
+
+			const normal = animMixer.clipAction( clip, undefined, NormalAnimationBlendMode );
+			const additive = animMixer.clipAction( clip, undefined, AdditiveAnimationBlendMode );
+
+			assert.notStrictEqual( normal, additive, 'Another blend mode is another action' );
+
+			// an action is found again when the blend mode changes back and forth
+
+			let sameActions = true;
+
+			for ( let i = 0; i < 4; i ++ ) {
+
+				const normalAgain = animMixer.clipAction( clip, undefined, NormalAnimationBlendMode );
+				const additiveAgain = animMixer.clipAction( clip, undefined, AdditiveAnimationBlendMode );
+
+				sameActions = sameActions && normalAgain === normal && additiveAgain === additive;
+
+			}
+
+			assert.strictEqual( sameActions, true, 'The action of a blend mode is returned again' );
+			assert.strictEqual( animMixer.stats.actions.total, 2, 'One action is cached for each blend mode' );
+
+			// the actions of another root are not mistaken for them
+
+			const otherNormal = animMixer.clipAction( clip, other, NormalAnimationBlendMode );
+			const otherAdditive = animMixer.clipAction( clip, other, AdditiveAnimationBlendMode );
+
+			assert.strictEqual( [ normal, additive ].includes( otherNormal ), false, 'The action of the other root is not one of the first root' );
+			assert.strictEqual( [ normal, additive ].includes( otherAdditive ), false, 'The other blend mode of the other root is not one of the first root' );
+			assert.strictEqual( animMixer.clipAction( clip, other, NormalAnimationBlendMode ), otherNormal, 'The action of the other root is returned again' );
+			assert.strictEqual( animMixer.clipAction( clip, undefined, NormalAnimationBlendMode ), normal, 'The action of the first root is returned again' );
+			assert.strictEqual( animMixer.stats.actions.total, 4, 'One action is cached for each root and blend mode' );
 
 		} );
 
