@@ -24,6 +24,37 @@ const _morphA = /*@__PURE__*/ new Vector3();
 const _intersectionPoint = /*@__PURE__*/ new Vector3();
 const _intersectionPointWorld = /*@__PURE__*/ new Vector3();
 
+// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+// uses several of them, so plain Float32 positions and plain indices are read from their arrays while a mesh is raycast.
+
+function getPositionArray( object, geometry ) {
+
+	const position = geometry.attributes.position;
+
+	if ( position === undefined || position.isBufferAttribute !== true || position.itemSize !== 3 || ! ( position.array instanceof Float32Array ) ) return null;
+
+	// morph targets and skinning change the vertices that getVertexPosition() returns
+
+	if ( geometry.morphAttributes.position && object.morphTargetInfluences ) return null;
+
+	if ( object.getVertexPosition !== Mesh.prototype.getVertexPosition ) return null;
+
+	return position.array;
+
+}
+
+function getIndexArray( index ) {
+
+	return ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
+}
+
+function getIndex( index, indexArray, i ) {
+
+	return indexArray !== null ? indexArray[ i ] : index.getX( i );
+
+}
+
 /**
  * Class representing triangular polygon mesh based objects.
  *
@@ -306,6 +337,9 @@ class Mesh extends Object3D {
 		const groups = geometry.groups;
 		const drawRange = geometry.drawRange;
 
+		const positionArray = getPositionArray( this, geometry );
+		const indexArray = getIndexArray( index );
+
 		if ( index !== null ) {
 
 			// indexed buffer geometry
@@ -322,11 +356,11 @@ class Mesh extends Object3D {
 
 					for ( let j = start, jl = end; j < jl; j += 3 ) {
 
-						const a = index.getX( j );
-						const b = index.getX( j + 1 );
-						const c = index.getX( j + 2 );
+						const a = getIndex( index, indexArray, j );
+						const b = getIndex( index, indexArray, j + 1 );
+						const c = getIndex( index, indexArray, j + 2 );
 
-						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 						if ( intersection ) {
 
@@ -347,11 +381,11 @@ class Mesh extends Object3D {
 
 				for ( let i = start, il = end; i < il; i += 3 ) {
 
-					const a = index.getX( i );
-					const b = index.getX( i + 1 );
-					const c = index.getX( i + 2 );
+					const a = getIndex( index, indexArray, i );
+					const b = getIndex( index, indexArray, i + 1 );
+					const c = getIndex( index, indexArray, i + 2 );
 
-					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 					if ( intersection ) {
 
@@ -384,7 +418,7 @@ class Mesh extends Object3D {
 						const b = j + 1;
 						const c = j + 2;
 
-						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+						intersection = checkGeometryIntersection( this, groupMaterial, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 						if ( intersection ) {
 
@@ -409,7 +443,7 @@ class Mesh extends Object3D {
 					const b = i + 1;
 					const c = i + 2;
 
-					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c );
+					intersection = checkGeometryIntersection( this, material, raycaster, rayLocalSpace, uv, uv1, normal, a, b, c, positionArray );
 
 					if ( intersection ) {
 
@@ -459,11 +493,21 @@ function checkIntersection( object, material, raycaster, ray, pA, pB, pC, point 
 
 }
 
-function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, normal, a, b, c ) {
+function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, normal, a, b, c, positionArray ) {
 
-	object.getVertexPosition( a, _vA );
-	object.getVertexPosition( b, _vB );
-	object.getVertexPosition( c, _vC );
+	if ( positionArray !== null ) {
+
+		_vA.x = positionArray[ a * 3 ]; _vA.y = positionArray[ a * 3 + 1 ]; _vA.z = positionArray[ a * 3 + 2 ];
+		_vB.x = positionArray[ b * 3 ]; _vB.y = positionArray[ b * 3 + 1 ]; _vB.z = positionArray[ b * 3 + 2 ];
+		_vC.x = positionArray[ c * 3 ]; _vC.y = positionArray[ c * 3 + 1 ]; _vC.z = positionArray[ c * 3 + 2 ];
+
+	} else {
+
+		object.getVertexPosition( a, _vA );
+		object.getVertexPosition( b, _vB );
+		object.getVertexPosition( c, _vC );
+
+	}
 
 	const intersection = checkIntersection( object, material, raycaster, ray, _vA, _vB, _vC, _intersectionPoint );
 
