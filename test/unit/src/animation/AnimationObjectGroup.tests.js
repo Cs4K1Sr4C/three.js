@@ -2,6 +2,7 @@ import { AnimationObjectGroup } from '../../../../src/animation/AnimationObjectG
 
 import { Object3D } from '../../../../src/core/Object3D.js';
 import { PropertyBinding } from '../../../../src/animation/PropertyBinding.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 
 export default QUnit.module( 'Animation', () => {
 
@@ -38,6 +39,58 @@ export default QUnit.module( 'Animation', () => {
 				object.isAnimationObjectGroup,
 				'AnimationObjectGroup.isAnimationObjectGroup should be true'
 			);
+
+		} );
+
+		// PUBLIC
+		QUnit.test( 'add', ( assert ) => {
+
+			const consoleFunction = getConsoleFunction();
+			const logged = [];
+
+			setConsoleFunction( ( type, message ) => logged.push( message ) );
+
+			try {
+
+				const object = new Object3D();
+				const group = new AnimationObjectGroup( object );
+				const bindings = group.subscribe_( PathA, ParsedPathA );
+
+				// an object that is added again is where it is wanted to be
+
+				logged.length = 0;
+
+				group.add( object );
+				group.add( object, object );
+
+				assert.strictEqual( logged.length, 0, 'Adding an active object again logs no error' );
+				assert.strictEqual( bindings.length - group.nCachedObjects_, 1, 'The object is active once' );
+
+				logged.length = 0;
+
+				group.remove( object );
+				group.add( object );
+
+				assert.strictEqual( logged.length, 0, 'Adding a cached object again logs no error' );
+				assert.strictEqual( bindings.length - group.nCachedObjects_, 1, 'The object is active again' );
+
+				// another object with the uuid of an active object is an error
+
+				const impostor = new Object3D();
+				impostor.uuid = object.uuid;
+
+				logged.length = 0;
+
+				group.add( impostor );
+
+				assert.strictEqual( logged.length, 1, 'Adding another object with the uuid of an active object logs an error' );
+				assert.ok( logged[ 0 ].includes( 'Different objects with the same UUID' ), 'The error names the problem' );
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
+
+			}
 
 		} );
 
