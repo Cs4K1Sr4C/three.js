@@ -100,6 +100,50 @@ export default QUnit.module( 'Animation', () => {
 
 		} );
 
+		QUnit.test( 'uncacheClip', ( assert ) => {
+
+			const obj = new Object3D();
+			const other = new Object3D();
+			const animMixer = new AnimationMixer( obj );
+			const clips = getClips( zero3, one3, two3, one3, 1 );
+
+			// the actions of the clip are the last ones of the cache
+
+			const actionA = animMixer.clipAction( clips[ 0 ] );
+			const actionB = animMixer.clipAction( clips[ 1 ] );
+			const actionC = animMixer.clipAction( clips[ 1 ], other );
+
+			animMixer.uncacheClip( clips[ 1 ] );
+
+			assert.strictEqual( animMixer.existingAction( clips[ 1 ] ), null, 'The action of the mixer root is not cached any more' );
+			assert.strictEqual( animMixer.existingAction( clips[ 1 ], other ), null, 'The action of the other root is not cached any more' );
+			assert.strictEqual( animMixer.existingAction( clips[ 0 ] ), actionA, 'The actions of the other clip stay' );
+
+			// the actions that were uncached have to be cached again when they are played again
+
+			actionA.play();
+			actionB.play();
+			actionC.play();
+			animMixer.update( 0.5 );
+
+			assert.strictEqual( obj.scale.x, 1.5, 'The action of the other clip plays' );
+			assert.strictEqual( obj.position.x, 0.5, 'An action of the clip that was uncached plays again' );
+			assert.strictEqual( other.position.x, 0.5, 'An action of the clip for another root plays again' );
+
+			// the only action of the mixer is the last one of the cache
+
+			const single = new Object3D();
+			const singleMixer = new AnimationMixer( single );
+			const singleAction = singleMixer.clipAction( clips[ 1 ] );
+
+			singleMixer.uncacheClip( clips[ 1 ] );
+			singleAction.play();
+			singleMixer.update( 0.5 );
+
+			assert.strictEqual( single.position.x, 0.5, 'The only action of a mixer plays again after its clip was uncached' );
+
+		} );
+
 		QUnit.test( 'getRoot', ( assert ) => {
 
 			const obj = new Object3D();
