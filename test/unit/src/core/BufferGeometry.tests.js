@@ -1284,6 +1284,176 @@ export default QUnit.module( 'Core', () => {
 
 		} );
 
+		QUnit.test( 'toNonIndexed (layouts of the data)', ( assert ) => {
+
+			// the items of every attribute are copied in the order of the index, whatever the type of the array, the
+			// interleaving and the alignment of the data are
+
+			function fill( array ) {
+
+				for ( let i = 0; i < array.length; i ++ ) {
+
+					array[ i ] = ( i % 11 === 0 ) ? NaN : ( ( i % 13 === 0 ) ? - 0 : i * 0.37 - 5 );
+
+				}
+
+				return array;
+
+			}
+
+			// an array that starts after a number of bytes in front of it; the bytes in front of it and behind it are not zero, so that
+			// a copy that reads them cannot pass for an item that does not exist
+
+			function view( Type, byteOffset, length ) {
+
+				const buffer = new ArrayBuffer( byteOffset + length * Type.BYTES_PER_ELEMENT + 8 );
+
+				new Uint8Array( buffer ).fill( 0xA5 );
+
+				return fill( new Type( buffer, byteOffset, length ) );
+
+			}
+
+			function interleaved( Type, stride, offset, itemSize, normalized, count ) {
+
+				const buffer = new InterleavedBuffer( fill( new Type( count * stride ) ), stride );
+
+				return new InterleavedBufferAttribute( buffer, itemSize, offset, normalized );
+
+			}
+
+			function expected( attribute, indices ) {
+
+				const itemSize = attribute.itemSize;
+				const stride = attribute.isInterleavedBufferAttribute ? attribute.data.stride : itemSize;
+				const offset = attribute.isInterleavedBufferAttribute ? attribute.offset : 0;
+				const array = new attribute.array.constructor( indices.length * itemSize );
+
+				for ( let i = 0, k = 0; i < indices.length; i ++ ) {
+
+					for ( let j = 0; j < itemSize; j ++ ) array[ k ++ ] = attribute.array[ indices[ i ] * stride + offset + j ];
+
+				}
+
+				return array;
+
+			}
+
+			const count = 9;
+
+			const layouts = {
+				'Float32Array': new BufferAttribute( view( Float32Array, 0, count * 3 ), 3 ),
+				'Float64Array': new BufferAttribute( view( Float64Array, 0, count * 3 ), 3 ),
+				'Int8Array': new BufferAttribute( view( Int8Array, 0, count * 2 ), 2, true ),
+				'Uint8Array': new BufferAttribute( view( Uint8Array, 0, count * 4 ), 4, true ),
+				'Uint8ClampedArray': new BufferAttribute( view( Uint8ClampedArray, 0, count * 3 ), 3 ),
+				'Int16Array': new BufferAttribute( view( Int16Array, 0, count * 3 ), 3, true ),
+				'Uint16Array': new BufferAttribute( view( Uint16Array, 0, count ), 1 ),
+				'Int32Array': new BufferAttribute( view( Int32Array, 0, count * 2 ), 2 ),
+				'Uint32Array': new BufferAttribute( view( Uint32Array, 0, count ), 1 ),
+				'Float32Array that starts at byte 4': new BufferAttribute( view( Float32Array, 4, count * 3 ), 3 ),
+				'Int16Array that starts at byte 2': new BufferAttribute( view( Int16Array, 2, count * 3 ), 3 ),
+				'Uint8Array that starts at byte 1': new BufferAttribute( view( Uint8Array, 1, count * 4 ), 4 ),
+				'Float32Array with a stray element': new BufferAttribute( view( Float32Array, 0, count * 3 + 1 ), 3 ),
+				'Uint8Array with a stray byte': new BufferAttribute( view( Uint8Array, 0, count * 4 + 1 ), 4, true ),
+				'Float32Array with more items than the indices use': new BufferAttribute( view( Float32Array, 0, count * 3 * 2 ), 3 ),
+				'Int16Array with more items than the indices use': new BufferAttribute( view( Int16Array, 0, count * 3 * 2 ), 3, true ),
+				'Uint8Array with more items than the indices use': new BufferAttribute( view( Uint8Array, 0, count * 4 * 2 ), 4, true ),
+				'interleaved Float32Array, stride 5, offset 2': interleaved( Float32Array, 5, 2, 3, false, count ),
+				'interleaved Float64Array, stride 4, offset 1': interleaved( Float64Array, 4, 1, 3, false, count ),
+				'interleaved Int16Array, stride 6, offset 1': interleaved( Int16Array, 6, 1, 2, true, count ),
+				'interleaved Uint8Array, stride 7, offset 3': interleaved( Uint8Array, 7, 3, 2, false, count ),
+				'interleaved Uint8Array, stride 8, offset 4': interleaved( Uint8Array, 8, 4, 4, true, count ),
+				'interleaved Uint8Array, stride 8, offset 0, three bytes': interleaved( Uint8Array, 8, 0, 3, false, count ),
+				'interleaved Uint8Array, stride 6, offset 0': interleaved( Uint8Array, 6, 0, 4, true, count ),
+				'interleaved Uint8Array, stride 8, offset 2': interleaved( Uint8Array, 8, 2, 4, true, count ),
+				'interleaved Uint8Array, stride 7, offset 2': interleaved( Uint8Array, 7, 2, 2, false, count ),
+				'interleaved Uint8Array, stride 8, offset 3': interleaved( Uint8Array, 8, 3, 2, false, count ),
+				'interleaved Float32Array whose last item ends behind the data': interleaved( Float32Array, 4, 3, 3, false, count ),
+				'interleaved Float32Array with more items than the indices use': interleaved( Float32Array, 5, 2, 3, false, count * 2 ),
+				'interleaved Uint8Array with more items than the indices use': interleaved( Uint8Array, 8, 4, 4, true, count * 2 )
+			};
+
+			// the indices and the types of the arrays they are stored in. Items that do not exist read as undefined: NaN in an array of
+			// floats, 0 in an array of integers.
+
+			const lists = {
+				'index': [[ 8, 0, 3, 3, 5, 1, 8, 7, 2, 4, 6 ], [ Uint16Array, Uint32Array, Uint8Array ]],
+				'an index beyond the data': [[ 2, 9, 40, 0, 255 ], [ Uint16Array, Uint32Array, Uint8Array ]],
+				'only the first index beyond the data': [[ 9, 0, 1, 2 ], [ Uint16Array, Uint32Array, Uint8Array ]],
+				'only the last index beyond the data': [[ 0, 1, 2, 8, 9 ], [ Uint16Array, Uint32Array, Uint8Array ]],
+				'a negative index': [[ 2, - 1, 0, 8, - 9 ], [ Int16Array, Int32Array, Int8Array ]],
+				'a fractional index': [[ 2, 0.5, 0, 8, 3.25 ], [ Float32Array, Float64Array ]]
+			};
+
+			for ( const name in layouts ) {
+
+				const attribute = layouts[ name ];
+
+				for ( const list in lists ) {
+
+					const [ indices, types ] = lists[ list ];
+
+					for ( const Type of types ) {
+
+						const geometry = new BufferGeometry();
+						geometry.setAttribute( 'position', attribute );
+						geometry.setIndex( new BufferAttribute( new Type( indices ), 1 ) );
+
+						const result = geometry.toNonIndexed().getAttribute( 'position' );
+
+						assert.ok(
+							result.array.constructor === attribute.array.constructor && result.itemSize === attribute.itemSize &&
+							result.normalized === attribute.normalized && arraysIdentical( result.array, expected( attribute, indices ) ),
+							name + ', ' + list + ' in a ' + Type.name
+						);
+
+					}
+
+				}
+
+			}
+
+		} );
+
+		QUnit.test( 'toNonIndexed (morph attributes and groups)', ( assert ) => {
+
+			const geometry = new BufferGeometry();
+
+			geometry.setAttribute( 'position', new BufferAttribute( new Float32Array( [ 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0 ] ), 3 ) );
+			geometry.setAttribute( 'uv', new BufferAttribute( new Float32Array( [ 0, 0, 1, 0, 0, 1, 1, 1 ] ), 2 ) );
+			geometry.morphAttributes.position = [
+				new BufferAttribute( new Float32Array( [ 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1 ] ), 3 ),
+				new BufferAttribute( new Float32Array( [ 0, 0, 2, 1, 0, 2, 0, 1, 2, 1, 1, 2 ] ), 3 )
+			];
+			geometry.morphTargetsRelative = true;
+			geometry.setIndex( [ 0, 1, 2, 2, 1, 3 ] );
+			geometry.addGroup( 0, 3, 0 );
+			geometry.addGroup( 3, 3, 1 );
+
+			const nonIndexed = geometry.toNonIndexed();
+
+			assert.strictEqual( nonIndexed.index, null, 'The geometry is not indexed' );
+			assert.deepEqual( Array.from( nonIndexed.getAttribute( 'uv' ).array ), [ 0, 0, 1, 0, 0, 1, 0, 1, 1, 0, 1, 1 ], 'uv is copied in the order of the index' );
+			assert.deepEqual( Array.from( nonIndexed.morphAttributes.position[ 0 ].array ), [ 0, 0, 1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1, 1, 1 ], 'First morph target is copied in the order of the index' );
+			assert.deepEqual( Array.from( nonIndexed.morphAttributes.position[ 1 ].array ), [ 0, 0, 2, 1, 0, 2, 0, 1, 2, 0, 1, 2, 1, 0, 2, 1, 1, 2 ], 'Second morph target is copied in the order of the index' );
+			assert.strictEqual( nonIndexed.morphTargetsRelative, true, 'morphTargetsRelative is kept' );
+			assert.deepEqual( nonIndexed.groups, [ { start: 0, count: 3, materialIndex: 0 }, { start: 3, count: 3, materialIndex: 1 } ], 'The groups are kept' );
+
+			// an index behind the data reads as undefined in the attributes and in the morph targets alike: NaN in an array of floats
+
+			geometry.setIndex( [ 0, 1, 7, 2, 1, 3 ] );
+
+			const beyond = geometry.toNonIndexed();
+
+			assert.deepEqual( Array.from( beyond.getAttribute( 'position' ).array.slice( 3, 9 ) ), [ 1, 0, 0, NaN, NaN, NaN ], 'position: the item behind the data is NaN' );
+			assert.deepEqual( Array.from( beyond.getAttribute( 'uv' ).array.slice( 2, 6 ) ), [ 1, 0, NaN, NaN ], 'uv: the item behind the data is NaN' );
+			assert.deepEqual( Array.from( beyond.morphAttributes.position[ 0 ].array.slice( 3, 9 ) ), [ 1, 0, 1, NaN, NaN, NaN ], 'first morph target: the item behind the data is NaN' );
+			assert.deepEqual( Array.from( beyond.morphAttributes.position[ 1 ].array.slice( 3, 9 ) ), [ 1, 0, 2, NaN, NaN, NaN ], 'second morph target: the item behind the data is NaN' );
+			assert.deepEqual( Array.from( beyond.morphAttributes.position[ 1 ].array.slice( 9 ) ), [ 0, 1, 2, 1, 0, 2, 1, 1, 2 ], 'the items after it are in place' );
+
+		} );
+
 		QUnit.test( 'toJSON', ( assert ) => {
 
 			const index = new BufferAttribute( new Uint16Array( [ 0, 1, 2, 3 ] ), 1 );
