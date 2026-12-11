@@ -3,6 +3,7 @@ import { ColorManagement } from '../../../../src/math/ColorManagement.js';
 import { eps } from '../../utils/math-constants.js';
 import { CONSOLE_LEVEL } from '../../utils/console-wrapper.js';
 import { SRGBColorSpace } from '../../../../src/constants.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 
 export default QUnit.module( 'Maths', () => {
 
@@ -183,6 +184,49 @@ export default QUnit.module( 'Maths', () => {
 			assert.ok( a.r == 0xF0 / 255, 'Red: ' + a.r );
 			assert.ok( a.g == 0xF8 / 255, 'Green: ' + a.g );
 			assert.ok( a.b == 0xFF / 255, 'Blue: ' + a.b );
+
+		} );
+
+		QUnit.test( 'setStyle/invalid rgb and hsl', ( assert ) => {
+
+			ColorManagement.enabled = false; // TODO: Update and enable.
+
+			const consoleFunction = getConsoleFunction();
+			const logged = [];
+
+			setConsoleFunction( ( type, message ) => logged.push( type + ' ' + message ) );
+
+			try {
+
+				const valid = [ 'rgb(8,25,178)', 'rgb(10%,20%,30%)', 'hsl(270,50%,75%)', 'hsla(270,50%,75%,1)', '#F8A', 'aliceblue' ];
+				const invalid = [ 'rgb(255,0)', 'rgb(255 0 0)', 'rgba(1,2)', 'rgb(1.5,2,3)', 'hsl(120 50% 50%)', 'hsla(120,50%)' ];
+
+				for ( const style of valid ) {
+
+					new Color().setStyle( style );
+
+				}
+
+				assert.strictEqual( logged.length, 0, 'A valid style logs nothing' );
+
+				for ( const style of invalid ) {
+
+					logged.length = 0;
+
+					const color = new Color( 0.25, 0.5, 0.75 );
+					color.setStyle( style );
+
+					assert.strictEqual( logged.length, 1, style + ' logs one warning' );
+					assert.ok( logged[ 0 ] !== undefined && logged[ 0 ].startsWith( 'warn ' ) && logged[ 0 ].includes( style ), style + ' is named in the warning' );
+					assert.ok( color.r === 0.25 && color.g === 0.5 && color.b === 0.75, style + ' leaves the color as it was' );
+
+				}
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
+
+			}
 
 		} );
 
