@@ -854,6 +854,178 @@ export default QUnit.module( 'Maths', () => {
 
 		} );
 
+		QUnit.test( 'applyMatrix4() bounds of the transformed corners', ( assert ) => {
+
+			// the bounds of the eight transformed corners, the definition that applyMatrix4() has to keep
+			function corners( box, matrix ) {
+
+				const result = new Box3();
+
+				for ( let i = 0; i < 8; i ++ ) {
+
+					const corner = new Vector3( i & 4 ? box.max.x : box.min.x, i & 2 ? box.max.y : box.min.y, i & 1 ? box.max.z : box.min.z );
+					result.expandByPoint( corner.applyMatrix4( matrix ) );
+
+				}
+
+				return result;
+
+			}
+
+			const same = ( a, b ) => Object.is( a.min.x, b.min.x ) && Object.is( a.min.y, b.min.y ) && Object.is( a.min.z, b.min.z ) &&
+				Object.is( a.max.x, b.max.x ) && Object.is( a.max.y, b.max.y ) && Object.is( a.max.z, b.max.z );
+
+			const box = ( x0, y0, z0, x1, y1, z1 ) => new Box3( new Vector3( x0, y0, z0 ), new Vector3( x1, y1, z1 ) );
+
+			const rotation = new Matrix4().makeRotationX( 0.3 ).multiply( new Matrix4().makeRotationY( - 1.1 ) ).multiply( new Matrix4().makeRotationZ( 2.2 ) );
+			rotation.scale( new Vector3( 2, 0.5, - 3 ) ).setPosition( 4, - 5, 6 );
+
+			const shear = new Matrix4().makeShear( 0.5, - 0.25, 2, 0.75, - 1.5, 0.125 );
+			const flip = new Matrix4().makeScale( - 1, 1, - 1 );
+			const flat = new Matrix4().makeScale( 1, 0, 1 );
+			const perspective = new Matrix4().makePerspective( - 1, 1, 1, - 1, 1, 100 );
+			const turn = new Matrix4().makeRotationZ( Math.PI / 2 );
+
+			const nan = new Matrix4().makeTranslation( 1, 2, 3 );
+			nan.elements[ 5 ] = NaN;
+
+			// an affine matrix with one entry of the last row changed
+			const row = ( k, value ) => {
+
+				const matrix = rotation.clone();
+				matrix.elements[ k ] = value;
+				return matrix;
+
+			};
+
+			const wide = new Matrix4().set(
+				2, 2, 0, 0,
+				0, 1, 0, 0,
+				0, 0, 1, 0,
+				0, 0, 0, 1
+			);
+
+			const cases = [
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), rotation, 'rotation, scale, mirror and translation' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), shear, 'shear' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), flip, 'mirror' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), flat, 'zero scale' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), turn, 'quarter turn (cos is not exactly zero)' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), perspective, 'perspective' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), row( 3, 0.25 ), 'x in the last row' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), row( 7, 0.25 ), 'y in the last row' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), row( 11, 0.125 ), 'z in the last row' ],
+				[ box( - 1, - 2, - 3, 4, 5, 6 ), row( 15, 2 ), 'w that is not one' ],
+				[ box( - 0, - 0, - 0, 0, 0, 0 ), new Matrix4().makeScale( - 1, - 2, - 3 ), 'signed zeros' ],
+				[ box( 0, 0, 0, 0, 0, 0 ), new Matrix4().makeTranslation( - 0, - 0, - 0 ), 'point at the origin' ],
+				[ box( - Infinity, - 1, 0, Infinity, 1, 1 ), rotation, 'infinite bounds' ],
+				[ box( 0, 0, 0, Infinity, 1, 1 ), new Matrix4().makeTranslation( 1, 2, 3 ), 'infinite maximum in x (the corners are not finite, the other sums are)' ],
+				[ box( 0, 0, 0, 1, Infinity, 1 ), new Matrix4().makeTranslation( 1, 2, 3 ), 'infinite maximum in y' ],
+				[ box( 0, 0, 0, 1, 1, Infinity ), new Matrix4().makeScale( 2, 3, 4 ), 'infinite maximum in z' ],
+				[ box( - Infinity, 0, 0, 1, 1, 1 ), new Matrix4().makeScale( - 2, 3, 4 ), 'infinite minimum in x and a mirror' ],
+				[ box( - 1, - 1, - 1, 1, 1, 1 ), nan, 'NaN in the matrix' ],
+				[ box( NaN, 0, 0, 1, 1, 1 ), rotation, 'NaN in the box' ],
+				[ box( - 1e308, - 1e308, 0, 1e308, 1e308, 0 ), wide, 'products that overflow to opposite infinities' ],
+				[ box( - 1e300, - 1e300, - 1e300, 1e300, 1e300, 1e300 ), new Matrix4().makeScale( 1e10, 1e10, 1e10 ), 'products that overflow to infinity' ]
+			];
+
+			for ( const [ source, matrix, name ] of cases ) {
+
+				const actual = source.clone().applyMatrix4( matrix );
+				const expected = corners( source, matrix );
+				assert.ok( same( actual, expected ), name + ': ' + JSON.stringify( [ actual.min, actual.max ] ) + ' = ' + JSON.stringify( [ expected.min, expected.max ] ) );
+
+			}
+
+			// random boxes and matrices, bit for bit, also for non affine matrices
+			let seed = 4242;
+			const random = () => {
+
+				seed = ( seed * 1664525 + 1013904223 ) >>> 0;
+				return seed / 4294967296 - 0.5;
+
+			};
+
+			let mismatches = 0;
+
+			for ( let i = 0; i < 2000; i ++ ) {
+
+				const scale = i % 2 ? 200 : 2;
+				const b = new Box3().setFromPoints( [
+					new Vector3( random() * scale, random() * scale, random() * scale ),
+					new Vector3( random() * scale, random() * scale, random() * scale )
+				] );
+
+				const m = new Matrix4();
+				const e = m.elements;
+
+				for ( let k = 0; k < 16; k ++ ) e[ k ] = random() * scale;
+
+				if ( i % 4 !== 0 ) {
+
+					// affine: the last row is ( 0, 0, 0, 1 )
+					e[ 3 ] = 0; e[ 7 ] = 0; e[ 11 ] = 0; e[ 15 ] = 1;
+
+				}
+
+				// axis aligned: only the diagonal and the translation are left
+				if ( i % 8 === 1 ) for ( const k of [ 1, 2, 4, 6, 8, 9 ] ) e[ k ] = 0;
+
+				if ( ! same( b.clone().applyMatrix4( m ), corners( b, m ) ) ) mismatches ++;
+
+			}
+
+			assert.strictEqual( mismatches, 0, 'random boxes and matrices: no bound differs from the transformed corners' );
+
+			// the same with a few special values: bounds that are not finite, coefficients that are zero, NaN, or that overflow
+			const special = [ 0, - 0, Infinity, - Infinity, NaN, 1e308, - 1e308 ];
+			const plain = [ 1, - 1, 2, - 0.5, 0, 3, 0.25 ];
+
+			let specialMismatches = 0;
+
+			for ( let i = 0; i < 6000; i ++ ) {
+
+				// six bounds, nine matrix entries and three entries of the translation
+				const values = [];
+
+				for ( let k = 0; k < 18; k ++ ) values.push( k < 6 ? random() * 8 : plain[ Math.floor( ( random() + 0.5 ) * plain.length ) ] );
+
+				const n = 1 + ( i % 3 === 0 ? 1 : 0 );
+
+				for ( let k = 0; k < n; k ++ ) values[ Math.floor( ( random() + 0.5 ) * 18 ) ] = special[ Math.floor( ( random() + 0.5 ) * special.length ) ];
+
+				const b = new Box3( new Vector3( Math.min( values[ 0 ], values[ 3 ] ), Math.min( values[ 1 ], values[ 4 ] ), Math.min( values[ 2 ], values[ 5 ] ) ), new Vector3( Math.max( values[ 0 ], values[ 3 ] ), Math.max( values[ 1 ], values[ 4 ] ), Math.max( values[ 2 ], values[ 5 ] ) ) );
+
+				// Math.min() and Math.max() spread NaN, the bounds above are put in place by hand where a value is not a number
+				for ( let k = 0; k < 3; k ++ ) {
+
+					if ( Number.isNaN( values[ k ] ) || Number.isNaN( values[ k + 3 ] ) ) {
+
+						b.min.setComponent( k, values[ k ] );
+						b.max.setComponent( k, values[ k + 3 ] );
+
+					}
+
+				}
+
+				const m = new Matrix4().set(
+					values[ 6 ], values[ 9 ], values[ 12 ], values[ 15 ],
+					values[ 7 ], values[ 10 ], values[ 13 ], values[ 16 ],
+					values[ 8 ], values[ 11 ], values[ 14 ], values[ 17 ],
+					0, 0, 0, 1
+				);
+
+				if ( ! same( b.clone().applyMatrix4( m ), corners( b, m ) ) ) specialMismatches ++;
+
+			}
+
+			assert.strictEqual( specialMismatches, 0, 'random boxes and matrices with special values: no bound differs from the transformed corners' );
+
+			// an empty box stays empty
+			assert.ok( new Box3().applyMatrix4( rotation ).isEmpty(), 'empty box' );
+
+		} );
+
 		QUnit.test( 'translate', ( assert ) => {
 
 			const a = new Box3( zero3.clone(), zero3.clone() );
