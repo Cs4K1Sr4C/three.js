@@ -70,6 +70,9 @@ class TubeGeometry extends BufferGeometry {
 			closed: closed
 		};
 
+		tubularSegments = Math.max( 1, Math.floor( tubularSegments ) );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
+
 		const frames = path.computeFrenetFrames( tubularSegments, closed );
 
 		/**
