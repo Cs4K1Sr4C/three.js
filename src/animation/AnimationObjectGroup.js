@@ -108,8 +108,7 @@ class AnimationObjectGroup {
 			bindings = this._bindings,
 			nBindings = bindings.length;
 
-		let knownObject = undefined,
-			nObjects = objects.length,
+		let nObjects = objects.length,
 			nCachedObjects = this.nCachedObjects_;
 
 		for ( let i = 0, n = arguments.length; i !== n; ++ i ) {
@@ -135,8 +134,6 @@ class AnimationObjectGroup {
 				}
 
 			} else if ( index < nCachedObjects ) {
-
-				knownObject = objects[ index ];
 
 				// move existing object to the ACTIVE region
 
@@ -174,7 +171,7 @@ class AnimationObjectGroup {
 
 				}
 
-			} else if ( objects[ index ] !== knownObject ) {
+			} else if ( objects[ index ] !== object ) {
 
 				error( 'AnimationObjectGroup: Different objects with the same UUID ' +
 					'detected. Clean the caches or recreate your infrastructure when reloading scenes.' );
@@ -404,6 +401,7 @@ class AnimationObjectGroup {
 				lastBindingsPath = paths[ lastBindingsIndex ];
 
 			indicesByPath[ lastBindingsPath ] = index;
+			delete indicesByPath[ path ];
 
 			bindings[ index ] = lastBindings;
 			bindings.pop();

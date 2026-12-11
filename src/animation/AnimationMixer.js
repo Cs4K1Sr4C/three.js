@@ -456,6 +456,8 @@ class AnimationMixer extends EventDispatcher {
 		bindings[ cacheIndex ] = lastInactiveBinding;
 		bindings.pop();
 
+		binding._cacheIndex = null;
+
 		delete bindingByName[ trackName ];
 
 		if ( Object.keys( bindingByName ).length === 0 ) {
@@ -584,9 +586,21 @@ class AnimationMixer extends EventDispatcher {
 
 			const existingAction = actionsForClip.actionByRoot[ rootUuid ];
 
-			if ( existingAction !== undefined && existingAction.blendMode === blendMode ) {
+			if ( existingAction !== undefined ) {
 
-				return existingAction;
+				if ( existingAction.blendMode === blendMode ) return existingAction;
+
+				// the root has an action with another blend mode, which may have been created for this one earlier
+
+				const knownActions = actionsForClip.knownActions;
+
+				for ( let i = 0, n = knownActions.length; i !== n; ++ i ) {
+
+					const knownAction = knownActions[ i ];
+
+					if ( knownAction.blendMode === blendMode && ( knownAction._localRoot || this._root ).uuid === rootUuid ) return knownAction;
+
+				}
 
 			}
 
@@ -773,12 +787,12 @@ class AnimationMixer extends EventDispatcher {
 				const cacheIndex = action._cacheIndex,
 					lastInactiveAction = actions[ actions.length - 1 ];
 
-				action._cacheIndex = null;
-				action._byClipCacheIndex = null;
-
 				lastInactiveAction._cacheIndex = cacheIndex;
 				actions[ cacheIndex ] = lastInactiveAction;
 				actions.pop();
+
+				action._cacheIndex = null;
+				action._byClipCacheIndex = null;
 
 				this._removeInactiveBindingsForAction( action );
 

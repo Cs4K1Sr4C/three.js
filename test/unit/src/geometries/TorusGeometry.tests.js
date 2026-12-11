@@ -1,7 +1,7 @@
 import { TorusGeometry } from '../../../../src/geometries/TorusGeometry.js';
 
 import { BufferGeometry } from '../../../../src/core/BufferGeometry.js';
-import { runStdGeometryTests } from '../../utils/qunit-utils.js';
+import { runStdGeometryTests, checkGeometryFinite } from '../../utils/qunit-utils.js';
 
 export default QUnit.module( 'Geometries', () => {
 
@@ -67,6 +67,29 @@ export default QUnit.module( 'Geometries', () => {
 		QUnit.test( 'Standard geometry tests', ( assert ) => {
 
 			runStdGeometryTests( assert, geometries );
+
+		} );
+
+		QUnit.test( 'Segment counts below 1', ( assert ) => {
+
+			// the angles are divided by the segment counts, so a count of 0 produced NaN positions and uvs
+			for ( const [ radialSegments, tubularSegments, expectedRadial, expectedTubular ] of [[ 0, 8, 1, 8 ], [ 6, 0, 6, 1 ], [ 0, 0, 1, 1 ], [ 0.5, 1.9, 1, 1 ]] ) {
+
+				const label = '( ' + radialSegments + ', ' + tubularSegments + ' ): ';
+				const geometry = new TorusGeometry( 1, 0.4, radialSegments, tubularSegments );
+				const expected = new TorusGeometry( 1, 0.4, expectedRadial, expectedTubular );
+
+				checkGeometryFinite( assert, geometry, label + 'No attribute holds a NaN or an infinite value.' );
+
+				assert.deepEqual(
+					Array.from( geometry.attributes.position.array ),
+					Array.from( expected.attributes.position.array ),
+					label + 'The positions are the ones of a torus with ' + expectedRadial + ' and ' + expectedTubular + ' segments.'
+				);
+
+			}
+
+			assert.strictEqual( new TorusGeometry( 1, 0.4, 0, 0 ).parameters.radialSegments, 0, 'The parameters keep the passed values.' );
 
 		} );
 

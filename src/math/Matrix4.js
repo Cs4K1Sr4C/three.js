@@ -1,5 +1,6 @@
 import { WebGLCoordinateSystem, WebGPUCoordinateSystem } from '../constants.js';
 import { Vector3 } from './Vector3.js';
+import { warn } from '../utils.js';
 
 /**
  * Represents a 4x4 matrix.
@@ -440,6 +441,10 @@ class Matrix4 {
 			te[ 2 ] = bc * f - ad;
 			te[ 6 ] = b * e;
 			te[ 10 ] = bd * f + ac;
+
+		} else {
+
+			warn( 'Matrix4: .makeRotationFromEuler() encountered an unknown order: ' + euler.order );
 
 		}
 

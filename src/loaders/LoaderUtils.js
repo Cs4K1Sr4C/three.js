@@ -43,8 +43,9 @@ class LoaderUtils {
 		// Absolute URL http://,https://,//
 		if ( /^(https?:)?\/\//i.test( url ) ) return url;
 
-		// Data URI
-		if ( /^data:.*,.*$/i.test( url ) ) return url;
+		// Data URI: like /^data:.*,.*$/i (a comma and no line terminator, as . does not match one), without the backtracking
+		// of the expression through the payload of an embedded buffer
+		if ( /^data:/i.test( url ) && url.indexOf( ',', 5 ) !== - 1 && url.indexOf( '\n' ) === - 1 && url.indexOf( '\r' ) === - 1 && url.indexOf( '\u2028' ) === - 1 && url.indexOf( '\u2029' ) === - 1 ) return url;
 
 		// Blob URL
 		if ( /^blob:.*$/i.test( url ) ) return url;

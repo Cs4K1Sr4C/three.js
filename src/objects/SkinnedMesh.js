@@ -261,27 +261,15 @@ class SkinnedMesh extends Mesh {
 	 */
 	normalizeSkinWeights() {
 
-		const vector = new Vector4();
-
 		const skinWeight = this.geometry.attributes.skinWeight;
 
-		for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
+		if ( skinWeight.isBufferAttribute === true && skinWeight.itemSize === 4 && skinWeight.array instanceof Float32Array ) {
 
-			vector.fromBufferAttribute( skinWeight, i );
+			normalizeFloat32SkinWeights( skinWeight.array, skinWeight.count );
 
-			const scale = 1.0 / vector.manhattanLength();
+		} else {
 
-			if ( scale !== Infinity ) {
-
-				vector.multiplyScalar( scale );
-
-			} else {
-
-				vector.set( 1, 0, 0, 0 ); // do something reasonable
-
-			}
-
-			skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
+			normalizeGenericSkinWeights( skinWeight );
 
 		}
 
@@ -362,6 +350,67 @@ class SkinnedMesh extends Mesh {
 		}
 
 		return target.applyMatrix4( this.bindMatrixInverse );
+
+	}
+
+}
+
+// The two loops are functions of their own: the loop for the other kinds of weights was slower in a method that also held the call of the first one.
+
+// Reads and writes the floats directly, the accessors of BufferAttribute are slow when the application has used many kinds of typed arrays.
+function normalizeFloat32SkinWeights( array, count ) {
+
+	for ( let i = 0, l = count * 4; i < l; i += 4 ) {
+
+		const x = array[ i ];
+		const y = array[ i + 1 ];
+		const z = array[ i + 2 ];
+		const w = array[ i + 3 ];
+
+		const scale = 1.0 / ( Math.abs( x ) + Math.abs( y ) + Math.abs( z ) + Math.abs( w ) );
+
+		if ( scale !== Infinity ) {
+
+			array[ i ] = x * scale;
+			array[ i + 1 ] = y * scale;
+			array[ i + 2 ] = z * scale;
+			array[ i + 3 ] = w * scale;
+
+		} else {
+
+			// do something reasonable
+			array[ i ] = 1;
+			array[ i + 1 ] = 0;
+			array[ i + 2 ] = 0;
+			array[ i + 3 ] = 0;
+
+		}
+
+	}
+
+}
+
+function normalizeGenericSkinWeights( skinWeight ) {
+
+	const vector = new Vector4();
+
+	for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
+
+		vector.fromBufferAttribute( skinWeight, i );
+
+		const scale = 1.0 / vector.manhattanLength();
+
+		if ( scale !== Infinity ) {
+
+			vector.multiplyScalar( scale );
+
+		} else {
+
+			vector.set( 1, 0, 0, 0 ); // do something reasonable
+
+		}
+
+		skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
 
 	}
 

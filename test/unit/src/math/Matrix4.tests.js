@@ -4,6 +4,7 @@ import { Vector3 } from '../../../../src/math/Vector3.js';
 import { Euler } from '../../../../src/math/Euler.js';
 import { Quaternion } from '../../../../src/math/Quaternion.js';
 import * as MathUtils from '../../../../src/math/MathUtils.js';
+import { getConsoleFunction, setConsoleFunction } from '../../../../src/utils.js';
 import { eps } from '../../utils/math-constants.js';
 
 function matrixEquals4( a, b, tolerance ) {
@@ -279,6 +280,40 @@ export default QUnit.module( 'Maths', () => {
 
 				assert.ok( matrixEquals4( m, m3, eps ), 'extractRotation #' + i + ': original and extracted matrices are equal' );
 				assert.ok( eulerEquals( v, v3, eps ), 'extractRotation #' + i + ': original and extracted Eulers are equal' );
+
+			}
+
+		} );
+
+		QUnit.test( 'makeRotationFromEuler/unknown order', ( assert ) => {
+
+			const consoleFunction = getConsoleFunction();
+			const logged = [];
+
+			setConsoleFunction( ( type, message ) => logged.push( type + ' ' + message ) );
+
+			try {
+
+				const m = new Matrix4();
+
+				for ( const order of [ 'XYZ', 'YXZ', 'ZXY', 'ZYX', 'YZX', 'XZY' ] ) {
+
+					m.makeRotationFromEuler( new Euler( 0.1, 0.2, 0.3, order ) );
+
+				}
+
+				assert.strictEqual( logged.length, 0, 'The six known orders log nothing' );
+
+				const euler = new Euler( 0.1, 0.2, 0.3, 'XYZ' );
+				euler.order = 'xyz';
+
+				assert.strictEqual( m.makeRotationFromEuler( euler ), m, 'An unknown order returns the matrix' );
+				assert.strictEqual( logged.length, 1, 'An unknown order logs one warning' );
+				assert.ok( logged[ 0 ] !== undefined && logged[ 0 ].startsWith( 'warn ' ) && logged[ 0 ].includes( 'makeRotationFromEuler' ) && logged[ 0 ].includes( 'xyz' ), 'The warning names the method and the order' );
+
+			} finally {
+
+				setConsoleFunction( consoleFunction );
 
 			}
 

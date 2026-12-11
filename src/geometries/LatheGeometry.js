@@ -53,7 +53,7 @@ class LatheGeometry extends BufferGeometry {
 			phiLength: phiLength
 		};
 
-		segments = Math.floor( segments );
+		segments = Math.max( 1, Math.floor( segments ) );
 
 		// clamp phiLength so it's in range of [ 0, 2PI ]
 
