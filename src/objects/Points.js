@@ -156,6 +156,12 @@ class Points extends Object3D {
 		const attributes = geometry.attributes;
 		const positionAttribute = attributes.position;
 
+		// The accessors of BufferAttribute are shared by all attribute types and become megamorphic as soon as an application
+		// uses several of them, so plain Float32 positions and plain indices are read from their arrays.
+
+		const positionArray = ( positionAttribute !== undefined && positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+		const indexArray = ( index !== null && index.isBufferAttribute === true && index.itemSize === 1 && index.normalized === false ) ? index.array : null;
+
 		if ( index !== null ) {
 
 			const start = Math.max( 0, drawRange.start );
@@ -163,9 +169,19 @@ class Points extends Object3D {
 
 			for ( let i = start, il = end; i < il; i ++ ) {
 
-				const a = index.getX( i );
+				const a = indexArray !== null ? indexArray[ i ] : index.getX( i );
 
-				_position.fromBufferAttribute( positionAttribute, a );
+				if ( positionArray !== null ) {
+
+					_position.x = positionArray[ a * 3 ];
+					_position.y = positionArray[ a * 3 + 1 ];
+					_position.z = positionArray[ a * 3 + 2 ];
+
+				} else {
+
+					_position.fromBufferAttribute( positionAttribute, a );
+
+				}
 
 				testPoint( _position, a, localThresholdSq, matrixWorld, raycaster, intersects, this );
 
@@ -178,7 +194,17 @@ class Points extends Object3D {
 
 			for ( let i = start, l = end; i < l; i ++ ) {
 
-				_position.fromBufferAttribute( positionAttribute, i );
+				if ( positionArray !== null ) {
+
+					_position.x = positionArray[ i * 3 ];
+					_position.y = positionArray[ i * 3 + 1 ];
+					_position.z = positionArray[ i * 3 + 2 ];
+
+				} else {
+
+					_position.fromBufferAttribute( positionAttribute, i );
+
+				}
 
 				testPoint( _position, i, localThresholdSq, matrixWorld, raycaster, intersects, this );
 
