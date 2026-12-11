@@ -109,11 +109,6 @@ class StereoCamera {
 			const ymax = ( cache.near * Math.tan( DEG2RAD * cache.fov * 0.5 ) ) / cache.zoom;
 			let xmin, xmax;
 
-			// translate xOffset
-
-			_eyeLeft.elements[ 12 ] = - eyeSepHalf;
-			_eyeRight.elements[ 12 ] = eyeSepHalf;
-
 			// for left eye
 
 			xmin = - ymax * cache.aspect + eyeSepOnProjection;
@@ -135,6 +130,11 @@ class StereoCamera {
 			this.cameraR.projectionMatrix.copy( _projectionMatrix );
 
 		}
+
+		// translate xOffset, the matrices are shared by all stereo cameras so they are set for every update
+
+		_eyeLeft.elements[ 12 ] = - this.eyeSep / 2;
+		_eyeRight.elements[ 12 ] = this.eyeSep / 2;
 
 		this.cameraL.matrix.copy( camera.matrixWorld ).multiply( _eyeLeft );
 		this.cameraL.matrixWorldNeedsUpdate = true;
