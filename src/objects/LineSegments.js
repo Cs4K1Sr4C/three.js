@@ -45,15 +45,37 @@ class LineSegments extends Line {
 		if ( geometry.index === null ) {
 
 			const positionAttribute = geometry.attributes.position;
-			const lineDistances = [];
+			const positionArray = ( positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+			const count = positionAttribute.count;
+			const lineDistances = new Float32Array( Math.ceil( count / 2 ) * 2 );
 
-			for ( let i = 0, l = positionAttribute.count; i < l; i += 2 ) {
+			let distance = 0;
 
-				_start.fromBufferAttribute( positionAttribute, i );
-				_end.fromBufferAttribute( positionAttribute, i + 1 );
+			if ( positionArray !== null ) {
 
-				lineDistances[ i ] = ( i === 0 ) ? 0 : lineDistances[ i - 1 ];
-				lineDistances[ i + 1 ] = lineDistances[ i ] + _start.distanceTo( _end );
+				for ( let i = 0; i < count; i += 2 ) {
+
+					_start.x = positionArray[ i * 3 ]; _start.y = positionArray[ i * 3 + 1 ]; _start.z = positionArray[ i * 3 + 2 ];
+					_end.x = positionArray[ i * 3 + 3 ]; _end.y = positionArray[ i * 3 + 4 ]; _end.z = positionArray[ i * 3 + 5 ];
+
+					lineDistances[ i ] = distance;
+					distance += _start.distanceTo( _end );
+					lineDistances[ i + 1 ] = distance;
+
+				}
+
+			} else {
+
+				for ( let i = 0; i < count; i += 2 ) {
+
+					_start.fromBufferAttribute( positionAttribute, i );
+					_end.fromBufferAttribute( positionAttribute, i + 1 );
+
+					lineDistances[ i ] = distance;
+					distance += _start.distanceTo( _end );
+					lineDistances[ i + 1 ] = distance;
+
+				}
 
 			}
 

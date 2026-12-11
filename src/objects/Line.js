@@ -147,15 +147,35 @@ class Line extends Object3D {
 		if ( geometry.index === null ) {
 
 			const positionAttribute = geometry.attributes.position;
-			const lineDistances = [ 0 ];
+			const positionArray = ( positionAttribute.isBufferAttribute === true && positionAttribute.itemSize === 3 && positionAttribute.array instanceof Float32Array ) ? positionAttribute.array : null;
+			const count = positionAttribute.count;
+			const lineDistances = new Float32Array( Math.max( Math.ceil( count ), 1 ) );
 
-			for ( let i = 1, l = positionAttribute.count; i < l; i ++ ) {
+			let distance = 0;
 
-				_vStart.fromBufferAttribute( positionAttribute, i - 1 );
-				_vEnd.fromBufferAttribute( positionAttribute, i );
+			if ( positionArray !== null ) {
 
-				lineDistances[ i ] = lineDistances[ i - 1 ];
-				lineDistances[ i ] += _vStart.distanceTo( _vEnd );
+				for ( let i = 1; i < count; i ++ ) {
+
+					_vStart.x = positionArray[ i * 3 - 3 ]; _vStart.y = positionArray[ i * 3 - 2 ]; _vStart.z = positionArray[ i * 3 - 1 ];
+					_vEnd.x = positionArray[ i * 3 ]; _vEnd.y = positionArray[ i * 3 + 1 ]; _vEnd.z = positionArray[ i * 3 + 2 ];
+
+					distance += _vStart.distanceTo( _vEnd );
+					lineDistances[ i ] = distance;
+
+				}
+
+			} else {
+
+				for ( let i = 1; i < count; i ++ ) {
+
+					_vStart.fromBufferAttribute( positionAttribute, i - 1 );
+					_vEnd.fromBufferAttribute( positionAttribute, i );
+
+					distance += _vStart.distanceTo( _vEnd );
+					lineDistances[ i ] = distance;
+
+				}
 
 			}
 
