@@ -2608,7 +2608,7 @@ function seededRandom( s ) {
 
 	// Mulberry32 generator
 
-	let t = _seed += 0x6D2B79F5;
+	let t = _seed = _seed + 0x6D2B79F5 | 0;
 
 	t = Math.imul( t ^ t >>> 15, t | 1 );
 
@@ -7012,6 +7012,9 @@ class ImageUtils {
 
 			for ( let i = 0; i < data.length; i ++ ) {
 
+				// the alpha channel is no color
+				if ( ( i & 3 ) === 3 ) continue;
+
 				data[ i ] = SRGBToLinear( data[ i ] / 255 ) * 255;
 
 			}
@@ -7024,7 +7027,13 @@ class ImageUtils {
 
 			const data = image.data.slice( 0 );
 
+			// four values per pixel are red, green, blue and alpha
+			const hasAlpha = data.length === image.width * image.height * 4;
+
 			for ( let i = 0; i < data.length; i ++ ) {
+
+				// the alpha channel is no color
+				if ( hasAlpha === true && ( i & 3 ) === 3 ) continue;
 
 				if ( data instanceof Uint8Array || data instanceof Uint8ClampedArray ) {
 
@@ -10535,6 +10544,10 @@ class Matrix4 {
 			te[ 6 ] = b * e;
 			te[ 10 ] = bd * f + ac;
 
+		} else {
+
+			warn( 'Matrix4: .makeRotationFromEuler() encountered an unknown order: ' + euler.order );
+
 		}
 
 		// bottom row
@@ -12252,31 +12265,6 @@ class Object3D extends EventDispatcher {
 		this.matrixWorldAutoUpdate = Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE; // checked by the renderer
 
 		/**
-		 * When set to `false`, {@link Object3D#updateMatrixWorld} and {@link Object3D#updateWorldMatrix} (with
-		 * `updateChildren` set to `true`) do not visit the descendants of this 3D object, unless the world matrix of this
-		 * 3D object is recomputed in the same call. That is the case when `force` is set, when an ancestor has changed and
-		 * when {@link Object3D#matrixWorldNeedsUpdate} is `true`. A branch of the scene that does not move then costs
-		 * nothing per frame, instead of a visit, a local and a world matrix per descendant.
-		 *
-		 * The app is responsible for the branch while the flag is `false`: a changed transformation of a descendant and
-		 * a descendant that is added or removed take effect after {@link Object3D#matrixWorldNeedsUpdate} of this 3D
-		 * object is set to `true`, which updates the whole branch once. Where flagged branches are nested, set it on the
-		 * outermost. Cameras, lights and bones in the branch are not updated in between either.
-		 *
-		 * An update that does not visit the descendants, like the one of the ancestors in {@link Object3D#getWorldPosition},
-		 * leaves {@link Object3D#matrixWorldNeedsUpdate} of this 3D object set, so that the next update of the scene
-		 * still visits them.
-		 *
-		 * Updating the local matrix marks the world matrix as outdated, so this 3D object and the ancestors that do not
-		 * move (the scene included) need {@link Object3D#matrixAutoUpdate} set to `false` for the branch to be left alone.
-		 * Otherwise the branch is updated every frame, as without the flag.
-		 *
-		 * @type {boolean}
-		 * @default true
-		 */
-		this.matrixChildrenAutoUpdate = true;
-
-		/**
 		 * When set to `true`, it calculates the world matrix in that frame and resets this property
 		 * to `false`.
 		 *
@@ -13283,10 +13271,6 @@ class Object3D extends EventDispatcher {
 
 		}
 
-		// a branch that is left alone is only visited when its world matrix has changed
-
-		if ( ! force && this.matrixChildrenAutoUpdate === false ) return;
-
 		// make sure descendants are updated if required
 
 		const children = this.children;
@@ -13339,17 +13323,15 @@ class Object3D extends EventDispatcher {
 
 			}
 
-			// the mark of a branch that is left alone stays until its descendants have been visited
-
-			this.matrixWorldNeedsUpdate = updateChildren !== true && this.matrixChildrenAutoUpdate === false;
+			this.matrixWorldNeedsUpdate = false;
 
 			force = true;
 
 		}
 
-		// make sure descendants are updated, except for a branch that is left alone and has not changed
+		// make sure descendants are updated
 
-		if ( updateChildren === true && ( force || this.matrixChildrenAutoUpdate !== false ) ) {
+		if ( updateChildren === true ) {
 
 			const children = this.children;
 
@@ -13422,7 +13404,6 @@ class Object3D extends EventDispatcher {
 		object.static = this.static;
 		object.matrixAutoUpdate = this.matrixAutoUpdate;
 		object.matrixWorldAutoUpdate = this.matrixWorldAutoUpdate;
-		if ( this.matrixChildrenAutoUpdate === false ) object.matrixChildrenAutoUpdate = false;
 
 		if ( Object.keys( this.userData ).length > 0 ) object.userData = this.userData;
 
@@ -13718,7 +13699,6 @@ class Object3D extends EventDispatcher {
 		this.matrixAutoUpdate = source.matrixAutoUpdate;
 
 		this.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
-		this.matrixChildrenAutoUpdate = source.matrixChildrenAutoUpdate;
 		this.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
 
 		this.layers.mask = source.layers.mask;
@@ -14617,6 +14597,8 @@ class Color {
 
 					}
 
+					warn( 'Color: Invalid rgb color ' + style );
+
 					break;
 
 				case 'hsl':
@@ -14636,6 +14618,8 @@ class Color {
 						);
 
 					}
+
+					warn( 'Color: Invalid hsl color ' + style );
 
 					break;
 
@@ -22241,7 +22225,7 @@ class Material extends EventDispatcher {
 
 			const currentValue = this[ key ];
 
-			if ( currentValue === undefined ) {
+			if ( currentValue === undefined && ! ( key in this ) ) {
 
 				warn( `Material: '${ key }' is not a property of THREE.${ this.type }.` );
 				continue;
@@ -23194,6 +23178,7 @@ class Sprite extends Object3D {
 		if ( raycaster.camera === null ) {
 
 			error( 'Sprite: "Raycaster.camera" needs to be set in order to raycast against sprites.' );
+			return;
 
 		}
 
@@ -23320,6 +23305,22 @@ function transformVertex( vertexPosition, mvPosition, center, scale, sin, cos ) 
 
 const _v1$2 = /*@__PURE__*/ new Vector3();
 const _v2$1 = /*@__PURE__*/ new Vector3();
+
+// tests an object and its descendants like Raycaster.intersectObject() does, but leaves the sorting to the caller
+
+function raycastObject( object, raycaster, intersects ) {
+
+	if ( object.layers.test( raycaster.layers ) && object.raycast( raycaster, intersects ) === false ) return;
+
+	const children = object.children;
+
+	for ( let i = 0, l = children.length; i < l; i ++ ) {
+
+		raycastObject( children[ i ], raycaster, intersects );
+
+	}
+
+}
 
 /**
  * A component for providing a basic Level of Detail (LOD) mechanism.
@@ -23539,10 +23540,14 @@ class LOD extends Object3D {
 	}
 
 	/**
-	 * Computes intersection points between a casted ray and this LOD.
+	 * Computes intersection points between a casted ray and this LOD. Only the
+	 * level for the distance between the origin of the ray and the LOD is tested,
+	 * together with its descendants. The other levels are not visible, and the
+	 * raycaster does not descend into the levels of this LOD a second time.
 	 *
 	 * @param {Raycaster} raycaster - The raycaster.
 	 * @param {Array<Object>} intersects - The target array that holds the intersection points.
+	 * @return {boolean|undefined} `false` if the raycaster must not continue with the children of this LOD.
 	 */
 	raycast( raycaster, intersects ) {
 
@@ -23554,7 +23559,9 @@ class LOD extends Object3D {
 
 			const distance = raycaster.ray.origin.distanceTo( _v1$2 );
 
-			this.getObjectForDistance( distance ).raycast( raycaster, intersects );
+			raycastObject( this.getObjectForDistance( distance ), raycaster, intersects );
+
+			return false;
 
 		}
 
@@ -23648,6 +23655,25 @@ const _vector$7 = /*@__PURE__*/ new Vector3();
 const _segCenter = /*@__PURE__*/ new Vector3();
 const _segDir = /*@__PURE__*/ new Vector3();
 const _diff = /*@__PURE__*/ new Vector3();
+
+// Whether the ray is parallel to the plane of the triangle, or the triangle is a line or a point.
+
+function _isParallel( a, b, c, direction ) {
+
+	const e1x = b.x - a.x, e1y = b.y - a.y, e1z = b.z - a.z;
+	const e2x = c.x - a.x, e2y = c.y - a.y, e2z = c.z - a.z;
+
+	const nx = e1y * e2z - e1z * e2y;
+	const ny = e1z * e2x - e1x * e2z;
+	const nz = e1x * e2y - e1y * e2x;
+
+	const dx = direction.x, dy = direction.y, dz = direction.z;
+
+	// the sine of the angle between the ray and the plane is less than 1e-12 (or the normal is zero)
+
+	return Math.abs( nx * dx + ny * dy + nz * dz ) <= 1e-12 * ( Math.abs( nx ) + Math.abs( ny ) + Math.abs( nz ) ) * ( Math.abs( dx ) + Math.abs( dy ) + Math.abs( dz ) );
+
+}
 
 /**
  * A ray that emits from an origin in a certain direction. The class is used by
@@ -24292,15 +24318,17 @@ class Ray {
 
 		const det = u + v + w;
 
-		// ray is co-planar with the triangle
+		// the ray is co-planar with the triangle, or the triangle has no area: the edge functions are rounding
+		// errors then, and a ray that passes the test of the signs by them would intersect at a point anywhere along the ray
 
-		if ( det === 0 ) return null;
+		if ( det === 0 || _isParallel( a, b, c, direction ) ) return null;
 
 		// scaled hit distance; t = tScaled / det must lie in front of the origin
+		// (the test is written so that a NaN distance has no intersection)
 
 		const tScaled = sz * ( u * akz + v * bkz + w * ckz );
 
-		if ( det > 0 ? tScaled < 0 : tScaled > 0 ) return null;
+		if ( ! ( det > 0 ? tScaled >= 0 : tScaled <= 0 ) ) return null;
 
 		return this.at( tScaled / det, target );
 
@@ -25420,27 +25448,15 @@ class SkinnedMesh extends Mesh {
 	 */
 	normalizeSkinWeights() {
 
-		const vector = new Vector4();
-
 		const skinWeight = this.geometry.attributes.skinWeight;
 
-		for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
+		if ( skinWeight.isBufferAttribute === true && skinWeight.itemSize === 4 && skinWeight.array instanceof Float32Array ) {
 
-			vector.fromBufferAttribute( skinWeight, i );
+			normalizeFloat32SkinWeights( skinWeight.array, skinWeight.count );
 
-			const scale = 1.0 / vector.manhattanLength();
+		} else {
 
-			if ( scale !== Infinity ) {
-
-				vector.multiplyScalar( scale );
-
-			} else {
-
-				vector.set( 1, 0, 0, 0 ); // do something reasonable
-
-			}
-
-			skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
+			normalizeGenericSkinWeights( skinWeight );
 
 		}
 
@@ -25521,6 +25537,67 @@ class SkinnedMesh extends Mesh {
 		}
 
 		return target.applyMatrix4( this.bindMatrixInverse );
+
+	}
+
+}
+
+// The two loops are functions of their own: the loop for the other kinds of weights was slower in a method that also held the call of the first one.
+
+// Reads and writes the floats directly, the accessors of BufferAttribute are slow when the application has used many kinds of typed arrays.
+function normalizeFloat32SkinWeights( array, count ) {
+
+	for ( let i = 0, l = count * 4; i < l; i += 4 ) {
+
+		const x = array[ i ];
+		const y = array[ i + 1 ];
+		const z = array[ i + 2 ];
+		const w = array[ i + 3 ];
+
+		const scale = 1.0 / ( Math.abs( x ) + Math.abs( y ) + Math.abs( z ) + Math.abs( w ) );
+
+		if ( scale !== Infinity ) {
+
+			array[ i ] = x * scale;
+			array[ i + 1 ] = y * scale;
+			array[ i + 2 ] = z * scale;
+			array[ i + 3 ] = w * scale;
+
+		} else {
+
+			// do something reasonable
+			array[ i ] = 1;
+			array[ i + 1 ] = 0;
+			array[ i + 2 ] = 0;
+			array[ i + 3 ] = 0;
+
+		}
+
+	}
+
+}
+
+function normalizeGenericSkinWeights( skinWeight ) {
+
+	const vector = new Vector4();
+
+	for ( let i = 0, l = skinWeight.count; i < l; i ++ ) {
+
+		vector.fromBufferAttribute( skinWeight, i );
+
+		const scale = 1.0 / vector.manhattanLength();
+
+		if ( scale !== Infinity ) {
+
+			vector.multiplyScalar( scale );
+
+		} else {
+
+			vector.set( 1, 0, 0, 0 ); // do something reasonable
+
+		}
+
+		skinWeight.setXYZW( i, vector.x, vector.y, vector.z, vector.w );
 
 	}
 
@@ -26305,6 +26382,16 @@ class InstancedMesh extends Mesh {
 		this.instanceMatrix.copy( source.instanceMatrix );
 
 		this.morphTexture = source.morphTexture !== null ? source.morphTexture.clone() : null;
+
+		if ( this.morphTexture !== null ) {
+
+			// Texture.clone() shares the source, and with it the data, of the original
+
+			this.morphTexture.source = new TextureSource( { ...source.morphTexture.image, data: source.morphTexture.image.data.slice() } );
+			this.morphTexture.needsUpdate = true;
+
+		}
+
 		this.instanceColor = source.instanceColor !== null ? source.instanceColor.clone() : null;
 
 		this.count = source.count;
@@ -27198,6 +27285,18 @@ function copyArrayContents( src, target ) {
 
 }
 
+// clones a data texture with a copy of its data, Texture.clone() shares the source of the original
+function cloneDataTexture( texture ) {
+
+	const clone = texture.clone();
+
+	clone.source = new TextureSource( { ...texture.image, data: texture.image.data.slice() } );
+	clone.needsUpdate = true;
+
+	return clone;
+
+}
+
 /**
  * A special version of a mesh with multi draw batch rendering support. Use
  * this class if you have to render a large number of objects with the same
@@ -27655,6 +27754,8 @@ class BatchedMesh extends Mesh {
 	 * @return {number} The instance ID.
 	 */
 	addInstance( geometryId ) {
+
+		this.validateGeometryId( geometryId );
 
 		const atCapacity = this._instanceInfo.length >= this.maxInstanceCount;
 
@@ -28599,16 +28700,12 @@ class BatchedMesh extends Mesh {
 		this._multiDrawCount = source._multiDrawCount;
 		this._mergedDrawCount = source._mergedDrawCount;
 
-		this._indirectTexture = source._indirectTexture.clone();
-		this._indirectTexture.image.data = this._indirectTexture.image.data.slice();
-
-		this._matricesTexture = source._matricesTexture.clone();
-		this._matricesTexture.image.data = this._matricesTexture.image.data.slice();
+		this._indirectTexture = cloneDataTexture( source._indirectTexture );
+		this._matricesTexture = cloneDataTexture( source._matricesTexture );
 
 		if ( source._colorsTexture !== null ) {
 
-			this._colorsTexture = source._colorsTexture.clone();
-			this._colorsTexture.image.data = this._colorsTexture.image.data.slice();
+			this._colorsTexture = cloneDataTexture( source._colorsTexture );
 
 		} else {
 
@@ -30950,9 +31047,9 @@ class BoxGeometry extends BufferGeometry {
 
 		// segments
 
-		widthSegments = Math.floor( widthSegments );
-		heightSegments = Math.floor( heightSegments );
-		depthSegments = Math.floor( depthSegments );
+		widthSegments = Math.max( 1, Math.floor( widthSegments ) );
+		heightSegments = Math.max( 1, Math.floor( heightSegments ) );
+		depthSegments = Math.max( 1, Math.floor( depthSegments ) );
 
 		// buffers
 
@@ -31513,8 +31610,8 @@ class CylinderGeometry extends BufferGeometry {
 
 		const scope = this;
 
-		radialSegments = Math.floor( radialSegments );
-		heightSegments = Math.floor( heightSegments );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
+		heightSegments = Math.max( 1, Math.floor( heightSegments ) );
 
 		// buffers
 
@@ -32684,6 +32781,11 @@ class Curve {
 
 		}
 
+		// the search below needs a target inside of the arc lengths
+
+		if ( targetArcLength < 0 ) return 0;
+		if ( targetArcLength > arcLengths[ il - 1 ] ) return 1;
+
 		// binary search for the index with largest value smaller than target u distance
 
 		let low = 0, high = il - 1, comparison;
@@ -33113,6 +33215,9 @@ class EllipseCurve extends Curve {
 		const samePoints = Math.abs( deltaAngle ) < Number.EPSILON;
 
 		// ensures that deltaAngle is 0 .. 2 PI
+		// (many revolutions are removed at once, the loops would need long and add up rounding errors)
+		if ( deltaAngle > 100 || deltaAngle < -100 ) deltaAngle %= twoPi;
+
 		while ( deltaAngle < 0 ) deltaAngle += twoPi;
 		while ( deltaAngle > twoPi ) deltaAngle -= twoPi;
 
@@ -33444,6 +33549,9 @@ class CatmullRomCurve3 extends Curve {
 
 		const points = this.points;
 		const l = points.length;
+
+		// the end points are extrapolated from their neighbors, a curve with fewer than two points has none
+		if ( l < 2 ) return l === 1 ? point.copy( points[ 0 ] ) : point.set( 0, 0, 0 );
 
 		const p = ( l - ( this.closed ? 0 : 1 ) ) * t;
 		let intPoint = Math.floor( p );
@@ -37185,7 +37293,7 @@ class LatheGeometry extends BufferGeometry {
 			phiLength: phiLength
 		};
 
-		segments = Math.floor( segments );
+		segments = Math.max( 1, Math.floor( segments ) );
 
 		// clamp phiLength so it's in range of [ 0, 2PI ]
 
@@ -37473,8 +37581,8 @@ class PlaneGeometry extends BufferGeometry {
 		const width_half = width / 2;
 		const height_half = height / 2;
 
-		const gridX = Math.floor( widthSegments );
-		const gridY = Math.floor( heightSegments );
+		const gridX = Math.max( 1, Math.floor( widthSegments ) );
+		const gridY = Math.max( 1, Math.floor( heightSegments ) );
 
 		const gridX1 = gridX + 1;
 		const gridY1 = gridY + 1;
@@ -38231,8 +38339,8 @@ class TorusGeometry extends BufferGeometry {
 			thetaLength: thetaLength,
 		};
 
-		radialSegments = Math.floor( radialSegments );
-		tubularSegments = Math.floor( tubularSegments );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
+		tubularSegments = Math.max( 1, Math.floor( tubularSegments ) );
 
 		// buffers
 
@@ -38387,8 +38495,8 @@ class TorusKnotGeometry extends BufferGeometry {
 			q: q
 		};
 
-		tubularSegments = Math.floor( tubularSegments );
-		radialSegments = Math.floor( radialSegments );
+		tubularSegments = Math.max( 1, Math.floor( tubularSegments ) );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
 
 		// buffers
 
@@ -38604,6 +38712,9 @@ class TubeGeometry extends BufferGeometry {
 			radialSegments: radialSegments,
 			closed: closed
 		};
+
+		tubularSegments = Math.max( 1, Math.floor( tubularSegments ) );
+		radialSegments = Math.max( 1, Math.floor( radialSegments ) );
 
 		const frames = path.computeFrenetFrames( tubularSegments, closed );
 
@@ -43103,7 +43214,18 @@ function flattenJSON( jsonKeys, times, values, valuePropertyName ) {
 			if ( value !== undefined ) {
 
 				times.push( key.time );
-				values.push( ...value ); // push all elements
+
+				if ( value.length < 8192 ) {
+
+					values.push( ...value ); // push all elements
+
+				} else {
+
+					// a call with this many arguments throws a RangeError
+
+					for ( let j = 0, m = value.length; j !== m; ++ j ) values.push( value[ j ] );
+
+				}
 
 			}
 
@@ -44450,13 +44572,17 @@ class KeyframeTrack {
 
 		if ( timeOffset !== 0.0 ) {
 
-			const times = this.times;
+			// the times can be shared with other tracks (of a glTF animation for example), so they are copied
+
+			const times = this.times.slice();
 
 			for ( let i = 0, n = times.length; i !== n; ++ i ) {
 
 				times[ i ] += timeOffset;
 
 			}
+
+			this.times = times;
 
 			if ( hasTangents( this.settings ) ) {
 
@@ -44481,13 +44607,17 @@ class KeyframeTrack {
 
 		if ( timeScale !== 1.0 ) {
 
-			const times = this.times;
+			// the times can be shared with other tracks (of a glTF animation for example), so they are copied
+
+			const times = this.times.slice();
 
 			for ( let i = 0, n = times.length; i !== n; ++ i ) {
 
 				times[ i ] *= timeScale;
 
 			}
+
+			this.times = times;
 
 			if ( hasTangents( this.settings ) ) {
 
@@ -46458,15 +46588,6 @@ class FileLoader extends Loader {
 
 		}
 
-		// Initialise array for duplicate requests
-		loading[ url ] = [];
-
-		loading[ url ].push( {
-			onLoad: onLoad,
-			onProgress: onProgress,
-			onError: onError,
-		} );
-
 		// create request
 		const req = new Request( url, {
 			headers: new Headers( this.requestHeader ),
@@ -46474,6 +46595,16 @@ class FileLoader extends Loader {
 			priority: this.priority,
 			cache: this.cache,
 			signal: ( typeof AbortSignal.any === 'function' ) ? AbortSignal.any( [ this._abortController.signal, this.manager.abortController.signal ] ) : this._abortController.signal
+		} );
+
+		// Initialise array for duplicate requests
+		// (after the request is created, a URL that throws must not wait for a result that never comes)
+		loading[ url ] = [];
+
+		loading[ url ].push( {
+			onLoad: onLoad,
+			onProgress: onProgress,
+			onError: onError,
 		} );
 
 		// record states ( avoid data race )
@@ -50172,8 +50303,9 @@ class LoaderUtils {
 		// Absolute URL http://,https://,//
 		if ( /^(https?:)?\/\//i.test( url ) ) return url;
 
-		// Data URI
-		if ( /^data:.*,.*$/i.test( url ) ) return url;
+		// Data URI: like /^data:.*,.*$/i (a comma and no line terminator, as . does not match one), without the backtracking
+		// of the expression through the payload of an embedded buffer
+		if ( /^data:/i.test( url ) && url.indexOf( ',', 5 ) !== -1 && url.indexOf( '\n' ) === -1 && url.indexOf( '\r' ) === -1 && url.indexOf( '\u2028' ) === -1 && url.indexOf( '\u2029' ) === -1 ) return url;
 
 		// Blob URL
 		if ( /^blob:.*$/i.test( url ) ) return url;
@@ -51692,7 +51824,6 @@ class ObjectLoader extends Loader {
 		}
 
 		if ( data.matrixWorldAutoUpdate !== undefined ) object.matrixWorldAutoUpdate = data.matrixWorldAutoUpdate;
-		if ( data.matrixChildrenAutoUpdate !== undefined ) object.matrixChildrenAutoUpdate = data.matrixChildrenAutoUpdate;
 
 		if ( data.up !== undefined ) object.up.fromArray( data.up );
 
@@ -52327,11 +52458,6 @@ class StereoCamera {
 			const ymax = ( cache.near * Math.tan( DEG2RAD * cache.fov * 0.5 ) ) / cache.zoom;
 			let xmin, xmax;
 
-			// translate xOffset
-
-			_eyeLeft.elements[ 12 ] = - eyeSepHalf;
-			_eyeRight.elements[ 12 ] = eyeSepHalf;
-
 			// for left eye
 
 			xmin = - ymax * cache.aspect + eyeSepOnProjection;
@@ -52353,6 +52479,11 @@ class StereoCamera {
 			this.cameraR.projectionMatrix.copy( _projectionMatrix );
 
 		}
+
+		// translate xOffset, the matrices are shared by all stereo cameras so they are set for every update
+
+		_eyeLeft.elements[ 12 ] = - this.eyeSep / 2;
+		_eyeRight.elements[ 12 ] = this.eyeSep / 2;
 
 		this.cameraL.matrix.copy( camera.matrixWorld ).multiply( _eyeLeft );
 		this.cameraL.matrixWorldNeedsUpdate = true;
@@ -52676,6 +52807,20 @@ class ArrayCamera extends PerspectiveCamera {
 		 * @default false
 		 */
 		this.perCameraFrustumCulled = false;
+
+	}
+
+	copy( source, recursive ) {
+
+		super.copy( source, recursive );
+
+		this.isMultiViewCamera = source.isMultiViewCamera;
+
+		this.cameras = source.cameras.slice();
+
+		this.perCameraFrustumCulled = source.perCameraFrustumCulled;
+
+		return this;
 
 	}
 
@@ -54621,6 +54766,9 @@ class Composite {
 
 		const parsedPath = optionalParsedPath || PropertyBinding.parseTrackName( path );
 
+		this.rootNode = targetGroup;
+		this.path = path;
+
 		this._targetGroup = targetGroup;
 		this._bindings = targetGroup.subscribe_( path, parsedPath );
 
@@ -55476,8 +55624,7 @@ class AnimationObjectGroup {
 			bindings = this._bindings,
 			nBindings = bindings.length;
 
-		let knownObject = undefined,
-			nObjects = objects.length,
+		let nObjects = objects.length,
 			nCachedObjects = this.nCachedObjects_;
 
 		for ( let i = 0, n = arguments.length; i !== n; ++ i ) {
@@ -55503,8 +55650,6 @@ class AnimationObjectGroup {
 				}
 
 			} else if ( index < nCachedObjects ) {
-
-				knownObject = objects[ index ];
 
 				// move existing object to the ACTIVE region
 
@@ -55542,7 +55687,7 @@ class AnimationObjectGroup {
 
 				}
 
-			} else if ( objects[ index ] !== knownObject ) {
+			} else if ( objects[ index ] !== object ) {
 
 				error( 'AnimationObjectGroup: Different objects with the same UUID ' +
 					'detected. Clean the caches or recreate your infrastructure when reloading scenes.' );
@@ -55772,6 +55917,7 @@ class AnimationObjectGroup {
 				lastBindingsPath = paths[ lastBindingsIndex ];
 
 			indicesByPath[ lastBindingsPath ] = index;
+			delete indicesByPath[ path ];
 
 			bindings[ index ] = lastBindings;
 			bindings.pop();
@@ -57183,6 +57329,8 @@ class AnimationMixer extends EventDispatcher {
 		bindings[ cacheIndex ] = lastInactiveBinding;
 		bindings.pop();
 
+		binding._cacheIndex = null;
+
 		delete bindingByName[ trackName ];
 
 		if ( Object.keys( bindingByName ).length === 0 ) {
@@ -57311,9 +57459,21 @@ class AnimationMixer extends EventDispatcher {
 
 			const existingAction = actionsForClip.actionByRoot[ rootUuid ];
 
-			if ( existingAction !== undefined && existingAction.blendMode === blendMode ) {
+			if ( existingAction !== undefined ) {
 
-				return existingAction;
+				if ( existingAction.blendMode === blendMode ) return existingAction;
+
+				// the root has an action with another blend mode, which may have been created for this one earlier
+
+				const knownActions = actionsForClip.knownActions;
+
+				for ( let i = 0, n = knownActions.length; i !== n; ++ i ) {
+
+					const knownAction = knownActions[ i ];
+
+					if ( knownAction.blendMode === blendMode && ( knownAction._localRoot || this._root ).uuid === rootUuid ) return knownAction;
+
+				}
 
 			}
 
@@ -57500,12 +57660,12 @@ class AnimationMixer extends EventDispatcher {
 				const cacheIndex = action._cacheIndex,
 					lastInactiveAction = actions[ actions.length - 1 ];
 
-				action._cacheIndex = null;
-				action._byClipCacheIndex = null;
-
 				lastInactiveAction._cacheIndex = cacheIndex;
 				actions[ cacheIndex ] = lastInactiveAction;
 				actions.pop();
+
+				action._cacheIndex = null;
+				action._byClipCacheIndex = null;
 
 				this._removeInactiveBindingsForAction( action );
 
