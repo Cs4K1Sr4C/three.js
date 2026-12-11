@@ -1,0 +1,3 @@
+THREE.Float16BufferAttribute: Float16Array is not supported. Falling back to Float32Array.
+THREE.Float16BufferAttribute: Float16Array is not supported. Falling back to Float32Array.
+cases 2128, failed 0, cases with NaN distances 1220, distinct float32 values compared 1787993

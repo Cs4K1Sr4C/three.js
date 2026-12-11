@@ -1,0 +1,49 @@
+key                                                            mode      rounds   branch / dev per round: min  median  max    spread of the 7 samples ( median )
+Mesh.raycast indexed u32 f32 180000 tris                       clean          5    0.41  0.56  0.58      14 %
+Mesh.raycast indexed u32 f32 180000 tris                       polluted       5    0.19  0.20  0.21      12 %
+Mesh.raycast indexed u32 f64 180000 tris                       clean          5    0.79  0.88  1.06       8 %
+Mesh.raycast indexed u32 f64 180000 tris                       polluted       5    0.84  0.91  0.98      14 %
+Mesh.raycast indexed u32 i16n 180000 tris                      clean          5    0.57  0.96  2.23      22 %
+Mesh.raycast indexed u32 i16n 180000 tris                      polluted       5    0.80  0.88  1.08      30 %
+Mesh.raycast indexed u32 u16n 80000 tris                       clean          5    0.66  0.85  2.15      39 %
+Mesh.raycast indexed u32 u16n 80000 tris                       polluted       5    0.50  0.84  1.16      34 %
+Mesh.raycast indexed u32 itl 180000 tris                       clean          5    0.68  1.01  1.35       9 %
+Mesh.raycast indexed u32 itl 180000 tris                       polluted       5    0.77  0.89  0.96      13 %
+Mesh.raycast indexed u16 f32 80000 tris                        clean          5    0.57  0.58  0.64      10 %
+Mesh.raycast indexed u16 f32 80000 tris                        polluted       5    0.19  0.20  0.20      10 %
+Mesh.raycast non-indexed f32 120000 tris                       clean          5    0.60  0.65  0.79       6 %
+Mesh.raycast non-indexed f32 120000 tris                       polluted       5    0.20  0.22  0.23      13 %
+Mesh.raycast non-indexed i16n 120000 tris                      clean          5    0.62  0.99  1.63      14 %
+Mesh.raycast non-indexed i16n 120000 tris                      polluted       5    0.91  0.99  1.02      10 %
+Mesh.raycast indexed f32 two materials 180000 tris             clean          5    0.56  0.62  0.67       7 %
+Mesh.raycast indexed f32 two materials 180000 tris             polluted       5    0.19  0.20  0.21       8 %
+Mesh.raycast indexed f32 with morph target 180000 tris         clean          5    0.83  0.94  1.13      17 %
+Mesh.raycast indexed f32 with morph target 180000 tris         polluted       5    0.92  0.94  0.96      15 %
+Mesh.raycast 20x20 grid, every ray hits 2 triangles (hit path) clean          5    0.52  0.53  0.66      21 %
+Mesh.raycast 20x20 grid, every ray hits 2 triangles (hit path) polluted       5    0.19  0.20  0.21      11 %
+Line.raycast f32 200000 points                                 clean          5    0.76  0.87  0.98      21 %
+Line.raycast f32 200000 points                                 polluted       5    0.37  0.40  0.42      11 %
+Line.raycast indexed f32 200000 points                         clean          5    0.75  0.80  0.90      22 %
+Line.raycast indexed f32 200000 points                         polluted       5    0.30  0.37  0.40      12 %
+Line.raycast i16n 200000 points                                clean          5    0.98  1.02  1.11      21 %
+Line.raycast i16n 200000 points                                polluted       5    0.86  0.97  1.04       9 %
+LineSegments.raycast f32 200000 points                         clean          5    0.79  0.89  0.92      19 %
+LineSegments.raycast f32 200000 points                         polluted       5    0.37  0.39  0.47      10 %
+LineLoop.raycast f32 200000 points                             clean          5    0.79  0.82  0.99      18 %
+LineLoop.raycast f32 200000 points                             polluted       5    0.37  0.41  0.42      14 %
+Points.raycast f32 500000 points                               clean          5    0.95  0.96  0.97       7 %
+Points.raycast f32 500000 points                               polluted       5    0.24  0.26  0.28      11 %
+Points.raycast indexed f32 500000 points                       clean          5    0.69  0.71  0.72       5 %
+Points.raycast indexed f32 500000 points                       polluted       5    0.25  0.26  0.29      11 %
+Points.raycast i16n 500000 points                              clean          5    0.93  1.02  1.03       2 %
+Points.raycast i16n 500000 points                              polluted       5    0.95  0.98  1.02      12 %
+generateUUID                                                   clean          5    0.33  0.35  0.40      23 %
+generateUUID                                                   polluted       5    0.33  0.34  0.37      12 %
+Line.computeLineDistances f32 200000 points                    clean          7    0.23  0.24  0.28      48 %
+Line.computeLineDistances f32 200000 points                    polluted       7    0.08  0.08  0.09      12 %
+Line.computeLineDistances i16n 200000 points                   clean          7    0.36  0.39  0.43      46 %
+Line.computeLineDistances i16n 200000 points                   polluted       7    0.76  0.82  0.92      13 %
+LineSegments.computeLineDistances f32 200000 points            clean          7    0.15  0.17  0.18      42 %
+LineSegments.computeLineDistances f32 200000 points            polluted       7    0.07  0.07  0.08      17 %
+LineSegments.computeLineDistances i16n 200000 points           clean          7    0.27  0.28  0.29      20 %
+LineSegments.computeLineDistances i16n 200000 points           polluted       7    0.63  0.70  0.72      11 %

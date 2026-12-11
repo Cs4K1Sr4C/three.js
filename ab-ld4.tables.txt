@@ -1,0 +1,5 @@
+key                                                               base cl  cand cl    c/b | base pol cand pol    c/b | B/unit base     cand
+Line.computeLineDistances f32 200000 points                          30.5      7.3    24% |     85.4      7.1     8% |      140.18     8.01
+Line.computeLineDistances i16n 200000 points                         35.9     13.9    39% |     96.7     78.8    82% |      140.18   104.02
+LineSegments.computeLineDistances f32 200000 points                  28.6      4.8    17% |     55.6      4.0     7% |       91.17     8.01
+LineSegments.computeLineDistances i16n 200000 points                 27.3      7.7    28% |     55.8     38.8    70% |       91.17    56.02

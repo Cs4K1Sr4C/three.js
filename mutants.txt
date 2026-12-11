@@ -1,0 +1,82 @@
+# Defects injected one at a time into the new code of this pull request, and the result of the unit tests.
+# After each change the tests were selected with the QUnit filter raycast, computeLineDistances or generateUUID, and the file was restored.
+
+65 defects, 62 fail at least one test, 3 survive
+
+
+Mesh.raycast
+  caught   wrong y index    <- Core > Raycaster > intersectObject; Core > Raycaster > intersectObjects; Core > Raycaster > intersectObject (Perspective, WebGPU coordinate system); Core > Raycaster > intersectObject (Orthographic, WebGPU coordinate system); Core > Raycaster > intersectObject (Perspective, reversed depth); Core > Raycaster > intersectObject (Orthographic, reversed depth); Objects > Mesh > raycast/attributes
+  caught   Float32 guard removed    <- Objects > Mesh > raycast/attributes
+  caught   morph guard removed    <- Objects > Mesh > raycast/morph targets
+  caught   getVertexPosition guard removed    <- Objects > SkinnedMesh > raycast/bones
+  caught   isBufferAttribute guard removed    <- Objects > Mesh > raycast/attributes
+  caught   itemSize guard removed    <- Objects > Mesh > raycast/attributes
+
+Line.raycast
+  caught   wrong end index    <- Core > Raycaster > Line intersection threshold
+  caught   Float32 guard removed    <- Objects > Line > raycast/attributes
+  caught   isBufferAttribute guard removed    <- Objects > Line > raycast/attributes
+  caught   second index read wrong    <- Objects > Line > raycast/attributes
+  caught   loop closing index wrong    <- Objects > Line > raycast/attributes
+  caught   itemSize guard removed    <- Objects > Line > raycast/attributes
+
+Points.raycast
+  caught   wrong y index    <- Objects > Points > raycast/attributes
+  caught   Float32 guard removed    <- Objects > Points > raycast/attributes
+  caught   isBufferAttribute guard removed    <- Objects > Points > raycast/attributes
+  caught   non-indexed wrong z index    <- Core > Raycaster > Points intersection threshold
+  caught   itemSize guard removed    <- Objects > Points > raycast/attributes
+  SURVIVED index guard (normalized) removed
+
+Line.computeLineDistances
+  caught   start.x index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   start.y index    <- Objects > Line > computeLineDistances/attributes
+  caught   start.z index    <- Objects > Line > computeLineDistances/attributes
+  caught   end.x index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   end.y index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   end.z index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   typed loop stores the previous index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   generic loop stores the previous index    <- Objects > Line > computeLineDistances/attributes
+  caught   typed loop does not accumulate    <- Objects > Line > computeLineDistances/attributes
+  caught   generic loop does not accumulate    <- Objects > Line > computeLineDistances/attributes
+  caught   generic loop start vertex    <- Objects > Line > computeLineDistances/attributes
+  caught   distance starts at one    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   typed loop starts at the first vertex    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   typed loop stops one early    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   empty geometry gets no entry    <- Objects > Line > computeLineDistances/few vertices
+  SURVIVED fractional count not rounded up (malformed attributes only)
+  caught   itemSize guard removed    <- Objects > Line > computeLineDistances/attributes
+  caught   Float32 guard removed    <- Objects > Line > computeLineDistances/attributes
+  caught   isBufferAttribute guard removed    <- Objects > Line > computeLineDistances/attributes
+
+LineSegments.computeLineDistances
+  caught   start.x index    <- Objects > Line > computeLineDistances/attributes
+  caught   start.y index    <- Objects > Line > computeLineDistances/attributes
+  caught   start.z index    <- Objects > Line > computeLineDistances/attributes
+  caught   end.x index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   end.y index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   end.z index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   typed loop restarts every segment at zero    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   generic loop restarts every segment at zero    <- Objects > Line > computeLineDistances/attributes
+  caught   typed loop stores the end at the start index    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   generic loop stores the end at the start index    <- Objects > Line > computeLineDistances/attributes
+  caught   typed loop does not accumulate    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  caught   generic loop does not accumulate    <- Objects > Line > computeLineDistances/attributes
+  caught   generic loop end vertex    <- Objects > Line > computeLineDistances/attributes
+  caught   output too short    <- Objects > Line > computeLineDistances/attributes; Objects > Line > computeLineDistances/few vertices
+  SURVIVED odd counts lose the last entry (malformed attributes only)
+  caught   itemSize guard removed    <- Objects > Line > computeLineDistances/attributes
+  caught   Float32 guard removed    <- Objects > Line > computeLineDistances/attributes
+  caught   isBufferAttribute guard removed    <- Objects > Line > computeLineDistances/attributes
+
+MathUtils.generateUUID
+  caught   wrong variant nibble    <- Maths > Math > generateUUID/random numbers
+  caught   hex table entry off by one    <- Maths > Math > generateUUID/random numbers
+  caught   first dash one position early    <- Maths > Math > generateUUID; Maths > Math > generateUUID/random numbers
+  caught   version digit 3    <- Maths > Math > generateUUID; Maths > Math > generateUUID/random numbers
+  caught   variant without the high bit    <- Maths > Math > generateUUID/random numbers
+  caught   nibbles of one byte swapped    <- Maths > Math > generateUUID/random numbers
+  caught   wrong shift    <- Maths > Math > generateUUID/random numbers
+  caught   top nibble loses its high bit    <- Maths > Math > generateUUID/random numbers
+  caught   random range 2^32    <- Maths > Math > generateUUID/random numbers
+  caught   d1 and d2 swapped in the last group    <- Maths > Math > generateUUID/random numbers

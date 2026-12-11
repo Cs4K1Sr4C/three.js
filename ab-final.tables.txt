@@ -1,0 +1,21 @@
+key                                                               base cl  cand cl    c/b | base pol cand pol    c/b | B/unit base     cand
+Mesh.raycast indexed u32 f32 180000 tris                             48.6     26.9    55% |    132.4     26.9    20% |      144.04     0.03
+Mesh.raycast indexed u32 f64 180000 tris                             46.8     43.4    93% |    148.0    134.9    91% |      144.04   144.04
+Mesh.raycast indexed u32 i16n 180000 tris                            60.4     55.1    91% |    161.0    137.3    85% |      143.13   143.13
+Mesh.raycast indexed u32 u16n 80000 tris                             75.8     53.2    70% |    158.5    141.7    89% |      143.49   143.49
+Mesh.raycast indexed u32 itl 180000 tris                             41.8     39.8    95% |    144.9    128.4    89% |      144.04   144.04
+Mesh.raycast indexed u16 f32 80000 tris                              48.2     28.0    58% |    132.1     26.8    20% |      144.10     0.06
+Mesh.raycast non-indexed f32 120000 tris                             40.1     26.0    65% |    117.0     25.4    22% |      144.07     0.04
+Mesh.raycast non-indexed i16n 120000 tris                            47.1     51.7   110% |    123.1    121.6    99% |      143.14   143.14
+Mesh.raycast indexed f32 two materials 180000 tris                   43.1     26.9    62% |    131.9     26.7    20% |      144.04     0.03
+Mesh.raycast indexed f32 with morph target 180000 tris               96.8     91.2    94% |    287.9    269.5    94% |      304.04   304.04
+Mesh.raycast 20x20 grid, every ray hits 2 triangles (hit path)      45.6k    24.9k    55% |   118.7k    24.1k    20% |      117.8k  1288.77
+Line.raycast f32 200000 points                                       43.9     38.4    87% |     95.7     38.6    40% |      112.20    16.16
+Line.raycast indexed f32 200000 points                               49.6     40.5    82% |    111.3     40.9    37% |      128.20    16.16
+Line.raycast i16n 200000 points                                      60.9     62.2   102% |    110.0    109.9   100% |       79.70    79.70
+LineSegments.raycast f32 200000 points                               49.2     44.1    90% |     96.9     39.2    40% |      112.25    16.17
+LineLoop.raycast f32 200000 points                                   51.2     42.6    83% |    101.1     40.6    40% |      112.20    16.16
+Points.raycast f32 500000 points                                     10.3      9.9    96% |     39.2      9.7    25% |       48.02     0.02
+Points.raycast indexed f32 500000 points                             15.3     10.6    70% |     41.3     11.0    27% |       48.02     0.02
+Points.raycast i16n 500000 points                                    13.6     13.6   100% |     40.3     39.1    97% |       48.02    48.02
+generateUUID                                                        222.8     78.8    35% |    222.0     76.9    35% |      760.07   120.01

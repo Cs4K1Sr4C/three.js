@@ -1,0 +1,355 @@
+ok   Mesh sphere f32 u32 groups                       rays 1500 with hits  1108
+ok   Mesh sphere f32 u16                              rays 1500 with hits  1108
+ok   Mesh small soup indexed u8                       rays 1500 with hits  1082
+ok   Mesh small soup indexed u16                      rays 1500 with hits  1082
+ok   Mesh sphere f32 front side                       rays 1500 with hits  1042
+ok   Mesh sphere f32 back side                        rays 1500 with hits  1014
+ok   Mesh sphere f32 normalized flag on positions     rays 1500 with hits  1108
+ok   Mesh sphere f64                                  rays 1500 with hits  1108
+ok   Mesh sphere i16n                                 rays 1500 with hits   340
+ok   Mesh sphere u16n                                 rays 1500 with hits    49
+ok   Mesh sphere i8n                                  rays 1500 with hits   340
+THREE.Float16BufferAttribute: Float16Array is not supported. Falling back to Float32Array.
+THREE.Float16BufferAttribute: Float16Array is not supported. Falling back to Float32Array.
+ok   Mesh sphere f16                                  rays 1500 with hits  1108
+ok   Mesh sphere interleaved                          rays 1500 with hits  1108
+ok   Mesh sphere index i32                            rays 1500 with hits  1108
+ok   Mesh sphere index f32                            rays 1500 with hits  1108
+ok   Mesh sphere index normalized u16                 rays 1500 with hits  1337
+ok   Mesh sphere bad index (out of range)             rays 1500 with hits  1337
+ok   Mesh sphere draw range                           rays 1500 with hits   401
+ok   Mesh sphere draw range, no groups                rays 1500 with hits   401
+ok   Mesh sphere no attributes (position only)        rays 1500 with hits  1108
+ok   Mesh sphere morph absolute                       rays 1500 with hits  1135
+ok   Mesh sphere morph relative                       rays 1500 with hits  1135
+ok   Mesh sphere morph without influences             rays 1500 with hits  1108
+ok   Mesh sphere skinned                              rays 1500 with hits  1017
+THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: '07eea667-fdc4-43d2-90f3-5c1d9dc6d680',
+  name: '',
+  type: 'BufferGeometry',
+  index: Uint32BufferAttribute {
+    isBufferAttribute: true,
+    name: '',
+    array: Uint32Array(6720) [
+       0, 41,  1,  1, 41, 42,  1, 42,  2,  2, 42, 43,
+       2, 43,  3,  3, 43, 44,  3, 44,  4,  4, 44, 45,
+       4, 45,  5,  5, 45, 46,  5, 46,  6,  6, 46, 47,
+       6, 47,  7,  7, 47, 48,  7, 48,  8,  8, 48, 49,
+       8, 49,  9,  9, 49, 50,  9, 50, 10, 10, 50, 51,
+      10, 51, 11, 11, 51, 52, 11, 52, 12, 12, 52, 53,
+      12, 53, 13, 13, 53, 54, 13, 54, 14, 14, 54, 55,
+      14, 55, 15, 15, 55, 56, 15, 56, 16, 16, 56, 57,
+      16, 57, 17, 17,
+      ... 6620 more items
+    ],
+    itemSize: 1,
+    count: 6720,
+    normalized: false,
+    usage: 35044,
+    updateRanges: [],
+    gpuType: 1015,
+    version: 0,
+    _normalizationScale: 4294967295
+  },
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    normal: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    uv: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    uv1: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [
+    { start: 0, count: 3360, materialIndex: 0 },
+    { start: 3360, count: 3360, materialIndex: 1 }
+  ],
+  boundingBox: null,
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 { x: 0, y: 0, z: NaN },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: 'e5e169c6-349b-473b-9233-7f149f51e3ff',
+  name: '',
+  type: 'BufferGeometry',
+  index: Uint32BufferAttribute {
+    isBufferAttribute: true,
+    name: '',
+    array: Uint32Array(6720) [
+       0, 41,  1,  1, 41, 42,  1, 42,  2,  2, 42, 43,
+       2, 43,  3,  3, 43, 44,  3, 44,  4,  4, 44, 45,
+       4, 45,  5,  5, 45, 46,  5, 46,  6,  6, 46, 47,
+       6, 47,  7,  7, 47, 48,  7, 48,  8,  8, 48, 49,
+       8, 49,  9,  9, 49, 50,  9, 50, 10, 10, 50, 51,
+      10, 51, 11, 11, 51, 52, 11, 52, 12, 12, 52, 53,
+      12, 53, 13, 13, 53, 54, 13, 54, 14, 14, 54, 55,
+      14, 55, 15, 15, 55, 56, 15, 56, 16, 16, 56, 57,
+      16, 57, 17, 17,
+      ... 6620 more items
+    ],
+    itemSize: 1,
+    count: 6720,
+    normalized: false,
+    usage: 35044,
+    updateRanges: [],
+    gpuType: 1015,
+    version: 0,
+    _normalizationScale: 4294967295
+  },
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    normal: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 3,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    uv: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    },
+    uv1: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1189,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [
+    { start: 0, count: 3360, materialIndex: 0 },
+    { start: 3360, count: 3360, materialIndex: 1 }
+  ],
+  boundingBox: null,
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 { x: 0, y: 0, z: NaN },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+ok   Mesh sphere position itemSize 2                  rays 1500 with hits  1500
+ok   Mesh soup non-indexed f32                        rays 1500 with hits  1283
+ok   Mesh soup non-indexed f64                        rays 1500 with hits  1283
+ok   Mesh soup non-indexed i16n                       rays 1500 with hits   497
+ok   Mesh soup non-indexed interleaved                rays 1500 with hits  1283
+ok   Mesh soup non-indexed draw range                 rays 1500 with hits  1229
+ok   Points f32                                       rays 1500 with hits  1101
+ok   Points f32 indexed u32                           rays 1500 with hits  1073
+ok   Points f32 indexed u16                           rays 1500 with hits  1073
+ok   Points f32 indexed bad                           rays 1500 with hits  1072
+ok   Points f32 indexed normalized                    rays 1500 with hits     5
+ok   Points f32 draw range                            rays 1500 with hits   860
+ok   Points f32 indexed draw range                    rays 1500 with hits   795
+ok   Points f64                                       rays 1500 with hits  1101
+ok   Points i16n                                      rays 1500 with hits   599
+ok   Points u16n                                      rays 1500 with hits   126
+ok   Points interleaved                               rays 1500 with hits  1101
+THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: '4daa3d66-779b-4647-8d84-9046fb9f59ff',
+  name: '',
+  type: 'BufferGeometry',
+  index: null,
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1800,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [],
+  boundingBox: null,
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 {
+      x: 0.000290602445602417,
+      y: 0.00031626224517822266,
+      z: NaN
+    },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+THREE.BufferGeometry.computeBoundingSphere(): Computed radius is NaN. The "position" attribute is likely to have NaN values. BufferGeometry {
+  isBufferGeometry: true,
+  uuid: '5e21d3bf-d750-489f-b4a0-9b1a5960d4a8',
+  name: '',
+  type: 'BufferGeometry',
+  index: null,
+  indirect: null,
+  indirectOffset: 0,
+  attributes: {
+    position: Float32BufferAttribute {
+      isBufferAttribute: true,
+      name: '',
+      array: [Float32Array],
+      itemSize: 2,
+      count: 1800,
+      normalized: false,
+      usage: 35044,
+      updateRanges: [],
+      gpuType: 1015,
+      version: 0,
+      _normalizationScale: undefined
+    }
+  },
+  morphAttributes: {},
+  morphTargetsRelative: false,
+  groups: [],
+  boundingBox: null,
+  boundingSphere: Sphere {
+    isSphere: true,
+    center: Vector3 {
+      x: 0.000290602445602417,
+      y: 0.00031626224517822266,
+      z: NaN
+    },
+    radius: NaN
+  },
+  drawRange: { start: 0, count: Infinity },
+  userData: {},
+  _transformed: false
+}
+ok   Points itemSize 2                                rays 1500 with hits     0
+ok   Line line f32                                    rays 1500 with hits  1344
+ok   Line line f32 indexed u32                        rays 1500 with hits  1348
+ok   Line line f32 indexed u16                        rays 1500 with hits  1348
+ok   Line line f32 indexed bad                        rays 1500 with hits  1500
+ok   Line line f32 draw range                         rays 1500 with hits  1293
+ok   Line line f32 indexed draw range                 rays 1500 with hits  1281
+ok   Line line f64                                    rays 1500 with hits  1344
+ok   Line line i16n                                   rays 1500 with hits   628
+ok   Line line interleaved                            rays 1500 with hits  1344
+ok   Line segments f32                                rays 1500 with hits  1334
+ok   Line segments f32 indexed u32                    rays 1500 with hits  1341
+ok   Line segments f32 indexed u16                    rays 1500 with hits  1341
+ok   Line segments f32 indexed bad                    rays 1500 with hits  1500
+ok   Line segments f32 draw range                     rays 1500 with hits  1263
+ok   Line segments f32 indexed draw range             rays 1500 with hits  1246
+ok   Line segments f64                                rays 1500 with hits  1334
+ok   Line segments i16n                               rays 1500 with hits   623
+ok   Line segments interleaved                        rays 1500 with hits  1334
+ok   Line loop f32                                    rays 1500 with hits  1344
+ok   Line loop f32 indexed u32                        rays 1500 with hits  1348
+ok   Line loop f32 indexed u16                        rays 1500 with hits  1348
+ok   Line loop f32 indexed bad                        rays 1500 with hits  1500
+ok   Line loop f32 draw range                         rays 1500 with hits  1293
+ok   Line loop f32 indexed draw range                 rays 1500 with hits  1281
+ok   Line loop f64                                    rays 1500 with hits  1344
+ok   Line loop i16n                                   rays 1500 with hits   628
+ok   Line loop interleaved                            rays 1500 with hits  1344
+
+69 cases, 0 failed, 72949 rays with hits in total
