@@ -89,6 +89,9 @@ class ImageUtils {
 
 			for ( let i = 0; i < data.length; i ++ ) {
 
+				// the alpha channel is no color
+				if ( ( i & 3 ) === 3 ) continue;
+
 				data[ i ] = SRGBToLinear( data[ i ] / 255 ) * 255;
 
 			}
@@ -101,7 +104,13 @@ class ImageUtils {
 
 			const data = image.data.slice( 0 );
 
+			// four values per pixel are red, green, blue and alpha
+			const hasAlpha = data.length === image.width * image.height * 4;
+
 			for ( let i = 0; i < data.length; i ++ ) {
+
+				// the alpha channel is no color
+				if ( hasAlpha === true && ( i & 3 ) === 3 ) continue;
 
 				if ( data instanceof Uint8Array || data instanceof Uint8ClampedArray ) {
 
