@@ -401,6 +401,7 @@ class AnimationObjectGroup {
 				lastBindingsPath = paths[ lastBindingsIndex ];
 
 			indicesByPath[ lastBindingsPath ] = index;
+			delete indicesByPath[ path ];
 
 			bindings[ index ] = lastBindings;
 			bindings.pop();
