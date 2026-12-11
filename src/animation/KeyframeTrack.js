@@ -297,13 +297,17 @@ class KeyframeTrack {
 
 		if ( timeOffset !== 0.0 ) {
 
-			const times = this.times;
+			// the times can be shared with other tracks (of a glTF animation for example), so they are copied
+
+			const times = this.times.slice();
 
 			for ( let i = 0, n = times.length; i !== n; ++ i ) {
 
 				times[ i ] += timeOffset;
 
 			}
+
+			this.times = times;
 
 			if ( AnimationUtils.hasTangents( this.settings ) ) {
 
@@ -328,13 +332,17 @@ class KeyframeTrack {
 
 		if ( timeScale !== 1.0 ) {
 
-			const times = this.times;
+			// the times can be shared with other tracks (of a glTF animation for example), so they are copied
+
+			const times = this.times.slice();
 
 			for ( let i = 0, n = times.length; i !== n; ++ i ) {
 
 				times[ i ] *= timeScale;
 
 			}
+
+			this.times = times;
 
 			if ( AnimationUtils.hasTangents( this.settings ) ) {
 
