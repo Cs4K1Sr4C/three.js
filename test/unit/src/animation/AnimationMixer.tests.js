@@ -1,5 +1,6 @@
 import { AnimationMixer } from '../../../../src/animation/AnimationMixer.js';
 
+import { AnimationObjectGroup } from '../../../../src/animation/AnimationObjectGroup.js';
 import { EventDispatcher } from '../../../../src/core/EventDispatcher.js';
 import { AnimationClip } from '../../../../src/animation/AnimationClip.js';
 import { VectorKeyframeTrack } from '../../../../src/animation/tracks/VectorKeyframeTrack.js';
@@ -141,6 +142,64 @@ export default QUnit.module( 'Animation', () => {
 			singleMixer.update( 0.5 );
 
 			assert.strictEqual( single.position.x, 0.5, 'The only action of a mixer plays again after its clip was uncached' );
+
+		} );
+
+		QUnit.test( 'uncacheAction, uncacheClip and uncacheRoot with an AnimationObjectGroup', ( assert ) => {
+
+			const clip = getClips( zero3, one3, two3, one3, 1 )[ 1 ];
+
+			const uncache = {
+
+				uncacheAction: ( animMixer, group ) => animMixer.uncacheAction( clip, group ),
+				uncacheClip: ( animMixer ) => animMixer.uncacheClip( clip ),
+				uncacheRoot: ( animMixer, group ) => animMixer.uncacheRoot( group )
+
+			};
+
+			for ( const name in uncache ) {
+
+				const objA = new Object3D();
+				const objB = new Object3D();
+				const group = new AnimationObjectGroup( objA, objB );
+				const animMixer = new AnimationMixer( new Object3D() );
+				const action = animMixer.clipAction( clip, group );
+
+				action.play();
+				animMixer.update( 0.5 );
+
+				assert.strictEqual( objB.position.x, 0.5, name + ': The action animates the objects of the group' );
+
+				action.stop();
+
+				assert.strictEqual( animMixer.stats.bindings.total, 1, name + ': The binding of the group is cached' );
+
+				// the cache has to find the bindings of a group by its uuid and the name of the track
+
+				let error = null;
+
+				try {
+
+					uncache[ name ]( animMixer, group );
+
+				} catch ( e ) {
+
+					error = e;
+
+				}
+
+				assert.strictEqual( error, null, name + ': The action of a group can be uncached' );
+
+				assert.strictEqual( animMixer.existingAction( clip, group ), null, name + ': The action is not cached any more' );
+				assert.strictEqual( animMixer.stats.bindings.total, 0, name + ': The binding of the group is not cached any more' );
+
+				action.play();
+				animMixer.update( 0.5 );
+
+				assert.strictEqual( objA.position.x, 0.5, name + ': The action plays again' );
+				assert.strictEqual( animMixer.stats.bindings.total, 1, name + ': The binding of the group is cached again' );
+
+			}
 
 		} );
 
