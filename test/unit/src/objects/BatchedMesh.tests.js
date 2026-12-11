@@ -2,6 +2,8 @@ import { BatchedMesh } from '../../../../src/objects/BatchedMesh.js';
 import { BoxGeometry } from '../../../../src/geometries/BoxGeometry.js';
 import { MeshBasicMaterial } from '../../../../src/materials/MeshBasicMaterial.js';
 import { PerspectiveCamera } from '../../../../src/cameras/PerspectiveCamera.js';
+import { Matrix4 } from '../../../../src/math/Matrix4.js';
+import { Color } from '../../../../src/math/Color.js';
 
 export default QUnit.module( 'Objects', () => {
 
@@ -89,6 +91,45 @@ export default QUnit.module( 'Objects', () => {
 			assert.strictEqual( batchedMesh._multiDrawStarts[ 0 ], start * 4, 'draw offsets are updated for the new index type' );
 
 			assert.throws( () => batchedMesh.setGeometrySize( 10, 2000 ), /outside the range 10\./, 'error reports the vertex limit' );
+
+		} );
+
+		QUnit.test( 'clone', ( assert ) => {
+
+			const batchedMesh = new BatchedMesh( 4, 64, 128, new MeshBasicMaterial() );
+			const instanceId = batchedMesh.addInstance( batchedMesh.addGeometry( new BoxGeometry() ) );
+
+			batchedMesh.setMatrixAt( instanceId, new Matrix4().makeTranslation( 1, 0, 0 ) );
+			batchedMesh.setColorAt( instanceId, new Color( 1, 0, 0 ) );
+
+			const clone = batchedMesh.clone();
+
+			// every texture of the clone has a source and an array of its own, with the values of the original
+
+			for ( const name of [ '_matricesTexture', '_colorsTexture', '_indirectTexture' ] ) {
+
+				assert.notStrictEqual( clone[ name ].source, batchedMesh[ name ].source, name + ' has a source of its own' );
+				assert.notStrictEqual( clone[ name ].image.data, batchedMesh[ name ].image.data, name + ' has an array of its own' );
+				assert.deepEqual( Array.from( clone[ name ].image.data ), Array.from( batchedMesh[ name ].image.data ), name + ' has the values of the original' );
+
+			}
+
+			// editing the clone leaves the original as it was
+
+			clone.setMatrixAt( instanceId, new Matrix4().makeTranslation( 7, 0, 0 ) );
+			clone.setColorAt( instanceId, new Color( 0, 0, 1 ) );
+
+			const matrix = new Matrix4();
+			const color = new Color();
+
+			assert.strictEqual( batchedMesh.getMatrixAt( instanceId, matrix ).elements[ 12 ], 1, 'The matrix of the original is not changed' );
+			assert.strictEqual( batchedMesh.getColorAt( instanceId, color ).b, 0, 'The color of the original is not changed' );
+			assert.strictEqual( clone.getMatrixAt( instanceId, matrix ).elements[ 12 ], 7, 'The matrix of the clone is changed' );
+			assert.strictEqual( clone.getColorAt( instanceId, color ).b, 1, 'The color of the clone is changed' );
+
+			// a mesh without colors has none in the clone
+
+			assert.strictEqual( new BatchedMesh( 1, 4, 4, new MeshBasicMaterial() ).clone()._colorsTexture, null, 'The clone of a mesh without colors has none' );
 
 		} );
 
