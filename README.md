@@ -30,6 +30,8 @@ Nothing in this branch is part of three.js; it only makes the numbers of the pul
 | `make-tables-all.py`, `tables-all.txt` | Every key of every result file with the medians of both sides, the ratio or "noise", the ratio of every paired round and the bytes allocated per call. All numbers of the description are in it. |
 | `make-r19-tables.py`, `tables-r19.txt` | The text tables and the Mermaid charts of the description: the output for `ab-r19f` + `ab-g` + `ab-gc`. The rows of `setFromObject()` and `computeBoundingBox()` of the description are the ones of `ab-uwm` ( 5 rounds ), which this script prints when it is given `ab-uwm` alone. |
 | `make-b3-figures.py` | The three figures from the result files. |
+| `proto-umw.mjs`, `proto-pages.mjs`, `proto-sphere.mjs`, `run-protos.sh` | Prototypes of ideas that were measured and are not part of the branch ( measurement code, not product code ): per-object change detection in the update of the matrices ( `proto-umw.mjs`, variants A and B ), the world matrices in typed-array pages ( `proto-pages.mjs`: B1 and B2 have the pages as the data, C keeps the objects authoritative and gathers and scatters ) and an affine `Sphere.applyMatrix4()` ( `proto-sphere.mjs` ). `run-protos.sh <dev> <rounds>` runs all three with the variants in alternating order. |
+| `proto-umw.jsonl`, `proto-pages.jsonl`, `proto-sphere.jsonl`, `tab-protos.py`, `proto-tables.txt` | Their output ( 3 rounds, one process per line ), the script that makes the tables and the tables ( medians of the rounds, the ratio of every round, the check that every variant writes the same world matrices ). |
 | `equiv-box3.mjs`, `equiv-box3.out` | The comparison of the previous and the new `Box3.applyMatrix4()` on 3,000,000 random boxes and matrices with `Object.is()`: 2,354,146 non-empty boxes, 2,062,571 affine matrices, 1,416,717 cases with both, 1,015,605 of them with six finite bounds, 0 differences. |
 | `equiv-nonindexed.mjs`, `equiv-nonindexed.out` | The same for `toNonIndexed()` on 12,000 random geometries: 124 with an index behind the data, 0 mismatches. |
 | `equiv-object3d.mjs`, `equiv-object3d.out` | The same for `Object3D` on 900 random scene graphs in three modes ( flag never set against the old library; flag set with the contract kept against the old library; the same with random partial updates against a forced update of the old library ): 238,511,008 compared elements, 0 differences. |
@@ -45,6 +47,9 @@ python3 tab-steady.py rerun-steady.txt
 python3 make-tables-all.py ab-r19f ab-uwm ab-g ab-gc ab-frz ab-mix4
 python3 make-r19-tables.py ab-r19f-base.jsonl,ab-g-base.jsonl,ab-gc-base.jsonl ab-r19f-cand.jsonl,ab-g-cand.jsonl,ab-gc-cand.jsonl
 python3 make-b3-figures.py .
+./run-protos.sh <dev> 3
+python3 tab-protos.py
+python3 tab-steady-variants.py steady-dist.txt steady-abl.txt steady-neutral.txt steady-copy.txt
 node equiv-box3.mjs <dev> <branch> 3000000
 node equiv-nonindexed.mjs <dev> <branch>
 node equiv-object3d.mjs <dev> <branch> 300 123

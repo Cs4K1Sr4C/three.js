@@ -1,0 +1,6 @@
+{"round":1,"variant":"dev","nsPerOp":12.8,"bitIdentical":true}
+{"round":1,"variant":"affine","nsPerOp":14.3,"bitIdentical":true}
+{"round":2,"variant":"affine","nsPerOp":13.9,"bitIdentical":true}
+{"round":2,"variant":"dev","nsPerOp":12.8,"bitIdentical":true}
+{"round":3,"variant":"dev","nsPerOp":13.7,"bitIdentical":true}
+{"round":3,"variant":"affine","nsPerOp":14.3,"bitIdentical":true}

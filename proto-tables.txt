@@ -1,0 +1,26 @@
+proto-umw.jsonl: Scene.updateMatrixWorld() of 20,000 objects, ns per object ( median of the rounds ); A, B = per-object change detection; ratio = variant / dev, per round in brackets
+shape  moving      dev        A        B   A / dev                            B / dev                             checksums
+flat       0 %     65.6     58.1     58.4   0.88 ( 0.88 0.89 0.87 )            0.89 ( 0.86 0.89 0.90 )             equal
+flat      10 %     65.2     59.5     62.6   0.91 ( 0.91 0.94 0.91 )            0.96 ( 0.96 0.98 0.93 )             equal
+flat     100 %     66.5     68.4     80.6   1.04 ( 1.04 1.01 1.04 )            1.19 ( 1.25 1.19 1.15 )             equal
+tree       0 %     72.8     59.8     64.1   0.84 ( 0.81 0.84 0.84 )            0.87 ( 0.87 0.85 0.92 )             equal
+tree      10 %     70.9     72.5     78.0   1.03 ( 1.04 1.03 0.98 )            1.10 ( 1.10 1.12 1.06 )             equal
+tree     100 %     74.1     82.2     89.5   1.12 ( 1.12 1.12 1.07 )            1.18 ( 1.18 1.23 1.18 )             equal
+
+proto-pages.jsonl: world matrices of 20,000 objects, ns per object ( median of the rounds ); A = dev traversal, B1 / B2 = the transforms live in pages ( full 4x4 / affine ),
+C = the objects stay authoritative: gather into the pages, kernel, scatter back; classes = number of different classes of the objects; differences against A in the world matrices: B1 / B2
+mode      classes        A       B1       B2        C     A / B1   A / B2    A / C   differences
+clean     1           70.6     23.1     21.0     96.7       3.1x     3.4x    0.73x   0  ( 3 rounds )
+clean     2           81.9     23.9     20.8    100.5       3.4x     3.9x    0.81x   0  ( 3 rounds )
+clean     4          152.6     23.5     20.6    129.4       6.5x     7.4x    1.18x   0  ( 3 rounds )
+clean     5          176.4     23.9     20.9    142.7       7.4x     8.4x    1.24x   0  ( 3 rounds )
+clean     8          178.9     23.4     21.0    154.2       7.7x     8.5x    1.16x   0  ( 3 rounds )
+polluted  1           75.9     23.2     20.4     93.6       3.3x     3.7x    0.81x   0  ( 3 rounds )
+polluted  2           80.4     23.2     20.6    101.0       3.5x     3.9x    0.80x   0  ( 3 rounds )
+polluted  4          153.6     23.7     20.9    128.5       6.5x     7.3x    1.20x   0  ( 3 rounds )
+polluted  5          177.5     23.4     20.4    156.1       7.6x     8.7x    1.14x   0  ( 3 rounds )
+polluted  8          188.6     23.4     20.3    157.3       8.1x     9.3x    1.20x   0  ( 3 rounds )
+
+proto-sphere.jsonl: Sphere.applyMatrix4() of one sphere, ns per call ( median of the rounds )
+  dev       12.8 ns   bit identical: True   rounds: 12.8 12.8 13.7
+  affine    14.3 ns   bit identical: True   rounds: 14.3 13.9 14.3

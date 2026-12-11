@@ -378,7 +378,7 @@ for g, ( mode, state, title ) in enumerate( conds ):
 yF = bottom + 48
 for t in [
 	'Source: steady-dist.txt ( mix-steady.mjs, run by run-steady.sh ); the table of the counts is steady-dist.tables.txt. Only the third condition differs between the two sides ( 2 of 20 slow with the old code, 11 of 20 with the new; Fisher\'s exact test p = 0.006 ).',
-	'Ablations in steady-abl.txt and steady-neutral.txt: the old code with an unrelated field added, with a statement that never runs, and a byte-identical copy of the old code also show slow processes, so the spread between processes of identical code is real. The cause is not established.',
+	'Ablations ( steady-abl.txt, steady-neutral.txt, steady-copy.txt, variants/ ): in three series of this condition the old code had 2, 2 and 0 slow processes of 20, a byte-identical copy of it 0 of 20, the old code with an unrelated field 2 of 20 and the old code with a statement that never runs 0 of 20; the branch without the constructor field, without the early return of updateMatrixWorld(), and the old code with only the field, copy() and toJSON() had 3, 3 and 7 of 20. No part of the change reproduces the 11 of 20; the cause is not established.',
 ]:
 
 	for part in textwrap.wrap( t, 185, subsequent_indent = '    ' ):
