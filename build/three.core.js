@@ -12252,6 +12252,31 @@ class Object3D extends EventDispatcher {
 		this.matrixWorldAutoUpdate = Object3D.DEFAULT_MATRIX_WORLD_AUTO_UPDATE; // checked by the renderer
 
 		/**
+		 * When set to `false`, {@link Object3D#updateMatrixWorld} and {@link Object3D#updateWorldMatrix} (with
+		 * `updateChildren` set to `true`) do not visit the descendants of this 3D object, unless the world matrix of this
+		 * 3D object is recomputed in the same call. That is the case when `force` is set, when an ancestor has changed and
+		 * when {@link Object3D#matrixWorldNeedsUpdate} is `true`. A branch of the scene that does not move then costs
+		 * nothing per frame, instead of a visit, a local and a world matrix per descendant.
+		 *
+		 * The app is responsible for the branch while the flag is `false`: a changed transformation of a descendant and
+		 * a descendant that is added or removed take effect after {@link Object3D#matrixWorldNeedsUpdate} of this 3D
+		 * object is set to `true`, which updates the whole branch once. Where flagged branches are nested, set it on the
+		 * outermost. Cameras, lights and bones in the branch are not updated in between either.
+		 *
+		 * An update that does not visit the descendants, like the one of the ancestors in {@link Object3D#getWorldPosition},
+		 * leaves {@link Object3D#matrixWorldNeedsUpdate} of this 3D object set, so that the next update of the scene
+		 * still visits them.
+		 *
+		 * Updating the local matrix marks the world matrix as outdated, so this 3D object and the ancestors that do not
+		 * move (the scene included) need {@link Object3D#matrixAutoUpdate} set to `false` for the branch to be left alone.
+		 * Otherwise the branch is updated every frame, as without the flag.
+		 *
+		 * @type {boolean}
+		 * @default true
+		 */
+		this.matrixChildrenAutoUpdate = true;
+
+		/**
 		 * When set to `true`, it calculates the world matrix in that frame and resets this property
 		 * to `false`.
 		 *
@@ -13258,6 +13283,10 @@ class Object3D extends EventDispatcher {
 
 		}
 
+		// a branch that is left alone is only visited when its world matrix has changed
+
+		if ( ! force && this.matrixChildrenAutoUpdate === false ) return;
+
 		// make sure descendants are updated if required
 
 		const children = this.children;
@@ -13310,15 +13339,17 @@ class Object3D extends EventDispatcher {
 
 			}
 
-			this.matrixWorldNeedsUpdate = false;
+			// the mark of a branch that is left alone stays until its descendants have been visited
+
+			this.matrixWorldNeedsUpdate = updateChildren !== true && this.matrixChildrenAutoUpdate === false;
 
 			force = true;
 
 		}
 
-		// make sure descendants are updated
+		// make sure descendants are updated, except for a branch that is left alone and has not changed
 
-		if ( updateChildren === true ) {
+		if ( updateChildren === true && ( force || this.matrixChildrenAutoUpdate !== false ) ) {
 
 			const children = this.children;
 
@@ -13391,6 +13422,7 @@ class Object3D extends EventDispatcher {
 		object.static = this.static;
 		object.matrixAutoUpdate = this.matrixAutoUpdate;
 		object.matrixWorldAutoUpdate = this.matrixWorldAutoUpdate;
+		if ( this.matrixChildrenAutoUpdate === false ) object.matrixChildrenAutoUpdate = false;
 
 		if ( Object.keys( this.userData ).length > 0 ) object.userData = this.userData;
 
@@ -13686,6 +13718,7 @@ class Object3D extends EventDispatcher {
 		this.matrixAutoUpdate = source.matrixAutoUpdate;
 
 		this.matrixWorldAutoUpdate = source.matrixWorldAutoUpdate;
+		this.matrixChildrenAutoUpdate = source.matrixChildrenAutoUpdate;
 		this.matrixWorldNeedsUpdate = source.matrixWorldNeedsUpdate;
 
 		this.layers.mask = source.layers.mask;
@@ -16795,6 +16828,55 @@ class Box3 {
 		// transform of empty box is an empty box.
 		if ( this.isEmpty() ) return this;
 
+		const e = matrix.elements;
+
+		// A matrix whose last row is ( 0, 0, 0, 1 ) maps the box to a parallelepiped. Each bound of the new box is the sum of the
+		// smaller (or larger) one of the two products of every matrix column, so nine products replace the eight transformed corners.
+		// The sums are written in the order of Vector3.applyMatrix4() and rounding is monotonic, so the bounds are the ones of the
+		// transformed corners, bit for bit. Bounds that are not finite are left to the corners below, which tell Infinity from NaN.
+
+		if ( e[ 3 ] === 0 && e[ 7 ] === 0 && e[ 11 ] === 0 && e[ 15 ] === 1 ) {
+
+			const min = this.min, max = this.max;
+			const x0 = min.x, y0 = min.y, z0 = min.z, x1 = max.x, y1 = max.y, z1 = max.z;
+
+			let a = e[ 0 ] * x0, b = e[ 0 ] * x1;
+			const xx0 = Math.min( a, b ), xx1 = Math.max( a, b );
+			a = e[ 4 ] * y0; b = e[ 4 ] * y1;
+			const xy0 = Math.min( a, b ), xy1 = Math.max( a, b );
+			a = e[ 8 ] * z0; b = e[ 8 ] * z1;
+			const xz0 = Math.min( a, b ), xz1 = Math.max( a, b );
+
+			a = e[ 1 ] * x0; b = e[ 1 ] * x1;
+			const yx0 = Math.min( a, b ), yx1 = Math.max( a, b );
+			a = e[ 5 ] * y0; b = e[ 5 ] * y1;
+			const yy0 = Math.min( a, b ), yy1 = Math.max( a, b );
+			a = e[ 9 ] * z0; b = e[ 9 ] * z1;
+			const yz0 = Math.min( a, b ), yz1 = Math.max( a, b );
+
+			a = e[ 2 ] * x0; b = e[ 2 ] * x1;
+			const zx0 = Math.min( a, b ), zx1 = Math.max( a, b );
+			a = e[ 6 ] * y0; b = e[ 6 ] * y1;
+			const zy0 = Math.min( a, b ), zy1 = Math.max( a, b );
+			a = e[ 10 ] * z0; b = e[ 10 ] * z1;
+			const zz0 = Math.min( a, b ), zz1 = Math.max( a, b );
+
+			const nx = xx0 + xy0 + xz0 + e[ 12 ], ny = yx0 + yy0 + yz0 + e[ 13 ], nz = zx0 + zy0 + zz0 + e[ 14 ];
+			const px = xx1 + xy1 + xz1 + e[ 12 ], py = yx1 + yy1 + yz1 + e[ 13 ], pz = zx1 + zy1 + zz1 + e[ 14 ];
+
+			const sum = nx + ny + nz + px + py + pz;
+
+			if ( sum - sum === 0 ) {
+
+				min.set( nx, ny, nz );
+				max.set( px, py, pz );
+
+				return this;
+
+			}
+
+		}
+
 		// NOTE: I am using a binary pattern to specify all 2^3 combinations below
 		_points[ 0 ].set( this.min.x, this.min.y, this.min.z ).applyMatrix4( matrix ); // 000
 		_points[ 1 ].set( this.min.x, this.min.y, this.max.z ).applyMatrix4( matrix ); // 001
@@ -18487,6 +18569,83 @@ function addToValues( values, index, vector ) {
 
 }
 
+// The largest index of an array of unsigned integers, Infinity for any other array: negative and fractional indices
+// are left to the loop over the elements in toNonIndexed().
+
+function maxIndex( indices ) {
+
+	if ( ! ( indices instanceof Uint16Array || indices instanceof Uint32Array || indices instanceof Uint8Array ) ) return Infinity;
+
+	let max = 0;
+
+	for ( let i = 0, l = indices.length; i < l; i ++ ) {
+
+		if ( indices[ i ] > max ) max = indices[ i ];
+
+	}
+
+	return max;
+
+}
+
+// Copies the items of an attribute to the order of the indices, the largest of which is max. The items are moved as words of 4, 2 or
+// 1 byte, whatever the type of the elements: the loop sees three types of arrays at most, where a loop over the elements sees every
+// type of the page, and the bytes arrive unchanged. Returns false without writing when an index points behind the data, which the
+// loop over the elements has to handle.
+
+function gatherItems( attribute, array2, indices, max ) {
+
+	const array = attribute.array;
+	const itemSize = attribute.itemSize;
+	const stride = attribute.isInterleavedBufferAttribute ? attribute.data.stride : itemSize;
+	const offset = attribute.isInterleavedBufferAttribute ? attribute.offset : 0;
+
+	const bytes = array.BYTES_PER_ELEMENT;
+	const itemBytes = itemSize * bytes, strideBytes = stride * bytes, offsetBytes = offset * bytes;
+
+	let shift = 0;
+
+	if ( array.byteOffset % 4 === 0 && itemBytes % 4 === 0 && strideBytes % 4 === 0 && offsetBytes % 4 === 0 ) shift = 2;
+	else if ( array.byteOffset % 2 === 0 && itemBytes % 2 === 0 && strideBytes % 2 === 0 && offsetBytes % 2 === 0 ) shift = 1;
+
+	const word = 1 << shift;
+	const words = itemBytes >> shift, strideWords = strideBytes >> shift, offsetWords = offsetBytes >> shift;
+	const length = Math.floor( array.byteLength / word );
+
+	if ( ! ( max * strideWords + offsetWords + words <= length ) ) return false;
+
+	const Words = shift === 2 ? Uint32Array : ( shift === 1 ? Uint16Array : Uint8Array );
+
+	const source = new Words( array.buffer, array.byteOffset, length );
+	const target = new Words( array2.buffer, array2.byteOffset, array2.byteLength / word );
+
+	for ( let i = 0, d = 0, l = indices.length; i < l; i ++ ) {
+
+		let s = indices[ i ] * strideWords + offsetWords;
+
+		if ( words === 3 ) {
+
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+
+		} else if ( words === 2 ) {
+
+			target[ d ++ ] = source[ s ++ ];
+			target[ d ++ ] = source[ s ++ ];
+
+		} else {
+
+			for ( let j = 0; j < words; j ++ ) target[ d ++ ] = source[ s ++ ];
+
+		}
+
+	}
+
+	return true;
+
+}
+
 // Adds the face normals to the vertex normals. Performs the same operations in the same order as the
 // Vector3 based implementation in computeVertexNormals() so that both paths produce identical results.
 
@@ -19764,13 +19923,15 @@ class BufferGeometry extends EventDispatcher {
 	 */
 	toNonIndexed() {
 
-		function convertBufferAttribute( attribute, indices ) {
+		function convertBufferAttribute( attribute, indices, max ) {
 
 			const array = attribute.array;
 			const itemSize = attribute.itemSize;
 			const normalized = attribute.normalized;
 
 			const array2 = new array.constructor( indices.length * itemSize );
+
+			if ( gatherItems( attribute, array2, indices, max ) ) return new BufferAttribute( array2, itemSize, normalized );
 
 			let index = 0, index2 = 0;
 
@@ -19811,6 +19972,7 @@ class BufferGeometry extends EventDispatcher {
 
 		const indices = this.index.array;
 		const attributes = this.attributes;
+		const max = maxIndex( indices );
 
 		// attributes
 
@@ -19818,7 +19980,7 @@ class BufferGeometry extends EventDispatcher {
 
 			const attribute = attributes[ name ];
 
-			const newAttribute = convertBufferAttribute( attribute, indices );
+			const newAttribute = convertBufferAttribute( attribute, indices, max );
 
 			geometry2.setAttribute( name, newAttribute );
 
@@ -19837,7 +19999,7 @@ class BufferGeometry extends EventDispatcher {
 
 				const attribute = morphAttribute[ i ];
 
-				const newAttribute = convertBufferAttribute( attribute, indices );
+				const newAttribute = convertBufferAttribute( attribute, indices, max );
 
 				morphArray.push( newAttribute );
 
@@ -51530,6 +51692,7 @@ class ObjectLoader extends Loader {
 		}
 
 		if ( data.matrixWorldAutoUpdate !== undefined ) object.matrixWorldAutoUpdate = data.matrixWorldAutoUpdate;
+		if ( data.matrixChildrenAutoUpdate !== undefined ) object.matrixChildrenAutoUpdate = data.matrixChildrenAutoUpdate;
 
 		if ( data.up !== undefined ) object.up.fromArray( data.up );
 
