@@ -265,37 +265,7 @@ class SkinnedMesh extends Mesh {
 
 		if ( skinWeight.isBufferAttribute === true && skinWeight.itemSize === 4 && skinWeight.array instanceof Float32Array ) {
 
-			// read and write the floats directly, the accessors are slow when the application uses many kinds of typed arrays
-
-			const array = skinWeight.array;
-
-			for ( let i = 0, l = skinWeight.count * 4; i < l; i += 4 ) {
-
-				const x = array[ i ];
-				const y = array[ i + 1 ];
-				const z = array[ i + 2 ];
-				const w = array[ i + 3 ];
-
-				const scale = 1.0 / ( Math.abs( x ) + Math.abs( y ) + Math.abs( z ) + Math.abs( w ) );
-
-				if ( scale !== Infinity ) {
-
-					array[ i ] = x * scale;
-					array[ i + 1 ] = y * scale;
-					array[ i + 2 ] = z * scale;
-					array[ i + 3 ] = w * scale;
-
-				} else {
-
-					// do something reasonable
-					array[ i ] = 1;
-					array[ i + 1 ] = 0;
-					array[ i + 2 ] = 0;
-					array[ i + 3 ] = 0;
-
-				}
-
-			}
+			normalizeFloat32SkinWeights( skinWeight.array, skinWeight.count );
 
 			return;
 
@@ -400,6 +370,40 @@ class SkinnedMesh extends Mesh {
 		}
 
 		return target.applyMatrix4( this.bindMatrixInverse );
+
+	}
+
+}
+
+// Reads and writes the floats directly, the accessors of BufferAttribute are slow when the application has used many kinds of typed arrays.
+// It is a function of its own because the loop for the other kinds of weights was slower with this loop in the same method.
+function normalizeFloat32SkinWeights( array, count ) {
+
+	for ( let i = 0, l = count * 4; i < l; i += 4 ) {
+
+		const x = array[ i ];
+		const y = array[ i + 1 ];
+		const z = array[ i + 2 ];
+		const w = array[ i + 3 ];
+
+		const scale = 1.0 / ( Math.abs( x ) + Math.abs( y ) + Math.abs( z ) + Math.abs( w ) );
+
+		if ( scale !== Infinity ) {
+
+			array[ i ] = x * scale;
+			array[ i + 1 ] = y * scale;
+			array[ i + 2 ] = z * scale;
+			array[ i + 3 ] = w * scale;
+
+		} else {
+
+			// do something reasonable
+			array[ i ] = 1;
+			array[ i + 1 ] = 0;
+			array[ i + 2 ] = 0;
+			array[ i + 3 ] = 0;
+
+		}
 
 	}
 
