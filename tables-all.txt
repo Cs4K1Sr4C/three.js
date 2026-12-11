@@ -1,0 +1,228 @@
+### ab-r19f ( 3 paired rounds )
+Box3.applyMatrix4 rotation, scale and translation
+    clean: 150.0 ns 29.6 ns 5.07x [0.17 0.21 0.16]
+    polluted: 117.9 ns 26.0 ns 4.54x [0.18 0.22 0.22]
+    alloc ( polluted, median ): none none
+Box3.applyMatrix4 scale and translation only
+    clean: 153.2 ns 34.3 ns 4.47x [0.27 0.27 0.11]
+    polluted: 188.8 ns 43.6 ns 4.33x [0.28 0.21 0.17]
+    alloc ( polluted, median ): none none
+Box3.applyMatrix4 perspective matrix (corner path, unchanged)
+    clean: 152.4 ns 133.6 ns 1.14x [0.90 0.95 0.78]
+    polluted: 146.9 ns 149.9 ns 1.02x slower [1.02 1.02 1.02]
+    alloc ( polluted, median ): none none
+Box3.setFromObject 10000 meshes in a tree
+    clean: 2.78 ms 1.45 ms 1.92x [0.51 0.52 0.49]
+    polluted: 3.12 ms 1.50 ms 2.08x [0.54 0.46 0.48]
+    alloc ( polluted, median ): 1.92 MB 266 B
+InstancedMesh.computeBoundingBox 100000 instances
+    clean: 20.8 ms 5.22 ms 3.99x [0.23 0.32 0.27]
+    polluted: 14.7 ms 5.16 ms 2.85x [0.26 0.35 0.35]
+    alloc ( polluted, median ): 1.96 KB 671 B
+Scene.updateMatrixWorld 100000 3D objects that do not move, scene flagged
+    clean: 18.7 ms 2.2 ns 8.53e+06x [0.00 0.00 0.00]
+    polluted: 22.0 ms 2.1 ns 1.02e+07x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects that do not move (matrixAutoUpdate false on all), scene flagged
+    clean: 2.50 ms 2.2 ns 1.14e+06x [0.00 0.00 0.00]
+    polluted: 2.75 ms 2.2 ns 1.26e+06x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static + 1000 moving 3D objects, static group flagged
+    clean: 19.8 ms 47.4 us 417x [0.00 0.00 0.00]
+    polluted: 23.0 ms 54.7 us 420x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static (matrixAutoUpdate false on all) + 1000 moving 3D objects, static group flagged
+    clean: 2.29 ms 52.4 us 43.6x [0.04 0.02 0.02]
+    polluted: 4.04 ms 53.0 us 76.2x [0.01 0.01 0.02]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects, flag never set (cost of the new check)
+    clean: 17.8 ms 18.4 ms noise [1.09 0.95 1.07]
+    polluted: 20.1 ms 19.9 ms noise [0.89 1.01 0.99]
+    alloc: not recorded
+Scene.updateMatrixWorld 2000 3D objects, flag never set (cost of the new check)
+    clean: 288.5 us 295.1 us noise [0.98 1.07 1.03]
+    polluted: 170.1 us 284.4 us 1.67x slower [1.75 1.63 1.68]
+    alloc: not recorded
+Scene.updateMatrixWorld 20000 3D objects that all move, flag never set
+    clean: 2.58 ms 2.18 ms noise [1.10 0.99 0.76]
+    polluted: 2.32 ms 2.15 ms noise [1.23 0.77 0.83]
+    alloc: not recorded
+
+### ab-uwm ( 5 paired rounds )
+Object3D.getWorldPosition of the leaf of a chain of 20, nothing has changed
+    clean: 880.5 ns 906.8 ns 1.03x slower [1.03 1.07 1.04 1.03 1.04]
+    polluted: 874.1 ns 893.5 ns noise [1.03 1.02 0.99 0.97 1.03]
+    alloc ( polluted, median ): none none
+Object3D.getWorldPosition of the leaf of a chain of 20, the root is marked before every call (20 world matrices are recomputed)
+    clean: 864.7 ns 909.2 ns noise [1.06 1.01 0.93 1.05 1.07]
+    polluted: 872.8 ns 891.8 ns noise [1.32 1.00 1.10 1.02 1.01]
+    alloc ( polluted, median ): none none
+Box3.setFromObject 10000 meshes in a tree
+    clean: 2.99 ms 1.40 ms 2.14x [0.47 0.54 0.53 0.47 0.44]
+    polluted: 2.79 ms 1.46 ms 1.91x [0.48 0.52 0.48 0.52 0.52]
+    alloc ( polluted, median ): 472 B 266 B
+InstancedMesh.computeBoundingBox 100000 instances
+    clean: 15.1 ms 5.13 ms 2.95x [0.26 0.35 0.28 0.34 0.34]
+    polluted: 14.4 ms 5.09 ms 2.83x [0.34 0.35 0.37 0.27 0.35]
+    alloc ( polluted, median ): 1.96 KB 671 B
+
+### ab-g ( 5 paired rounds )
+toNonIndexed grid 300k triangles, position f32 + normal f32 + uv f32
+    clean: 26.9 ms 17.7 ms 1.52x [0.66 0.60 0.65 0.61 0.69]
+    polluted: 271.5 ms 20.7 ms 13.1x [0.07 0.08 0.07 0.07 0.08]
+    alloc ( polluted, median ): 77.83 MB 28.76 MB
+toNonIndexed grid 300k triangles, position i16n + normal f32 + uv f32
+    clean: 33.8 ms 29.1 ms noise [0.98 0.84 1.28 0.86 0.81]
+    polluted: 259.6 ms 22.1 ms 11.7x [0.10 0.09 0.09 0.08 0.08]
+    alloc ( polluted, median ): 29.30 MB 23.37 MB
+toNonIndexed grid 300k triangles, position itl + normal f32 + uv f32
+    clean: 36.8 ms 19.6 ms 1.88x [0.62 0.42 0.54 0.48 0.53]
+    polluted: 279.5 ms 22.5 ms 12.4x [0.08 0.08 0.08 0.08 0.09]
+    alloc ( polluted, median ): 77.83 MB 28.76 MB
+toNonIndexed grid 300k triangles, position f64 + normal f32 + uv f32
+    clean: 33.8 ms 32.8 ms noise [0.93 1.00 1.05 0.95 0.82]
+    polluted: 279.1 ms 28.7 ms 9.73x [0.11 0.12 0.10 0.10 0.10]
+    alloc ( polluted, median ): 88.61 MB 39.55 MB
+toNonIndexed grid 300k triangles, position f32 + tangent f32 x4 + color u8 x4 (items of 3, 4 and 1 words)
+    clean: 38.7 ms 24.0 ms 1.61x [0.55 0.55 0.53 0.67 0.66]
+    polluted: 366.2 ms 26.2 ms 14x [0.08 0.07 0.06 0.07 0.08]
+    alloc ( polluted, median ): 63.45 MB 28.76 MB
+toNonIndexed 10k triangles, position f32 + normal f32 + uv f32 (small geometry)
+    clean: 675.1 us 585.1 us 1.15x [0.84 0.81 0.91 0.89 0.73]
+    polluted: 9.15 ms 678.1 us 13.5x [0.08 0.07 0.07 0.08 0.08]
+    alloc ( polluted, median ): 4.85 MB 971.24 KB
+
+### ab-gc ( 5 paired rounds )
+Scene.updateMatrixWorld 100000 3D objects that do not move, scene flagged, after a garbage collection
+    clean: 18.0 ms 2.2 ns 8.29e+06x [0.00 0.00 0.00 0.00 0.00]
+    polluted: 19.9 ms 2.1 ns 9.26e+06x [0.00 0.00 0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects that do not move (matrixAutoUpdate false on all), scene flagged, after a garbage collection
+    clean: 2.66 ms 2.2 ns 1.21e+06x [0.00 0.00 0.00 0.00 0.00]
+    polluted: 2.61 ms 2.2 ns 1.21e+06x [0.00 0.00 0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static + 1000 moving 3D objects, static group flagged, after a garbage collection
+    clean: 18.8 ms 49.0 us 383x [0.00 0.00 0.00 0.00 0.00]
+    polluted: 20.7 ms 47.1 us 439x [0.00 0.00 0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static (matrixAutoUpdate false on all) + 1000 moving 3D objects, static group flagged, after a garbage collection
+    clean: 2.28 ms 47.3 us 48.3x [0.02 0.02 0.02 0.02 0.02]
+    polluted: 2.59 ms 46.6 us 55.5x [0.02 0.02 0.02 0.02 0.02]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects, flag never set (cost of the new check), after a garbage collection
+    clean: 18.0 ms 17.6 ms noise [0.98 0.97 1.05 0.92 1.03]
+    polluted: 20.2 ms 19.3 ms noise [0.99 1.03 0.97 0.95 0.89]
+    alloc: not recorded
+Scene.updateMatrixWorld 2000 3D objects, flag never set (cost of the new check), after a garbage collection
+    clean: 144.2 us 144.4 us noise [0.97 1.06 1.09 1.01 0.98]
+    polluted: 169.8 us 173.2 us noise [0.97 1.09 1.09 0.99 1.04]
+    alloc: not recorded
+Scene.updateMatrixWorld 20000 3D objects that all move, flag never set, after a garbage collection
+    clean: 1.63 ms 1.66 ms noise [1.03 1.02 1.15 0.97 0.94]
+    polluted: 2.17 ms 1.83 ms 1.18x [0.83 0.84 0.95 0.93 0.84]
+    alloc: not recorded
+
+### ab-frz ( 5 paired rounds )
+Scene.updateMatrixWorld 100000 frozen 3D objects (matrixAutoUpdate false on all), flag never set
+    clean: 2.37 ms 2.51 ms noise [0.88 1.25 1.14 0.89 1.07]
+    polluted: 2.70 ms 2.86 ms noise [1.04 1.72 1.13 1.06 0.99]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 frozen 3D objects (matrixAutoUpdate false on all), flag never set, after a garbage collection
+    clean: 2.47 ms 2.48 ms noise [1.15 1.26 1.07 0.92 0.85]
+    polluted: 2.90 ms 2.95 ms noise [1.00 1.16 0.94 1.02 1.81]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 frozen (matrixAutoUpdate false on all) + 1000 moving 3D objects, flag never set
+    clean: 2.73 ms 2.70 ms noise [1.04 1.00 1.02 1.08 0.91]
+    polluted: 2.63 ms 2.82 ms 1.07x slower [1.01 1.14 1.06 1.10 1.03]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 frozen (matrixAutoUpdate false on all) + 1000 moving 3D objects, flag never set, after a garbage collection
+    clean: 2.71 ms 2.70 ms noise [1.00 1.12 1.01 0.89 1.00]
+    polluted: 2.74 ms 3.06 ms noise [0.99 1.03 1.14 1.22 1.10]
+    alloc: not recorded
+
+### ab-mix4 ( 10 paired rounds )
+Scene.updateMatrixWorld 20000 objects of ten classes with rotation and scale that all move, flag never set, after a garbage collection
+    clean: 5.17 ms 5.38 ms noise [1.05 0.91 1.02 1.00 1.03 1.00 1.09 0.92 1.10 0.93]
+    polluted: 5.03 ms 5.47 ms noise [1.15 1.23 0.98 1.12 1.16 1.13 0.97 1.02 0.94 1.05]
+    alloc: not recorded
+Scene.updateMatrixWorld 20000 objects of ten classes with rotation and scale, nothing moves, flag never set, after a garbage collection
+    clean: 4.45 ms 4.37 ms noise [1.02 0.88 1.05 0.87 1.03 0.95 1.04 0.93 0.96 0.98]
+    polluted: 4.34 ms 4.64 ms noise [1.38 1.23 1.07 1.67 1.05 1.10 1.03 0.99 1.19 1.07]
+    alloc: not recorded
+
+### ab-ctl ( 10 paired rounds )
+Scene.updateMatrixWorld 20000 objects of ten classes with rotation and scale, nothing moves, flag never set
+    clean: 4.63 ms 4.46 ms noise [0.94 0.49 0.94 1.07 0.99 0.82 0.69 1.72 1.39 0.96]
+    polluted: 4.39 ms 4.24 ms noise [0.97 0.50 0.91 1.04 0.95 0.95 0.49 0.37 1.06 1.13]
+    alloc: not recorded
+
+### ab-r19 ( 3 paired rounds )
+Box3.applyMatrix4 rotation, scale and translation
+    clean: 150.0 ns 29.6 ns 5.07x [0.17 0.21 0.16]
+    polluted: 117.9 ns 26.0 ns 4.54x [0.18 0.22 0.22]
+    alloc ( polluted, median ): none none
+Box3.applyMatrix4 scale and translation only
+    clean: 153.2 ns 34.3 ns 4.47x [0.27 0.27 0.11]
+    polluted: 188.8 ns 43.6 ns 4.33x [0.28 0.21 0.17]
+    alloc ( polluted, median ): none none
+Box3.applyMatrix4 perspective matrix (corner path, unchanged)
+    clean: 152.4 ns 133.6 ns 1.14x [0.90 0.95 0.78]
+    polluted: 146.9 ns 149.9 ns 1.02x slower [1.02 1.02 1.02]
+    alloc ( polluted, median ): none none
+Box3.setFromObject 10000 meshes in a tree
+    clean: 2.78 ms 1.45 ms 1.92x [0.51 0.52 0.49]
+    polluted: 3.12 ms 1.50 ms 2.08x [0.54 0.46 0.48]
+    alloc ( polluted, median ): 1.92 MB 266 B
+InstancedMesh.computeBoundingBox 100000 instances
+    clean: 20.8 ms 5.22 ms 3.99x [0.23 0.32 0.27]
+    polluted: 14.7 ms 5.16 ms 2.85x [0.26 0.35 0.35]
+    alloc ( polluted, median ): 1.96 KB 671 B
+toNonIndexed grid 300k triangles, position f32 + normal f32 + uv f32
+    clean: 33.6 ms 32.1 ms noise [1.05 1.07 0.96]
+    polluted: 282.1 ms 26.5 ms 10.6x [0.10 0.09 0.09]
+    alloc ( polluted, median ): 77.83 MB 28.76 MB
+toNonIndexed grid 300k triangles, position i16n + normal f32 + uv f32
+    clean: 34.8 ms 26.8 ms 1.3x [0.77 0.81 0.73]
+    polluted: 263.5 ms 29.1 ms 9.07x [0.09 0.11 0.16]
+    alloc ( polluted, median ): 29.31 MB 23.37 MB
+toNonIndexed grid 300k triangles, position itl + normal f32 + uv f32
+    clean: 45.8 ms 35.8 ms noise [1.32 0.78 0.56]
+    polluted: 291.2 ms 28.6 ms 10.2x [0.10 0.09 0.10]
+    alloc ( polluted, median ): 77.83 MB 28.76 MB
+toNonIndexed grid 300k triangles, position f64 + normal f32 + uv f32
+    clean: 38.5 ms 41.0 ms 1.06x slower [1.22 1.06 1.07]
+    polluted: 281.3 ms 31.7 ms 8.86x [0.12 0.11 0.11]
+    alloc ( polluted, median ): 88.61 MB 39.55 MB
+toNonIndexed 10k triangles, position f32 + normal f32 + uv f32 (small geometry)
+    clean: 838.9 us 1.02 ms 1.21x slower [1.52 1.90 1.10]
+    polluted: 9.39 ms 810.9 us 11.6x [0.06 0.09 0.09]
+    alloc ( polluted, median ): 4.85 MB 971.24 KB
+Scene.updateMatrixWorld 100000 3D objects that do not move, scene flagged
+    clean: 18.7 ms 2.2 ns 8.53e+06x [0.00 0.00 0.00]
+    polluted: 22.0 ms 2.1 ns 1.02e+07x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects that do not move (matrixAutoUpdate false on all), scene flagged
+    clean: 2.50 ms 2.2 ns 1.14e+06x [0.00 0.00 0.00]
+    polluted: 2.75 ms 2.2 ns 1.26e+06x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static + 1000 moving 3D objects, static group flagged
+    clean: 19.8 ms 47.4 us 417x [0.00 0.00 0.00]
+    polluted: 23.0 ms 54.7 us 420x [0.00 0.00 0.00]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 static (matrixAutoUpdate false on all) + 1000 moving 3D objects, static group flagged
+    clean: 2.29 ms 52.4 us 43.6x [0.04 0.02 0.02]
+    polluted: 4.04 ms 53.0 us 76.2x [0.01 0.01 0.02]
+    alloc: not recorded
+Scene.updateMatrixWorld 100000 3D objects, flag never set (cost of the new check)
+    clean: 17.8 ms 18.4 ms noise [1.09 0.95 1.07]
+    polluted: 20.1 ms 19.9 ms noise [0.89 1.01 0.99]
+    alloc: not recorded
+Scene.updateMatrixWorld 2000 3D objects, flag never set (cost of the new check)
+    clean: 288.5 us 295.1 us noise [0.98 1.07 1.03]
+    polluted: 170.1 us 284.4 us 1.67x slower [1.75 1.63 1.68]
+    alloc: not recorded
+Scene.updateMatrixWorld 20000 3D objects that all move, flag never set
+    clean: 2.58 ms 2.18 ms noise [1.10 0.99 0.76]
+    polluted: 2.32 ms 2.15 ms noise [1.23 0.77 0.83]
+    alloc: not recorded
+

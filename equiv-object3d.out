@@ -1,0 +1,4 @@
+{"mode":"default, flag never set","seeds":300,"compared":92192608,"differences":0}
+{"mode":"flagged, contract kept, no partial updates, against the baseline","seeds":300,"compared":73840384,"differences":0}
+{"mode":"flagged, contract kept, partial updates, against a forced update","seeds":300,"compared":72478016,"differences":0}
+{"runs":900,"compared":238511008,"differences":0}

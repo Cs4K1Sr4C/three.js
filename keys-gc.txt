@@ -1,0 +1,7 @@
+OM-DELTA-1|Scene.updateMatrixWorld 100000 3D objects that do not move, scene flagged, after a garbage collection
+OM-DELTA-1|Scene.updateMatrixWorld 100000 3D objects that do not move (matrixAutoUpdate false on all), scene flagged, after a garbage collection
+OM-DELTA-2|Scene.updateMatrixWorld 100000 static + 1000 moving 3D objects, static group flagged, after a garbage collection
+OM-DELTA-2|Scene.updateMatrixWorld 100000 static (matrixAutoUpdate false on all) + 1000 moving 3D objects, static group flagged, after a garbage collection
+OM-DELTA-3|Scene.updateMatrixWorld 100000 3D objects, flag never set (cost of the new check), after a garbage collection
+OM-DELTA-3|Scene.updateMatrixWorld 2000 3D objects, flag never set (cost of the new check), after a garbage collection
+OM-DELTA-3|Scene.updateMatrixWorld 20000 3D objects that all move, flag never set, after a garbage collection

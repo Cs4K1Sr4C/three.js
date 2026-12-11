@@ -1,0 +1,20 @@
+steady-dist.txt
+  base     clean     fresh  n=20  slow  3/20  steady median  4.40 ms  min..max  4.10..10.30
+  cand     clean     fresh  n=20  slow  2/20  steady median  4.55 ms  min..max  4.10.. 8.30
+  base     clean     gc     n=20  slow  3/20  steady median  4.30 ms  min..max  4.00..10.40
+  cand     clean     gc     n=20  slow  0/20  steady median  4.30 ms  min..max  4.00.. 6.10
+  base     polluted  fresh  n=20  slow  2/20  steady median  4.35 ms  min..max  4.10.. 8.40
+  cand     polluted  fresh  n=20  slow 11/20  steady median  7.90 ms  min..max  4.40.. 9.80
+  base     polluted  gc     n=20  slow  0/20  steady median  4.25 ms  min..max  4.10.. 6.30
+  cand     polluted  gc     n=20  slow  2/20  steady median  4.85 ms  min..max  4.40.. 7.40
+steady-abl.txt
+  vnofield polluted  fresh  n=20  slow  3/20  steady median  4.75 ms  min..max  4.20.. 8.90
+  vctor    polluted  fresh  n=20  slow  7/20  steady median  4.65 ms  min..max  4.30.. 9.20
+  vnocheck polluted  fresh  n=20  slow  3/20  steady median  4.65 ms  min..max  4.20.. 8.30
+  bplus1   polluted  fresh  n=20  slow  2/20  steady median  4.30 ms  min..max  4.00.. 8.30
+steady-neutral.txt
+  neutral  polluted  fresh  n=20  slow  0/20  steady median  4.30 ms  min..max  4.10.. 6.00
+  base     polluted  fresh  n=20  slow  2/20  steady median  4.20 ms  min..max  4.00.. 9.40
+steady-copy.txt
+  old      polluted  fresh  n=20  slow  0/20  steady median  4.20 ms  min..max  4.00.. 6.20
+  copy     polluted  fresh  n=20  slow  0/20  steady median  4.30 ms  min..max  4.00.. 4.90

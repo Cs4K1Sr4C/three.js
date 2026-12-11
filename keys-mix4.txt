@@ -1,0 +1,2 @@
+OM-MIX-1|Scene.updateMatrixWorld 20000 objects of ten classes with rotation and scale that all move, flag never set, after a garbage collection
+OM-MIX-2|Scene.updateMatrixWorld 20000 objects of ten classes with rotation and scale, nothing moves, flag never set, after a garbage collection

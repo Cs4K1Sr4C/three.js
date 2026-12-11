@@ -1,0 +1,11 @@
+--- a/src/core/Object3D.js
++++ b/src/core/Object3D.js
+@@ -397,6 +397,8 @@
+ 		 */
+ 		this.pivot = null;
+ 
++
++		this.zzzA = true;
+ 	}
+ 
+ 	/**

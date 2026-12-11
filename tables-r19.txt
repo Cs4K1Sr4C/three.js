@@ -1,0 +1,90 @@
+### TABLE box
+                                                     | clean dev  clean PR         | poll. dev  poll. PR         | alloc dev  alloc PR
+Box3.applyMatrix4(), rotation, scale and translation |  150.0 ns   29.6 ns    5.1x |  117.9 ns   26.0 ns    4.5x |      none      none
+Box3.applyMatrix4(), scale and translation           |  153.2 ns   34.3 ns    4.5x |  188.8 ns   43.6 ns    4.3x |      none      none
+Box3.setFromObject(), 10,000 meshes                  |   2.78 ms   1.45 ms    1.9x |   3.12 ms   1.50 ms    2.1x |   1.92 MB     266 B
+InstancedMesh.computeBoundingBox(), 100k instances   |   20.8 ms   5.22 ms    4.0x |   14.7 ms   5.16 ms    2.9x |   1.96 KB     671 B
+
+### TABLE box control
+                                                  | clean dev  clean PR         | poll. dev  poll. PR         | alloc dev  alloc PR
+Box3.applyMatrix4(), perspective matrix (control) |  152.4 ns  133.6 ns    1.1x |  146.9 ns  149.9 ns    same |      none      none
+
+### TABLE gather
+                                                             | clean dev  clean PR         | poll. dev  poll. PR         | alloc dev  alloc PR
+toNonIndexed(), 300k triangles, Float32 position, normal, uv |   26.9 ms   17.7 ms    1.5x |  271.5 ms   20.7 ms     13x |  77.83 MB  28.76 MB
+toNonIndexed(), position Int16 normalized                    |   33.8 ms   29.1 ms   noise |  259.6 ms   22.1 ms     12x |  29.30 MB  23.37 MB
+toNonIndexed(), position interleaved                         |   36.8 ms   19.6 ms    1.9x |  279.5 ms   22.5 ms     12x |  77.83 MB  28.76 MB
+toNonIndexed(), position Float64                             |   33.8 ms   32.8 ms   noise |  279.1 ms   28.7 ms    9.7x |  88.61 MB  39.55 MB
+toNonIndexed(), position, tangent x4, color Uint8 x4         |   38.7 ms   24.0 ms    1.6x |  366.2 ms   26.2 ms     14x |  63.45 MB  28.76 MB
+toNonIndexed(), 10k triangles (small geometry)               |  675.1 us  585.1 us    1.2x |   9.15 ms  678.1 us     13x |   4.85 MB  971.2 KB
+
+### TABLE scenes
+                                                        | clean dev  clean PR         | poll. dev  poll. PR        
+updateMatrixWorld(), 100k static objects, scene flagged |   18.7 ms    2.2 ns 8.5e+06x |   22.0 ms    2.1 ns 1.0e+07x
+same, matrixAutoUpdate false on all objects             |   2.50 ms    2.2 ns 1.1e+06x |   2.75 ms    2.2 ns 1.3e+06x
+100k static + 1000 moving, static group flagged         |   19.8 ms   47.4 us    417x |   23.0 ms   54.7 us    420x
+same, matrixAutoUpdate false on the static objects      |   2.29 ms   52.4 us     44x |   4.04 ms   53.0 us     76x
+
+### TABLE scene controls
+                                                  | clean dev  clean PR         | poll. dev  poll. PR        
+updateMatrixWorld(), 100k objects, flag never set |   17.8 ms   18.4 ms   noise |   20.1 ms   19.9 ms   noise
+updateMatrixWorld(), 2000 objects, flag never set |  288.5 us  295.1 us   noise |  170.1 us  284.4 us 1.67x slower
+updateMatrixWorld(), 20,000 objects that all move |   2.58 ms   2.18 ms   noise |   2.32 ms   2.15 ms   noise
+
+### TABLE scenes after gc
+                                                                                    | clean dev  clean PR         | poll. dev  poll. PR        
+updateMatrixWorld(), 100k static objects, scene flagged, after a garbage collection |   18.0 ms    2.2 ns 8.3e+06x |   19.9 ms    2.1 ns 9.3e+06x
+same, matrixAutoUpdate false on all objects, after a garbage collection             |   2.66 ms    2.2 ns 1.2e+06x |   2.61 ms    2.2 ns 1.2e+06x
+100k static + 1000 moving, static group flagged, after a garbage collection         |   18.8 ms   49.0 us    383x |   20.7 ms   47.1 us    439x
+same, matrixAutoUpdate false on the static objects, after a garbage collection      |   2.28 ms   47.3 us     48x |   2.59 ms   46.6 us     56x
+updateMatrixWorld(), 100k objects, flag never set, after a garbage collection       |   18.0 ms   17.6 ms   noise |   20.2 ms   19.3 ms   noise
+updateMatrixWorld(), 2000 objects, flag never set, after a garbage collection       |  144.2 us  144.4 us   noise |  169.8 us  173.2 us   noise
+updateMatrixWorld(), 20,000 objects that all move, after a garbage collection       |   1.63 ms   1.66 ms   noise |   2.17 ms   1.83 ms    1.2x
+
+### ROUNDS ( PR / dev per paired round )
+Box3.applyMatrix4(), rotation, scale and translation         clean 0.17 0.21 0.16 | polluted 0.18 0.22 0.22
+Box3.applyMatrix4(), scale and translation                   clean 0.27 0.27 0.11 | polluted 0.28 0.21 0.17
+Box3.setFromObject(), 10,000 meshes                          clean 0.51 0.52 0.49 | polluted 0.54 0.46 0.48
+InstancedMesh.computeBoundingBox(), 100k instances           clean 0.23 0.32 0.27 | polluted 0.26 0.35 0.35
+Box3.applyMatrix4(), perspective matrix (control)            clean 0.90 0.95 0.78 | polluted 1.02 1.02 1.02
+toNonIndexed(), 300k triangles, Float32 position, normal, uv clean 0.66 0.60 0.65 0.61 0.69 | polluted 0.07 0.08 0.07 0.07 0.08
+toNonIndexed(), position Int16 normalized                    clean 0.98 0.84 1.28 0.86 0.81 | polluted 0.10 0.09 0.09 0.08 0.08
+toNonIndexed(), position interleaved                         clean 0.62 0.42 0.54 0.48 0.53 | polluted 0.08 0.08 0.08 0.08 0.09
+toNonIndexed(), position Float64                             clean 0.93 1.00 1.05 0.95 0.82 | polluted 0.11 0.12 0.10 0.10 0.10
+toNonIndexed(), position, tangent x4, color Uint8 x4         clean 0.55 0.55 0.53 0.67 0.66 | polluted 0.08 0.07 0.06 0.07 0.08
+toNonIndexed(), 10k triangles (small geometry)               clean 0.84 0.81 0.91 0.89 0.73 | polluted 0.08 0.07 0.07 0.08 0.08
+updateMatrixWorld(), 100k static objects, scene flagged      clean 0.00 0.00 0.00 | polluted 0.00 0.00 0.00
+same, matrixAutoUpdate false on all objects                  clean 0.00 0.00 0.00 | polluted 0.00 0.00 0.00
+100k static + 1000 moving, static group flagged              clean 0.00 0.00 0.00 | polluted 0.00 0.00 0.00
+same, matrixAutoUpdate false on the static objects           clean 0.04 0.02 0.02 | polluted 0.01 0.01 0.02
+updateMatrixWorld(), 100k objects, flag never set            clean 1.09 0.95 1.07 | polluted 0.89 1.01 0.99
+updateMatrixWorld(), 2000 objects, flag never set            clean 0.98 1.07 1.03 | polluted 1.75 1.63 1.68
+updateMatrixWorld(), 20,000 objects that all move            clean 1.10 0.99 0.76 | polluted 1.23 0.77 0.83
+Scene.updateMatrixWorld 100000 3D objects that do not move,  clean 0.00 0.00 0.00 0.00 0.00 | polluted 0.00 0.00 0.00 0.00 0.00
+Scene.updateMatrixWorld 100000 3D objects that do not move ( clean 0.00 0.00 0.00 0.00 0.00 | polluted 0.00 0.00 0.00 0.00 0.00
+Scene.updateMatrixWorld 100000 static + 1000 moving 3D objec clean 0.00 0.00 0.00 0.00 0.00 | polluted 0.00 0.00 0.00 0.00 0.00
+Scene.updateMatrixWorld 100000 static (matrixAutoUpdate fals clean 0.02 0.02 0.02 0.02 0.02 | polluted 0.02 0.02 0.02 0.02 0.02
+Scene.updateMatrixWorld 100000 3D objects, flag never set (c clean 0.98 0.97 1.05 0.92 1.03 | polluted 0.99 1.03 0.97 0.95 0.89
+Scene.updateMatrixWorld 2000 3D objects, flag never set (cos clean 0.97 1.06 1.09 1.01 0.98 | polluted 0.97 1.09 1.09 0.99 1.04
+Scene.updateMatrixWorld 20000 3D objects that all move, flag clean 1.03 1.02 1.15 0.97 0.94 | polluted 0.83 0.84 0.95 0.93 0.84
+
+### MERMAID time clean
+xychart-beta
+  title "Clean process: time of this PR as a percentage of dev ( lower is better )"
+  x-axis ["applyMatrix4 TRS", "applyMatrix4 S+T", "setFromObject", "Instanced", "f32", "i16n", "interleaved", "f64", "mixed", "small"]
+  y-axis "percent of dev" 0 --> 100
+  bar [19.7, 22.4, 52.2, 25.1, 65.7, 86.0, 53.3, 97.0, 62.0, 86.7]
+
+### MERMAID time polluted
+xychart-beta
+  title "Polluted process: time of this PR as a percentage of dev ( lower is better )"
+  x-axis ["applyMatrix4 TRS", "applyMatrix4 S+T", "setFromObject", "Instanced", "f32", "i16n", "interleaved", "f64", "mixed", "small"]
+  y-axis "percent of dev" 0 --> 50
+  bar [22.0, 23.1, 48.0, 35.0, 7.6, 8.5, 8.1, 10.3, 7.2, 7.4]
+
+### MERMAID bytes
+xychart-beta
+  title "Polluted process: memory allocated per call, this PR as a percentage of dev ( lower is better )"
+  x-axis ["applyMatrix4 TRS", "applyMatrix4 S+T", "setFromObject", "Instanced", "f32", "i16n", "interleaved", "f64", "mixed", "small"]
+  y-axis "percent of dev" 0 --> 110
+  bar [100.0, 100.0, 0.0, 34.2, 37.0, 79.8, 37.0, 44.6, 45.3, 20.0]

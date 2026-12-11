@@ -1,0 +1,6 @@
+OM-GATHER-1|toNonIndexed grid 300k triangles, position f32 + normal f32 + uv f32
+OM-GATHER-1|toNonIndexed grid 300k triangles, position i16n + normal f32 + uv f32
+OM-GATHER-1|toNonIndexed grid 300k triangles, position itl + normal f32 + uv f32
+OM-GATHER-1|toNonIndexed grid 300k triangles, position f64 + normal f32 + uv f32
+OM-GATHER-1|toNonIndexed grid 300k triangles, position f32 + tangent f32 x4 + color u8 x4 (items of 3, 4 and 1 words)
+OM-GATHER-1|toNonIndexed 10k triangles, position f32 + normal f32 + uv f32 (small geometry)

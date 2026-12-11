@@ -1,0 +1,11 @@
+--- a/src/core/Object3D.js
++++ b/src/core/Object3D.js
+@@ -1354,6 +1354,8 @@
+ 	 */
+ 	toJSON( meta ) {
+ 
++		if ( meta === 1234567 ) meta = null; // never executed: shifts the bytecode only
++
+ 		// meta is a string when called from JSON.stringify
+ 		const isRootObject = ( meta === undefined || typeof meta === 'string' );
+ 

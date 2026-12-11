@@ -1,0 +1,4 @@
+OM-UWM-1|Object3D.getWorldPosition of the leaf of a chain of 20, nothing has changed
+OM-UWM-2|Object3D.getWorldPosition of the leaf of a chain of 20, the root is marked before every call (20 world matrices are recomputed)
+OM-BOX-2|Box3.setFromObject 10000 meshes in a tree
+OM-BOX-3|InstancedMesh.computeBoundingBox 100000 instances

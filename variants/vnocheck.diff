@@ -1,0 +1,13 @@
+--- a/src/core/Object3D.js
++++ b/src/core/Object3D.js
+@@ -1292,10 +1292,6 @@
+ 
+ 		}
+ 
+-		// a branch that is left alone is only visited when its world matrix has changed
+-
+-		if ( ! force && this.matrixChildrenAutoUpdate === false ) return;
+-
+ 		// make sure descendants are updated if required
+ 
+ 		const children = this.children;

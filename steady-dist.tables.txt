@@ -1,0 +1,9 @@
+mode      state  side  n   slow(>6.5ms)   steady median   steady min..max     first 15 calls median
+clean     fresh  base  20   3/20           4.40 ms        4.10..10.30         123.8 ms
+clean     fresh  cand  20   2/20           4.55 ms        4.10.. 8.30         133.4 ms
+clean     gc     base  20   3/20           4.30 ms        4.00..10.40          95.5 ms
+clean     gc     cand  20   0/20           4.30 ms        4.00.. 6.10          97.5 ms
+polluted  fresh  base  20   2/20           4.35 ms        4.10.. 8.40         105.4 ms
+polluted  fresh  cand  20  11/20           7.90 ms        4.40.. 9.80         145.8 ms
+polluted  gc     base  20   0/20           4.25 ms        4.10.. 6.30          80.2 ms
+polluted  gc     cand  20   2/20           4.85 ms        4.40.. 7.40         106.4 ms

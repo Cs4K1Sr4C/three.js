@@ -1,0 +1,4 @@
+OM-DELTA-4|Scene.updateMatrixWorld 100000 frozen 3D objects (matrixAutoUpdate false on all), flag never set
+OM-DELTA-4|Scene.updateMatrixWorld 100000 frozen 3D objects (matrixAutoUpdate false on all), flag never set, after a garbage collection
+OM-DELTA-4|Scene.updateMatrixWorld 100000 frozen (matrixAutoUpdate false on all) + 1000 moving 3D objects, flag never set
+OM-DELTA-4|Scene.updateMatrixWorld 100000 frozen (matrixAutoUpdate false on all) + 1000 moving 3D objects, flag never set, after a garbage collection
