@@ -408,6 +408,55 @@ export default QUnit.module( 'Extras', () => {
 
 			} );
 
+			QUnit.test( 'fewer than two points', ( assert ) => {
+
+				// the first and the last point are extrapolated from their neighbors, an open curve with
+				// no point or with one point threw an error
+				for ( const closed of [ false, true ] ) {
+
+					for ( const curveType of [ 'centripetal', 'chordal', 'catmullrom' ] ) {
+
+						const label = ( closed ? 'closed ' : 'open ' ) + curveType + ': ';
+
+						const empty = new CatmullRomCurve3( [], closed, curveType );
+						const single = new CatmullRomCurve3( [ new Vector3( 1, 2, 3 ) ], closed, curveType );
+
+						let error = null;
+						let emptyPoints, singlePoints, emptyLength, singleLength;
+
+						try {
+
+							emptyPoints = empty.getPoints( 4 );
+							singlePoints = single.getPoints( 4 );
+							emptyLength = empty.getLength();
+							singleLength = single.getLength();
+
+						} catch ( e ) {
+
+							error = e;
+
+						}
+
+						assert.strictEqual( error, null, label + 'getPoints() and getLength() do not throw.' );
+
+						if ( error === null ) {
+
+							assert.strictEqual( emptyPoints.length, 5, label + 'The curve without a point has the requested number of points.' );
+							assert.deepEqual( emptyPoints[ 2 ], new Vector3( 0, 0, 0 ), label + 'The points of a curve without a point are at the origin.' );
+							assert.strictEqual( emptyLength, 0, label + 'The length of a curve without a point is 0.' );
+
+							assert.strictEqual( singlePoints.length, 5, label + 'The curve with one point has the requested number of points.' );
+							assert.deepEqual( singlePoints[ 2 ], new Vector3( 1, 2, 3 ), label + 'The points of a curve with one point are at that point.' );
+							assert.strictEqual( singleLength, 0, label + 'The length of a curve with one point is 0.' );
+
+						}
+
+					}
+
+				}
+
+			} );
+
 		} );
 
 	} );
