@@ -491,20 +491,20 @@ class Volume {
 		let min = Infinity;
 		let max = - Infinity;
 
+		const data = this.data;
+
 		// buffer the length
-		const datasize = this.data.length;
+		const datasize = data.length;
 
 		let i = 0;
 
 		for ( i = 0; i < datasize; i ++ ) {
 
-			if ( ! isNaN( this.data[ i ] ) ) {
+			// a NaN is neither smaller than the minimum nor larger than the maximum
+			const value = data[ i ];
 
-				const value = this.data[ i ];
-				min = Math.min( min, value );
-				max = Math.max( max, value );
-
-			}
+			if ( value < min ) min = value;
+			if ( value > max ) max = value;
 
 		}
 
