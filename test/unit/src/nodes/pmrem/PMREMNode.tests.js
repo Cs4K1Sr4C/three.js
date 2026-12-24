@@ -29,7 +29,7 @@ export default QUnit.module( 'Nodes', () => {
 
 					node.updateBefore( { renderer } );
 
-					const pmremTarget = node._pmrem.renderTarget;
+					const pmremTarget = node._texture.value.renderTarget;
 
 					let disposed = 0;
 					pmremTarget.addEventListener( 'dispose', () => disposed ++ );
@@ -42,7 +42,7 @@ export default QUnit.module( 'Nodes', () => {
 
 					node.updateBefore( { renderer } );
 
-					assert.notStrictEqual( node._pmrem.renderTarget, pmremTarget, 'A new PMREM is created for the source when it is used again.' );
+					assert.notStrictEqual( node._texture.value.renderTarget, pmremTarget, 'A new PMREM is created for the source when it is used again.' );
 
 					renderTarget.dispose();
 					node.dispose();
