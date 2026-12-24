@@ -75,6 +75,68 @@ function generateFaceNormals( faces ) {
 }
 
 const _ray = new Ray();
+
+// A table of the integer triples ( x, y, z ) with open addressing, for at most maxCount triples. The triples are numbered in the
+// order that they are added.
+class TripleTable {
+
+	constructor( maxCount ) {
+
+		let size = 1;
+		while ( size < maxCount * 2 ) size *= 2;
+
+		this.count = 0;
+		this.mask = size - 1;
+		this.keys = new Int32Array( maxCount * 3 );
+		this.slots = new Int32Array( size ); // the number of the triple plus 1, 0 when the slot is empty
+
+	}
+
+	// Returns the number of the triple. When it is not in the table it is added if add is true, otherwise - 1 is returned.
+	get( x, y, z, add ) {
+
+		const keys = this.keys;
+		const slots = this.slots;
+		const mask = this.mask;
+
+		let h = Math.imul( x, - 1640531535 ) ^ Math.imul( y, - 2048144789 ) ^ Math.imul( z, - 1028477387 );
+		h ^= h >>> 15;
+		h = Math.imul( h, 739982445 );
+		h ^= h >>> 13;
+
+		let slot = h & mask;
+
+		while ( slots[ slot ] !== 0 ) {
+
+			const index = slots[ slot ] - 1;
+			const k = index * 3;
+
+			if ( keys[ k ] === x && keys[ k + 1 ] === y && keys[ k + 2 ] === z ) return index;
+
+			slot = ( slot + 1 ) & mask;
+
+		}
+
+		if ( add === false ) return - 1;
+
+		const index = this.count ++;
+
+		keys[ index * 3 ] = x;
+		keys[ index * 3 + 1 ] = y;
+		keys[ index * 3 + 2 ] = z;
+		slots[ slot ] = index + 1;
+
+		return index;
+
+	}
+
+}
+
+// the states of the entries of the table of the edges
+const EDGE_DELETED = 0;
+const EDGE_HALF = 1;
+const EDGE_HARD = 2;
+
 function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 
 	// NOTE: 1e2 is pretty coarse but was chosen to quantize the resulting value because
@@ -87,19 +149,32 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 	// value for the sake of hashing. See "AT-ST mini" dishes. See mrdoob/three#23169.
 
 	const hashMultiplier = ( 1 + 1e-10 ) * 1e2;
-	function hashVertex( v ) {
+
+	// The vertices that are equal after the quantization have the same number and an edge is the pair of the
+	// numbers of its two vertices, so that no string is made for a vertex or an edge. A face has 3 or 4 vertices:
+	// the vertex k of the face i has the number vertexNumbers[ i * 4 + k ], and i * 4 + k is also the number of the
+	// half edge of the face that starts at this vertex.
+
+	const faceCount = faces.length;
+	const lineCount = lineSegments.length;
+	const maxEdgeCount = faceCount * 4 + lineCount * 2;
+
+	const vertexTable = new TripleTable( faceCount * 4 + lineCount * 6 );
+	const edgeTable = new TripleTable( maxEdgeCount );
+	const rayTable = new TripleTable( checkSubSegments ? lineCount * 2 : 0 );
+
+	const vertexNumbers = new Int32Array( faceCount * 4 );
+	const edgeStates = new Uint8Array( maxEdgeCount );
+	const edgeHalfEdges = new Int32Array( maxEdgeCount ); // the half edge that was last added for the edge
+
+	// the number of a vertex, - 1 when add is false and the vertex is not in the table
+	function hashVertex( v, add = true ) {
 
 		const x = ~ ~ ( v.x * hashMultiplier );
 		const y = ~ ~ ( v.y * hashMultiplier );
 		const z = ~ ~ ( v.z * hashMultiplier );
 
-		return `${ x },${ y },${ z }`;
-
-	}
-
-	function hashEdge( v0, v1 ) {
-
-		return `${ hashVertex( v0 ) }_${ hashVertex( v1 ) }`;
+		return vertexTable.get( x, y, z, add );
 
 	}
 
@@ -116,26 +191,27 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 
 	}
 
-	function hashRay( ray ) {
+	// the number of the ray, - 1 when add is false and the ray is not in the table
+	function hashRay( ray, add = true ) {
 
-		return hashEdge( ray.origin, ray.direction );
+		return rayTable.get( hashVertex( ray.origin, add ), hashVertex( ray.direction, add ), 0, add );
 
 	}
 
-	const hardEdges = new Set();
 	const hardEdgeRays = new Map();
-	const halfEdgeList = new Map();
 	const normals = [];
 
-	// Save the list of hard edges by hash
-	for ( let i = 0, l = lineSegments.length; i < l; i ++ ) {
+	// Save the hard edges
+	for ( let i = 0; i < lineCount; i ++ ) {
 
 		const ls = lineSegments[ i ];
 		const vertices = ls.vertices;
 		const v0 = vertices[ 0 ];
 		const v1 = vertices[ 1 ];
-		hardEdges.add( hashEdge( v0, v1 ) );
-		hardEdges.add( hashEdge( v1, v0 ) );
+		const id0 = hashVertex( v0 );
+		const id1 = hashVertex( v1 );
+		edgeStates[ edgeTable.get( id0, id1, 0, true ) ] = EDGE_HARD;
+		edgeStates[ edgeTable.get( id1, id0, 0, true ) ] = EDGE_HARD;
 
 		// only generate the hard edge ray map if we're checking subsegments because it's more expensive to check
 		// and requires more memory.
@@ -177,21 +253,31 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 	}
 
 	// track the half edges associated with each triangle
-	for ( let i = 0, l = faces.length; i < l; i ++ ) {
+	for ( let i = 0; i < faceCount; i ++ ) {
 
 		const tri = faces[ i ];
 		const vertices = tri.vertices;
 		const vertCount = vertices.length;
+		const base = i * 4;
+
+		for ( let i2 = 0; i2 < vertCount; i2 ++ ) {
+
+			vertexNumbers[ base + i2 ] = hashVertex( vertices[ i2 ] );
+
+		}
+
 		for ( let i2 = 0; i2 < vertCount; i2 ++ ) {
 
 			const index = i2;
 			const next = ( i2 + 1 ) % vertCount;
 			const v0 = vertices[ index ];
 			const v1 = vertices[ next ];
-			const hash = hashEdge( v0, v1 );
+			const id0 = vertexNumbers[ base + index ];
+			const id1 = vertexNumbers[ base + next ];
 
 			// don't add the triangle if the edge is supposed to be hard
-			if ( hardEdges.has( hash ) ) {
+			const edge = edgeTable.get( id0, id1, 0, false );
+			if ( edge !== - 1 && edgeStates[ edge ] === EDGE_HARD ) {
 
 				continue;
 
@@ -202,7 +288,7 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 
 				toNormalizedRay( v0, v1, _ray );
 
-				const rayHash = hashRay( _ray );
+				const rayHash = hashRay( _ray, false );
 				if ( hardEdgeRays.has( rayHash ) ) {
 
 					const info = hardEdgeRays.get( rayHash );
@@ -239,26 +325,28 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 
 			}
 
-			const info = {
-				index: index,
-				tri: tri
-			};
-			halfEdgeList.set( hash, info );
+			const halfEdge = edgeTable.get( id0, id1, 0, true );
+			edgeStates[ halfEdge ] = EDGE_HALF;
+			edgeHalfEdges[ halfEdge ] = base + index;
 
 		}
 
 	}
 
 	// Iterate until we've tried to connect all faces to share normals
-	// Map iterators skip entries deleted during iteration, so each face is visited once
-	for ( const halfEdge of halfEdgeList.values() ) {
+	// The edges are visited in the order in which they were added, the deleted ones are skipped
+	for ( let first = 0; first < edgeTable.count; first ++ ) {
+
+		if ( edgeStates[ first ] !== EDGE_HALF ) continue;
 
 		// Exhaustively find all connected faces
-		const queue = [ halfEdge ];
+		const queue = [ edgeHalfEdges[ first ] ];
 		while ( queue.length > 0 ) {
 
 			// initialize all vertex normals in this triangle
-			const tri = queue.pop().tri;
+			const triIndex = queue.pop() >> 2;
+			const tri = faces[ triIndex ];
+			const base = triIndex * 4;
 			const vertices = tri.vertices;
 			const vertNormals = tri.normals;
 			const faceNormal = tri.faceNormal;
@@ -269,19 +357,23 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 
 				const index = i2;
 				const next = ( i2 + 1 ) % vertCount;
-				const v0 = vertices[ index ];
-				const v1 = vertices[ next ];
+				const id0 = vertexNumbers[ base + index ];
+				const id1 = vertexNumbers[ base + next ];
 
 				// delete this triangle from the list so it won't be found again
-				const hash = hashEdge( v0, v1 );
-				halfEdgeList.delete( hash );
+				const edge = edgeTable.get( id0, id1, 0, false );
+				if ( edge !== - 1 ) {
 
-				const reverseHash = hashEdge( v1, v0 );
-				const otherInfo = halfEdgeList.get( reverseHash );
-				if ( otherInfo ) {
+					edgeStates[ edge ] = EDGE_DELETED;
 
-					const otherTri = otherInfo.tri;
-					const otherIndex = otherInfo.index;
+				}
+
+				const reverseEdge = edgeTable.get( id1, id0, 0, false );
+				if ( reverseEdge !== - 1 && edgeStates[ reverseEdge ] === EDGE_HALF ) {
+
+					const otherHalfEdge = edgeHalfEdges[ reverseEdge ];
+					const otherTri = faces[ otherHalfEdge >> 2 ];
+					const otherIndex = otherHalfEdge & 3;
 					const otherNormals = otherTri.normals;
 					const otherVertCount = otherNormals.length;
 					const otherFaceNormal = otherTri.faceNormal;
@@ -296,14 +388,10 @@ function smoothNormals( faces, lineSegments, checkSubSegments = false ) {
 					}
 
 					// if this triangle has already been traversed then it won't be in
-					// the halfEdgeList. If it has not then add it to the queue and delete
+					// the list of the edges. If it has not then add it to the queue and delete
 					// it so it won't be found again.
-					if ( halfEdgeList.has( reverseHash ) ) {
-
-						queue.push( otherInfo );
-						halfEdgeList.delete( reverseHash );
-
-					}
+					queue.push( otherHalfEdge );
+					edgeStates[ reverseEdge ] = EDGE_DELETED;
 
 					// share the first normal
 					const otherNext = ( otherIndex + 1 ) % otherVertCount;
