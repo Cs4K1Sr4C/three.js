@@ -20,6 +20,7 @@ import './addons/loaders/GLTFLoader.tests.js';
 import './addons/loaders/HDRLoader.tests.js';
 import './addons/loaders/KSPLATLoader.tests.js';
 import './addons/loaders/GaussianSplatPLYLoader.tests.js';
+import './addons/loaders/LDrawLoader.tests.js';
 import './addons/loaders/MaterialXLoader.tests.js';
 import './addons/loaders/SPLATLoader.tests.js';
 import './addons/loaders/SPZLoader.tests.js';
