@@ -59,6 +59,32 @@ function getFloatValues( attribute, itemSize ) {
 
 }
 
+// The squared distance of the farthest point of a tightly packed Float32Array from a center, in a function
+// of its own: it only ever sees this kind of array, so its optimized code stays fast when the application
+// uses many kinds.
+
+function getMaxRadiusSq( array, count, center ) {
+
+	const cx = center.x, cy = center.y, cz = center.z;
+
+	let maxRadiusSq = 0;
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		const j = i * 3;
+
+		const dx = cx - array[ j ];
+		const dy = cy - array[ j + 1 ];
+		const dz = cz - array[ j + 2 ];
+
+		maxRadiusSq = Math.max( maxRadiusSq, dx * dx + dy * dy + dz * dz );
+
+	}
+
+	return maxRadiusSq;
+
+}
+
 function addToValues( values, index, vector ) {
 
 	values[ index ] += vector.x;
@@ -996,18 +1022,26 @@ class BufferGeometry extends EventDispatcher {
 
 				// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
 
-				const stride = interleaved ? position.data.stride : 3;
-				const offset = interleaved ? position.offset : 0;
+				if ( interleaved === false ) {
 
-				for ( let i = 0, il = position.count; i < il; i ++ ) {
+					maxRadiusSq = getMaxRadiusSq( array, position.count, center );
 
-					const j = i * stride + offset;
+				} else {
 
-					_vector.x = array[ j ];
-					_vector.y = array[ j + 1 ];
-					_vector.z = array[ j + 2 ];
+					const stride = position.data.stride;
+					const offset = position.offset;
 
-					maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector ) );
+					for ( let i = 0, il = position.count; i < il; i ++ ) {
+
+						const j = i * stride + offset;
+
+						_vector.x = array[ j ];
+						_vector.y = array[ j + 1 ];
+						_vector.z = array[ j + 2 ];
+
+						maxRadiusSq = Math.max( maxRadiusSq, center.distanceToSquared( _vector ) );
+
+					}
 
 				}
 
