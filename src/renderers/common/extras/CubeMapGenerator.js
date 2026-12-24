@@ -88,6 +88,10 @@ class CubeMapGenerator {
 
 		this.render( renderTarget, 0, material );
 
+		// the generator lives as long as its renderer, it must not keep the last texture it converted alive
+
+		_uniformsMap.get( material ).envMap.value = null;
+
 		return renderTarget;
 
 	}
