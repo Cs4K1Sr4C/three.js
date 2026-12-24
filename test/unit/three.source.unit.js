@@ -94,6 +94,7 @@ import './src/geometries/CircleGeometry.tests.js';
 import './src/geometries/ConeGeometry.tests.js';
 import './src/geometries/CylinderGeometry.tests.js';
 import './src/geometries/DodecahedronGeometry.tests.js';
+import './src/geometries/EdgeTable.tests.js';
 import './src/geometries/EdgesGeometry.tests.js';
 import './src/geometries/ExtrudeGeometry.tests.js';
 import './src/geometries/IcosahedronGeometry.tests.js';
