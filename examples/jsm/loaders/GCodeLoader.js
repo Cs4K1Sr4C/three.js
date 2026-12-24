@@ -8,6 +8,208 @@ import {
 	Loader
 } from 'three';
 
+const _powersOfTen = [ 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15 ];
+
+let _cursor = 0; // the end of the last number that was read
+
+// Reads a plain decimal number ( sign, digits, point, digits ) of at most 15 digits like parseFloat() does and sets
+// _cursor behind it, or returns NaN if the token is anything else or does not end with a space, a tab, a comment or
+// the end of the line. The value is exact: a mantissa of at most 15 digits and a power of ten up to 1e15 are both
+// exact doubles, so a single division gives the correctly rounded value that parseFloat() returns.
+
+function readNumber( text, p, end ) {
+
+	let c = text.charCodeAt( p );
+
+	const negative = ( c === 45 ); // -
+
+	if ( negative === true ) c = text.charCodeAt( ++ p );
+
+	let mantissa = 0;
+	let digits = 0;
+	let decimals = 0;
+
+	while ( c >= 48 && c <= 57 ) { // 0-9
+
+		mantissa = mantissa * 10 + ( c - 48 );
+		digits ++;
+		c = text.charCodeAt( ++ p );
+
+	}
+
+	if ( c === 46 ) { // .
+
+		c = text.charCodeAt( ++ p );
+
+		while ( c >= 48 && c <= 57 ) {
+
+			mantissa = mantissa * 10 + ( c - 48 );
+			digits ++;
+			decimals ++;
+			c = text.charCodeAt( ++ p );
+
+		}
+
+	}
+
+	if ( digits === 0 || digits > 15 || ( p < end && c !== 32 && c !== 9 && c !== 59 ) ) return NaN; // space, tab, ;
+
+	_cursor = p;
+
+	const result = decimals === 0 ? mantissa : mantissa / _powersOfTen[ decimals ];
+
+	return negative === true ? - result : result;
+
+}
+
+// Whether the ; at position p starts a comment that the parser removes: it needs a character behind it and ends
+// at a CR or a line separator, whatever follows is read as a command again, which is left to the general parser.
+
+function isComment( text, p, end ) {
+
+	if ( p + 1 >= end ) return false;
+
+	for ( let i = p + 1; i < end; i ++ ) {
+
+		const c = text.charCodeAt( i );
+
+		if ( c === 13 || c === 0x2028 || c === 0x2029 ) return false;
+
+	}
+
+	return true;
+
+}
+
+// Reads the line from start to end if it is regular: a command, then arguments like X12.5 that are separated by
+// spaces or tabs, and a comment. Returns the command in upper case ( or an empty string if it is not one that is
+// handled ) and sets the arguments x, y, z, e and f of G0, G1 and G92, or returns null if anything is unusual, in which
+// case the arguments are undefined to the caller.
+
+function scanLine( args, text, start, end ) {
+
+	if ( end > start && text.charCodeAt( end - 1 ) === 13 ) end --; // CR LF
+
+	let p = start;
+	let c = text.charCodeAt( p );
+
+	while ( c === 32 || c === 9 ) c = text.charCodeAt( ++ p );
+
+	if ( p >= end ) return '';
+
+	if ( c === 59 ) return isComment( text, p, end ) === true ? '' : null; // ;
+
+	// the command
+
+	const first = p;
+
+	while ( c > 32 && c < 127 && c !== 59 ) c = text.charCodeAt( ++ p );
+
+	if ( p < end ) {
+
+		if ( c === 59 ) {
+
+			if ( isComment( text, p, end ) === false ) return null;
+
+		} else if ( c !== 32 && c !== 9 ) {
+
+			return null;
+
+		}
+
+	}
+
+	const length = p - first;
+	const letter = text.charCodeAt( first ) | 32;
+
+	let cmd = '';
+
+	if ( letter === 103 ) { // g
+
+		const c1 = text.charCodeAt( first + 1 );
+
+		if ( length === 2 ) {
+
+			if ( c1 === 48 ) cmd = 'G0';
+			else if ( c1 === 49 ) cmd = 'G1';
+			else if ( c1 === 50 ) cmd = 'G2';
+			else if ( c1 === 51 ) cmd = 'G3';
+
+		} else if ( length === 3 && c1 === 57 ) {
+
+			const c2 = text.charCodeAt( first + 2 );
+
+			if ( c2 === 48 ) cmd = 'G90';
+			else if ( c2 === 49 ) cmd = 'G91';
+			else if ( c2 === 50 ) cmd = 'G92';
+
+		}
+
+	} else if ( letter === 109 ) { // m
+
+		if ( length === 3 && text.charCodeAt( first + 1 ) === 56 ) {
+
+			const c2 = text.charCodeAt( first + 2 );
+
+			if ( c2 === 50 ) cmd = 'M82';
+			else if ( c2 === 51 ) cmd = 'M83';
+
+		}
+
+	}
+
+	if ( cmd !== 'G0' && cmd !== 'G1' && cmd !== 'G92' ) return cmd; // the arguments of the other commands are not used
+
+	// the arguments
+
+	while ( true ) {
+
+		while ( c === 32 || c === 9 ) c = text.charCodeAt( ++ p );
+
+		if ( p >= end ) break;
+
+		if ( c === 59 ) {
+
+			if ( isComment( text, p, end ) === true ) break;
+
+			return null;
+
+		}
+
+		const key = c | 32;
+
+		if ( key === 120 || key === 121 || key === 122 || key === 101 || key === 102 ) { // x y z e f
+
+			const value = readNumber( text, p + 1, end );
+
+			if ( value !== value ) return null;
+
+			p = _cursor;
+
+			if ( key === 120 ) args.x = value;
+			else if ( key === 121 ) args.y = value;
+			else if ( key === 122 ) args.z = value;
+			else if ( key === 101 ) args.e = value;
+			else args.f = value;
+
+		} else {
+
+			// the other arguments are not used
+
+			while ( c > 32 && c < 127 && c !== 59 ) c = text.charCodeAt( ++ p );
+
+			if ( p < end && c !== 32 && c !== 9 && c !== 59 ) return null;
+
+		}
+
+		c = text.charCodeAt( p );
+
+	}
+
+	return cmd;
+
+}
+
 /**
  * A loader for the GCode format.
  *
@@ -96,7 +298,8 @@ class GCodeLoader extends Loader {
 	 */
 	parse( data ) {
 
-		let state = { x: 0, y: 0, z: 0, e: 0, f: 0, extruding: false, relative: false, extrusionOverride: false, extrusionRelative: false };
+		const state = { x: 0, y: 0, z: 0, e: 0, f: 0, relative: false, extrusionOverride: false, extrusionRelative: false };
+		const args = { x: undefined, y: undefined, z: undefined, e: undefined, f: undefined };
 		const layers = [];
 
 		let currentLayer = undefined;
@@ -107,31 +310,29 @@ class GCodeLoader extends Loader {
 		const extrudingMaterial = new LineBasicMaterial( { color: 0x00FF00 } );
 		extrudingMaterial.name = 'extruded';
 
-		function newLayer( line ) {
+		function newLayer( z ) {
 
-			currentLayer = { vertex: [], pathVertex: [], z: line.z };
+			currentLayer = { vertex: [], pathVertex: [], z: z };
 			layers.push( currentLayer );
 
 		}
 
 		//Create lie segment between p1 and p2
-		function addSegment( p1, p2 ) {
+		function addSegment( x1, y1, z1, x2, y2, z2, extruding ) {
 
 			if ( currentLayer === undefined ) {
 
-				newLayer( p1 );
+				newLayer( z1 );
 
 			}
 
-			if ( state.extruding ) {
+			if ( extruding ) {
 
-				currentLayer.vertex.push( p1.x, p1.y, p1.z );
-				currentLayer.vertex.push( p2.x, p2.y, p2.z );
+				currentLayer.vertex.push( x1, y1, z1, x2, y2, z2 );
 
 			} else {
 
-				currentLayer.pathVertex.push( p1.x, p1.y, p1.z );
-				currentLayer.pathVertex.push( p2.x, p2.y, p2.z );
+				currentLayer.pathVertex.push( x1, y1, z1, x2, y2, z2 );
 
 			}
 
@@ -151,54 +352,81 @@ class GCodeLoader extends Loader {
 
 		}
 
-		const lines = data.replace( /;.+/g, '' ).split( '\n' );
+		for ( let lineStart = 0, lineEnd = 0, l = data.length; lineStart <= l; lineStart = lineEnd + 1 ) {
 
-		for ( let i = 0; i < lines.length; i ++ ) {
+			lineEnd = data.indexOf( '\n', lineStart );
 
-			const tokens = lines[ i ].trim().split( /\s+/ );
-			const cmd = tokens[ 0 ].toUpperCase();
+			if ( lineEnd === - 1 ) lineEnd = l;
 
-			//Arguments
-			const args = {};
-			tokens.splice( 1 ).forEach( function ( token ) {
+			// the regular lines are read directly from the text, the others by the general parser below
 
-				if ( token[ 0 ] !== undefined ) {
+			let cmd = scanLine( args, data, lineStart, lineEnd );
 
-					const key = token[ 0 ].toLowerCase();
-					const value = parseFloat( token.substring( 1 ) );
-					args[ key ] = value;
+			if ( cmd === null ) {
 
-				}
+				args.x = args.y = args.z = args.e = args.f = undefined;
 
-			} );
+				const tokens = data.substring( lineStart, lineEnd ).replace( /;.+/g, '' ).trim().split( /\s+/ );
+				cmd = tokens[ 0 ].toUpperCase();
 
-			//Process commands
-			//G0/G1 – Linear Movement
-			if ( cmd === 'G0' || cmd === 'G1' ) {
+				//Arguments ( only G0, G1 and G92 use them )
+				if ( cmd === 'G0' || cmd === 'G1' || cmd === 'G92' ) {
 
-				const line = Object.assign( {}, state ); // clone state
+					for ( let i = 1; i < tokens.length; i ++ ) {
 
-				if ( args.x !== undefined ) line.x = absolute( state.x, args.x );
-				if ( args.y !== undefined ) line.y = absolute( state.y, args.y );
-				if ( args.z !== undefined ) line.z = absolute( state.z, args.z );
-				if ( args.e !== undefined ) line.e = absoluteExtrusion( state.e, args.e );
-				if ( args.f !== undefined ) line.f = absolute( state.f, args.f );
+						const token = tokens[ i ];
 
-				//Layer change detection is or made by watching Z, it's made by watching when we extrude at a new Z position
-				if ( line.e > state.e ) {
+						if ( token[ 0 ] !== undefined ) {
 
-					state.extruding = true;
+							const key = token[ 0 ].toLowerCase();
+							const value = parseFloat( token.substring( 1 ) );
 
-					if ( currentLayer == undefined || line.z != currentLayer.z ) {
+							if ( key === 'x' ) args.x = value;
+							else if ( key === 'y' ) args.y = value;
+							else if ( key === 'z' ) args.z = value;
+							else if ( key === 'e' ) args.e = value;
+							else if ( key === 'f' ) args.f = value;
 
-						newLayer( line );
+						}
 
 					}
 
 				}
 
-				addSegment( state, line );
-				state = line;
+			}
+
+			//Process commands
+			//G0/G1 – Linear Movement
+			if ( cmd === 'G0' || cmd === 'G1' ) {
+
+				const x = args.x !== undefined ? absolute( state.x, args.x ) : state.x;
+				const y = args.y !== undefined ? absolute( state.y, args.y ) : state.y;
+				const z = args.z !== undefined ? absolute( state.z, args.z ) : state.z;
+				const e = args.e !== undefined ? absoluteExtrusion( state.e, args.e ) : state.e;
+				const f = args.f !== undefined ? absolute( state.f, args.f ) : state.f;
+
+				args.x = args.y = args.z = args.e = args.f = undefined;
+
+				//Layer change detection is or made by watching Z, it's made by watching when we extrude at a new Z position
+				const extruding = e > state.e;
+
+				if ( extruding ) {
+
+					if ( currentLayer == undefined || z != currentLayer.z ) {
+
+						newLayer( z );
+
+					}
+
+				}
+
+				addSegment( state.x, state.y, state.z, x, y, z, extruding );
+
+				state.x = x;
+				state.y = y;
+				state.z = z;
+				state.e = e;
+				state.f = f;
 
 			} else if ( cmd === 'G2' || cmd === 'G3' ) {
 
@@ -241,6 +469,8 @@ class GCodeLoader extends Loader {
 				line.y = args.y !== undefined ? args.y : line.y;
 				line.z = args.z !== undefined ? args.z : line.z;
 				line.e = args.e !== undefined ? args.e : line.e;
+
+				args.x = args.y = args.z = args.e = args.f = undefined;
 
 			} else {
 
