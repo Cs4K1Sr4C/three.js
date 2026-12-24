@@ -15,6 +15,7 @@ import './addons/misc/GPUComputationRenderer.tests.js';
 import './addons/curves/NURBSCurve.tests.js';
 import './addons/objects/StaticGroup.tests.js';
 import './addons/objects/BVHMesh.tests.js';
+import './addons/loaders/EXRLoader.tests.js';
 import './addons/loaders/FBXLoader.tests.js';
 import './addons/loaders/GLTFLoader.tests.js';
 import './addons/loaders/HDRLoader.tests.js';
