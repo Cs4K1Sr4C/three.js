@@ -175,15 +175,24 @@ class EXRLoader extends DataTextureLoader {
 		let b44LogTable = null; // lazily initialized for pLinear B44 channels
 		let dwaToLinearTable = null; // lazily initialized for DWA lossy DCT channels
 
+		let pizBitmap = null; // the bitmap and the lut are shared by all PIZ blocks of the file
+		let pizLut = null;
+
 		function reverseLutFromBitmap( bitmap, lut ) {
 
 			let k = 0;
 
-			for ( let i = 0; i < USHORT_RANGE; ++ i ) {
+			lut[ k ++ ] = 0; // the value 0 is always in the lut
 
-				if ( ( i == 0 ) || ( bitmap[ i >> 3 ] & ( 1 << ( i & 7 ) ) ) ) {
+			for ( let b = 0; b < BITMAP_SIZE; ++ b ) {
 
-					lut[ k ++ ] = i;
+				const bits = bitmap[ b ];
+
+				if ( bits === 0 ) continue;
+
+				for ( let bit = ( b === 0 ) ? 1 : 0; bit < 8; ++ bit ) {
+
+					if ( bits & ( 1 << bit ) ) lut[ k ++ ] = ( b << 3 ) | bit;
 
 				}
 
@@ -191,65 +200,40 @@ class EXRLoader extends DataTextureLoader {
 
 			const n = k - 1;
 
-			while ( k < USHORT_RANGE ) lut[ k ++ ] = 0;
+			lut.fill( 0, k );
 
 			return n;
 
 		}
 
-		function hufClearDecTable( hdec ) {
+		// The tables of the Huffman decoding are typed arrays, which are made when the first PIZ block is read and are shared by
+		// all blocks of the file. A block is decoded in one loop that reads the bits and writes the values.
 
-			for ( let i = 0; i < HUF_DECSIZE; i ++ ) {
+		let hufEnc = null; // by symbol: ( code << 6 ) | length
+		let hufDec = null; // by the first HUF_DECBITS bits: ( symbol << 5 ) | length of a code of up to HUF_DECBITS bits, ( count << 5 ) for longer codes
+		let hufLong = null; // by the first HUF_DECBITS bits: the symbols of the longer codes
+		const hufCodeCounts = new Int32Array( 59 );
 
-				hdec[ i ] = {};
-				hdec[ i ].len = 0;
-				hdec[ i ].lit = 0;
-				hdec[ i ].p = null;
+		function hufCanonicalCodeTable( hcode, im, iM ) {
 
-			}
+			hufCodeCounts.fill( 0 );
 
-		}
-
-		const getBitsReturn = { l: 0, c: 0, lc: 0 };
-
-		function getBits( nBits, c, lc, uInt8Array, inOffset ) {
-
-			while ( lc < nBits ) {
-
-				c = ( c << 8 ) | parseUint8Array( uInt8Array, inOffset );
-				lc += 8;
-
-			}
-
-			lc -= nBits;
-
-			getBitsReturn.l = ( c >> lc ) & ( ( 1 << nBits ) - 1 );
-			getBitsReturn.c = c;
-			getBitsReturn.lc = lc;
-
-		}
-
-		const hufTableBuffer = new Array( 59 );
-
-		function hufCanonicalCodeTable( hcode ) {
-
-			for ( let i = 0; i <= 58; ++ i ) hufTableBuffer[ i ] = 0;
-			for ( let i = 0; i < HUF_ENCSIZE; ++ i ) hufTableBuffer[ hcode[ i ] ] += 1;
+			for ( let i = im; i <= iM; ++ i ) hufCodeCounts[ hcode[ i ] ] += 1;
 
 			let c = 0;
 
 			for ( let i = 58; i > 0; -- i ) {
 
-				const nc = ( ( c + hufTableBuffer[ i ] ) >> 1 );
-				hufTableBuffer[ i ] = c;
+				const nc = ( ( c + hufCodeCounts[ i ] ) >> 1 );
+				hufCodeCounts[ i ] = c;
 				c = nc;
 
 			}
 
-			for ( let i = 0; i < HUF_ENCSIZE; ++ i ) {
+			for ( let i = im; i <= iM; ++ i ) {
 
 				const l = hcode[ i ];
-				if ( l > 0 ) hcode[ i ] = l | ( hufTableBuffer[ l ] ++ << 6 );
+				if ( l > 0 ) hcode[ i ] = l | ( hufCodeCounts[ l ] ++ << 6 );
 
 			}
 
@@ -257,35 +241,40 @@ class EXRLoader extends DataTextureLoader {
 
 		function hufUnpackEncTable( uInt8Array, inOffset, ni, im, iM, hcode ) {
 
-			const p = inOffset;
+			const iStart = im;
+			let p = inOffset.value;
 			let c = 0;
 			let lc = 0;
 
 			for ( ; im <= iM; im ++ ) {
 
-				if ( p.value - inOffset.value > ni ) return false;
+				if ( ni < 0 ) return false;
 
-				getBits( 6, c, lc, uInt8Array, p );
+				while ( lc < 6 ) {
 
-				const l = getBitsReturn.l;
-				c = getBitsReturn.c;
-				lc = getBitsReturn.lc;
+					c = ( c << 8 ) | uInt8Array[ p ++ ];
+					lc += 8;
+
+				}
+
+				lc -= 6;
+
+				const l = ( c >> lc ) & 63;
 
 				hcode[ im ] = l;
 
 				if ( l == LONG_ZEROCODE_RUN ) {
 
-					if ( p.value - inOffset.value > ni ) {
+					while ( lc < 8 ) {
 
-						throw new Error( 'THREE.EXRLoader: Something wrong with hufUnpackEncTable' );
+						c = ( c << 8 ) | uInt8Array[ p ++ ];
+						lc += 8;
 
 					}
 
-					getBits( 8, c, lc, uInt8Array, p );
+					lc -= 8;
 
-					let zerun = getBitsReturn.l + SHORTEST_LONG_RUN;
-					c = getBitsReturn.c;
-					lc = getBitsReturn.lc;
+					let zerun = ( ( c >> lc ) & 255 ) + SHORTEST_LONG_RUN;
 
 					if ( im + zerun > iM + 1 ) {
 
@@ -315,28 +304,21 @@ class EXRLoader extends DataTextureLoader {
 
 			}
 
-			hufCanonicalCodeTable( hcode );
+			inOffset.value = p;
 
-		}
-
-		function hufLength( code ) {
-
-			return code & 63;
-
-		}
-
-		function hufCode( code ) {
-
-			return code >> 6;
+			hufCanonicalCodeTable( hcode, iStart, iM );
 
 		}
 
 		function hufBuildDecTable( hcode, im, iM, hdecod ) {
 
+			hdecod.fill( 0 );
+			hufLong = null;
+
 			for ( ; im <= iM; im ++ ) {
 
-				const c = hufCode( hcode[ im ] );
-				const l = hufLength( hcode[ im ] );
+				const c = hcode[ im ] >> 6;
+				const l = hcode[ im ] & 63;
 
 				if ( c >> l ) {
 
@@ -346,53 +328,44 @@ class EXRLoader extends DataTextureLoader {
 
 				if ( l > HUF_DECBITS ) {
 
-					const pl = hdecod[ ( c >> ( l - HUF_DECBITS ) ) ];
+					// c is smaller than 2 ** l here, so that the index is in the table
 
-					if ( pl.len ) {
+					const index = c >> ( l - HUF_DECBITS );
+
+					if ( ( hdecod[ index ] & 31 ) !== 0 ) {
 
 						throw new Error( 'THREE.EXRLoader: Invalid table entry' );
 
 					}
 
-					pl.lit ++;
+					if ( hufLong === null ) hufLong = new Map();
 
-					if ( pl.p ) {
+					let symbols = hufLong.get( index );
 
-						const p = pl.p;
-						pl.p = new Array( pl.lit );
+					if ( symbols === undefined ) {
 
-						for ( let i = 0; i < pl.lit - 1; ++ i ) {
-
-							pl.p[ i ] = p[ i ];
-
-						}
-
-					} else {
-
-						pl.p = new Array( 1 );
+						symbols = [];
+						hufLong.set( index, symbols );
 
 					}
 
-					pl.p[ pl.lit - 1 ] = im;
+					symbols.push( im );
+					hdecod[ index ] = symbols.length << 5;
 
 				} else if ( l ) {
 
-					let plOffset = 0;
+					const entry = ( im << 5 ) | l;
+					const first = c << ( HUF_DECBITS - l );
 
-					for ( let i = 1 << ( HUF_DECBITS - l ); i > 0; i -- ) {
+					for ( let i = first, end = first + ( 1 << ( HUF_DECBITS - l ) ); i < end; i ++ ) {
 
-						const pl = hdecod[ ( c << ( HUF_DECBITS - l ) ) + plOffset ];
-
-						if ( pl.len || pl.p ) {
+						if ( hdecod[ i ] !== 0 ) {
 
 							throw new Error( 'THREE.EXRLoader: Invalid table entry' );
 
 						}
 
-						pl.len = l;
-						pl.lit = im;
-
-						plOffset ++;
+						hdecod[ i ] = entry;
 
 					}
 
@@ -404,305 +377,95 @@ class EXRLoader extends DataTextureLoader {
 
 		}
 
-		const getCharReturn = { c: 0, lc: 0 };
-
-		function getChar( c, lc, uInt8Array, inOffset ) {
-
-			c = ( c << 8 ) | parseUint8Array( uInt8Array, inOffset );
-			lc += 8;
-
-			getCharReturn.c = c;
-			getCharReturn.lc = lc;
-
-		}
-
-		const getCodeReturn = { c: 0, lc: 0 };
-
-		function getCode( po, rlc, c, lc, uInt8Array, inOffset, outBuffer, outBufferOffset, outBufferEndOffset ) {
-
-			if ( po == rlc ) {
-
-				if ( lc < 8 ) {
-
-					getChar( c, lc, uInt8Array, inOffset );
-					c = getCharReturn.c;
-					lc = getCharReturn.lc;
-
-				}
-
-				lc -= 8;
-
-				let cs = ( c >> lc );
-				cs = new Uint8Array( [ cs ] )[ 0 ];
-
-				if ( outBufferOffset.value + cs > outBufferEndOffset ) {
-
-					return false;
-
-				}
-
-				const s = outBuffer[ outBufferOffset.value - 1 ];
-
-				while ( cs -- > 0 ) {
-
-					outBuffer[ outBufferOffset.value ++ ] = s;
-
-				}
-
-			} else if ( outBufferOffset.value < outBufferEndOffset ) {
-
-				outBuffer[ outBufferOffset.value ++ ] = po;
-
-			} else {
-
-				return false;
-
-			}
-
-			getCodeReturn.c = c;
-			getCodeReturn.lc = lc;
-
-		}
-
-		function UInt16( value ) {
-
-			return ( value & 0xFFFF );
-
-		}
-
-		function Int16( value ) {
-
-			const ref = UInt16( value );
-			return ( ref > 0x7FFF ) ? ref - 0x10000 : ref;
-
-		}
-
-		const wdec14Return = { a: 0, b: 0 };
-
-		function wdec14( l, h ) {
-
-			const ls = Int16( l );
-			const hs = Int16( h );
-
-			const hi = hs;
-			const ai = ls + ( hi & 1 ) + ( hi >> 1 );
-
-			const as = ai;
-			const bs = ai - hi;
-
-			wdec14Return.a = as;
-			wdec14Return.b = bs;
-
-		}
-
-		function wdec16( l, h ) {
-
-			const m = UInt16( l );
-			const d = UInt16( h );
-
-			const bb = ( m - ( d >> 1 ) ) & MOD_MASK;
-			const aa = ( d + bb - A_OFFSET ) & MOD_MASK;
-
-			wdec14Return.a = aa;
-			wdec14Return.b = bb;
-
-		}
-
-		function wav2Decode( buffer, j, nx, ox, ny, oy, mx ) {
-
-			const w14 = mx < ( 1 << 14 );
-			const n = ( nx > ny ) ? ny : nx;
-			let p = 1;
-			let p2;
-			let py;
-
-			while ( p <= n ) p <<= 1;
-
-			p >>= 1;
-			p2 = p;
-			p >>= 1;
-
-			while ( p >= 1 ) {
-
-				py = 0;
-				const ey = py + oy * ( ny - p2 );
-				const oy1 = oy * p;
-				const oy2 = oy * p2;
-				const ox1 = ox * p;
-				const ox2 = ox * p2;
-				let i00, i01, i10, i11;
-
-				for ( ; py <= ey; py += oy2 ) {
-
-					let px = py;
-					const ex = py + ox * ( nx - p2 );
-
-					for ( ; px <= ex; px += ox2 ) {
-
-						const p01 = px + ox1;
-						const p10 = px + oy1;
-						const p11 = p10 + ox1;
-
-						if ( w14 ) {
-
-							wdec14( buffer[ px + j ], buffer[ p10 + j ] );
-
-							i00 = wdec14Return.a;
-							i10 = wdec14Return.b;
-
-							wdec14( buffer[ p01 + j ], buffer[ p11 + j ] );
-
-							i01 = wdec14Return.a;
-							i11 = wdec14Return.b;
-
-							wdec14( i00, i01 );
-
-							buffer[ px + j ] = wdec14Return.a;
-							buffer[ p01 + j ] = wdec14Return.b;
-
-							wdec14( i10, i11 );
-
-							buffer[ p10 + j ] = wdec14Return.a;
-							buffer[ p11 + j ] = wdec14Return.b;
-
-						} else {
-
-							wdec16( buffer[ px + j ], buffer[ p10 + j ] );
-
-							i00 = wdec14Return.a;
-							i10 = wdec14Return.b;
-
-							wdec16( buffer[ p01 + j ], buffer[ p11 + j ] );
-
-							i01 = wdec14Return.a;
-							i11 = wdec14Return.b;
-
-							wdec16( i00, i01 );
-
-							buffer[ px + j ] = wdec14Return.a;
-							buffer[ p01 + j ] = wdec14Return.b;
-
-							wdec16( i10, i11 );
-
-							buffer[ p10 + j ] = wdec14Return.a;
-							buffer[ p11 + j ] = wdec14Return.b;
-
-
-						}
-
-					}
-
-					if ( nx & p ) {
-
-						const p10 = px + oy1;
-
-						if ( w14 )
-							wdec14( buffer[ px + j ], buffer[ p10 + j ] );
-						else
-							wdec16( buffer[ px + j ], buffer[ p10 + j ] );
-
-						i00 = wdec14Return.a;
-						buffer[ p10 + j ] = wdec14Return.b;
-
-						buffer[ px + j ] = i00;
-
-					}
-
-				}
-
-				if ( ny & p ) {
-
-					let px = py;
-					const ex = py + ox * ( nx - p2 );
-
-					for ( ; px <= ex; px += ox2 ) {
-
-						const p01 = px + ox1;
-
-						if ( w14 )
-							wdec14( buffer[ px + j ], buffer[ p01 + j ] );
-						else
-							wdec16( buffer[ px + j ], buffer[ p01 + j ] );
-
-						i00 = wdec14Return.a;
-						buffer[ p01 + j ] = wdec14Return.b;
-
-						buffer[ px + j ] = i00;
-
-					}
-
-				}
-
-				p2 = p;
-				p >>= 1;
-
-			}
-
-			return py;
-
-		}
-
-		function hufDecode( encodingTable, decodingTable, uInt8Array, inOffset, ni, rlc, no, outBuffer, outOffset ) {
+		function hufDecode( encodingTable, decodingTable, uInt8Array, inOffset, ni, rlc, no, outBuffer ) {
 
 			let c = 0;
 			let lc = 0;
-			const outBufferEndOffset = no;
-			const inOffsetEnd = Math.trunc( inOffset.value + ( ni + 7 ) / 8 );
+			let inPos = inOffset.value;
+			let outPos = 0;
+			let tail = false;
 
-			while ( inOffset.value < inOffsetEnd ) {
+			// A value that does not fit into the output is dropped, and the bits go back to where they were after the last value that fit.
+			// If the decoder then is in the very state in which the one before failed, it would go on like that for ever, so it throws.
+			// Past the end of the input every byte reads as 0, so the position in the input counts only up to there.
 
-				getChar( c, lc, uInt8Array, inOffset );
+			let storedC = 0;
+			let storedLc = 0;
+			let failedC = - 1;
+			let failedLc = - 1;
+			let failedIn = - 1;
+			let failedOut = - 1;
+			let failedTail = false;
 
-				c = getCharReturn.c;
-				lc = getCharReturn.lc;
+			const inPosEnd = Math.trunc( inPos + ( ni + 7 ) / 8 );
+			const inPosLimit = inPosEnd > uInt8Array.length ? inPosEnd : uInt8Array.length;
 
-				while ( lc >= HUF_DECBITS ) {
+			while ( true ) {
+
+				if ( tail === false && lc < HUF_DECBITS ) {
+
+					if ( inPos < inPosEnd ) {
+
+						c = ( c << 8 ) | uInt8Array[ inPos ++ ];
+						lc += 8;
+						continue;
+
+					}
+
+					// the bits that are left are those of the last bytes, which are not a multiple of 8 bits
+
+					const i = ( 8 - ni ) & 7;
+
+					c >>= i;
+					lc -= i;
+					tail = true;
+
+				}
+
+				let entry;
+				let symbol;
+
+				if ( tail === false ) {
 
 					const index = ( c >> ( lc - HUF_DECBITS ) ) & HUF_DECMASK;
-					const pl = decodingTable[ index ];
 
-					if ( pl.len ) {
+					entry = decodingTable[ index ];
 
-						lc -= pl.len;
+					if ( ( entry & 31 ) !== 0 ) {
 
-						getCode( pl.lit, rlc, c, lc, uInt8Array, inOffset, outBuffer, outOffset, outBufferEndOffset );
-
-						c = getCodeReturn.c;
-						lc = getCodeReturn.lc;
+						lc -= entry & 31;
+						symbol = entry >> 5;
 
 					} else {
 
-						if ( ! pl.p ) {
+						if ( entry === 0 ) {
 
 							throw new Error( 'THREE.EXRLoader: hufDecode issues' );
 
 						}
 
-						let j;
+						const symbols = hufLong.get( index );
+						const count = entry >> 5;
+						let j = 0;
 
-						for ( j = 0; j < pl.lit; j ++ ) {
+						for ( ; j < count; j ++ ) {
 
-							const l = hufLength( encodingTable[ pl.p[ j ] ] );
+							const code = encodingTable[ symbols[ j ] ];
+							const l = code & 63;
 
-							while ( lc < l && inOffset.value < inOffsetEnd ) {
+							while ( lc < l && inPos < inPosEnd ) {
 
-								getChar( c, lc, uInt8Array, inOffset );
-
-								c = getCharReturn.c;
-								lc = getCharReturn.lc;
+								c = ( c << 8 ) | uInt8Array[ inPos ++ ];
+								lc += 8;
 
 							}
 
 							if ( lc >= l ) {
 
-								if ( hufCode( encodingTable[ pl.p[ j ] ] ) == ( ( c >> ( lc - l ) ) & ( ( 1 << l ) - 1 ) ) ) {
+								if ( ( code >> 6 ) == ( ( c >> ( lc - l ) ) & ( ( 1 << l ) - 1 ) ) ) {
 
 									lc -= l;
-
-									getCode( pl.p[ j ], rlc, c, lc, uInt8Array, inOffset, outBuffer, outOffset, outBufferEndOffset );
-
-									c = getCodeReturn.c;
-									lc = getCodeReturn.lc;
+									symbol = symbols[ j ];
 
 									break;
 
@@ -712,7 +475,7 @@ class EXRLoader extends DataTextureLoader {
 
 						}
 
-						if ( j == pl.lit ) {
+						if ( j == count ) {
 
 							throw new Error( 'THREE.EXRLoader: hufDecode issues' );
 
@@ -720,35 +483,91 @@ class EXRLoader extends DataTextureLoader {
 
 					}
 
+				} else {
+
+					if ( lc <= 0 ) break;
+
+					entry = decodingTable[ ( c << ( HUF_DECBITS - lc ) ) & HUF_DECMASK ];
+
+					if ( ( entry & 31 ) === 0 ) {
+
+						throw new Error( 'THREE.EXRLoader: hufDecode issues' );
+
+					}
+
+					lc -= entry & 31;
+					symbol = entry >> 5;
+
 				}
 
-			}
+				let fits = true;
 
-			const i = ( 8 - ni ) & 7;
+				if ( symbol === rlc ) {
 
-			c >>= i;
-			lc -= i;
+					// a run of the value before
 
-			while ( lc > 0 ) {
+					if ( lc < 8 ) {
 
-				const pl = decodingTable[ ( c << ( HUF_DECBITS - lc ) ) & HUF_DECMASK ];
+						c = ( c << 8 ) | uInt8Array[ inPos ++ ];
+						lc += 8;
 
-				if ( pl.len ) {
+					}
 
-					lc -= pl.len;
+					lc -= 8;
 
-					getCode( pl.lit, rlc, c, lc, uInt8Array, inOffset, outBuffer, outOffset, outBufferEndOffset );
+					let cs = ( c >> lc ) & 255;
 
-					c = getCodeReturn.c;
-					lc = getCodeReturn.lc;
+					if ( outPos + cs > no ) {
+
+						fits = false;
+
+					} else {
+
+						const s = outPos > 0 ? outBuffer[ outPos - 1 ] : 0;
+
+						while ( cs -- > 0 ) outBuffer[ outPos ++ ] = s;
+
+					}
+
+				} else if ( outPos < no ) {
+
+					outBuffer[ outPos ++ ] = symbol;
 
 				} else {
 
-					throw new Error( 'THREE.EXRLoader: hufDecode issues' );
+					fits = false;
+
+				}
+
+				if ( fits ) {
+
+					storedC = c;
+					storedLc = lc;
+
+				} else {
+
+					c = storedC;
+					lc = storedLc;
+
+					const position = inPos < inPosLimit ? inPos : inPosLimit;
+
+					if ( c === failedC && lc === failedLc && position === failedIn && outPos === failedOut && tail === failedTail ) {
+
+						throw new Error( 'THREE.EXRLoader: hufDecode issues' );
+
+					}
+
+					failedC = c;
+					failedLc = lc;
+					failedIn = position;
+					failedOut = outPos;
+					failedTail = tail;
 
 				}
 
 			}
+
+			inOffset.value = inPos;
 
 			return true;
 
@@ -756,7 +575,6 @@ class EXRLoader extends DataTextureLoader {
 
 		function hufUncompress( uInt8Array, inDataView, inOffset, nCompressed, outBuffer, nRaw ) {
 
-			const outOffset = { value: 0 };
 			const initialInOffset = inOffset.value;
 
 			const im = parseUint32( inDataView, inOffset );
@@ -774,14 +592,16 @@ class EXRLoader extends DataTextureLoader {
 
 			}
 
-			const freq = new Array( HUF_ENCSIZE );
-			const hdec = new Array( HUF_DECSIZE );
+			if ( hufEnc === null ) {
 
-			hufClearDecTable( hdec );
+				hufEnc = new Int32Array( HUF_ENCSIZE );
+				hufDec = new Int32Array( HUF_DECSIZE );
+
+			}
 
 			const ni = nCompressed - ( inOffset.value - initialInOffset );
 
-			hufUnpackEncTable( uInt8Array, inOffset, ni, im, iM, freq );
+			hufUnpackEncTable( uInt8Array, inOffset, ni, im, iM, hufEnc );
 
 			if ( nBits > 8 * ( nCompressed - ( inOffset.value - initialInOffset ) ) ) {
 
@@ -789,9 +609,163 @@ class EXRLoader extends DataTextureLoader {
 
 			}
 
-			hufBuildDecTable( freq, im, iM, hdec );
+			hufBuildDecTable( hufEnc, im, iM, hufDec );
 
-			hufDecode( freq, hdec, uInt8Array, inOffset, nBits, iM, nRaw, outBuffer, outOffset );
+			hufDecode( hufEnc, hufDec, uInt8Array, inOffset, nBits, iM, nRaw, outBuffer );
+
+		}
+
+		function wav2Decode( buffer, j, nx, ox, ny, oy, mx ) {
+
+			const w14 = mx < ( 1 << 14 );
+			const n = ( nx > ny ) ? ny : nx;
+			let p = 1;
+			let p2;
+
+			while ( p <= n ) p <<= 1;
+
+			p >>= 1;
+			p2 = p;
+			p >>= 1;
+
+			// the pairs ( l, h ) are turned into ( a, b ) like the functions wdec14 and wdec16 of OpenEXR do it:
+			// the 14 bit version works on signed values and the 16 bit version on unsigned ones
+
+			while ( p >= 1 ) {
+
+				let py = 0;
+				const ey = py + oy * ( ny - p2 );
+				const oy1 = oy * p;
+				const oy2 = oy * p2;
+				const ox1 = ox * p;
+				const ox2 = ox * p2;
+
+				for ( ; py <= ey; py += oy2 ) {
+
+					let px = py;
+					const ex = py + ox * ( nx - p2 );
+
+					for ( ; px <= ex; px += ox2 ) {
+
+						const p00 = px + j;
+						const p01 = px + ox1 + j;
+						const p10 = px + oy1 + j;
+						const p11 = px + oy1 + ox1 + j;
+
+						let a00, b00, a01, b01, i00, i01, i10, i11;
+
+						if ( w14 ) {
+
+							let h = ( buffer[ p10 ] << 16 ) >> 16;
+							i00 = ( ( buffer[ p00 ] << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							i10 = i00 - h;
+
+							h = ( buffer[ p11 ] << 16 ) >> 16;
+							i01 = ( ( buffer[ p01 ] << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							i11 = i01 - h;
+
+							h = ( i01 << 16 ) >> 16;
+							a00 = ( ( i00 << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							b00 = a00 - h;
+
+							h = ( i11 << 16 ) >> 16;
+							a01 = ( ( i10 << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							b01 = a01 - h;
+
+						} else {
+
+							let bb = ( buffer[ p10 ] >> 1 );
+							bb = ( buffer[ p00 ] - bb ) & MOD_MASK;
+							i10 = bb;
+							i00 = ( buffer[ p10 ] + bb - A_OFFSET ) & MOD_MASK;
+
+							bb = ( buffer[ p11 ] >> 1 );
+							bb = ( buffer[ p01 ] - bb ) & MOD_MASK;
+							i11 = bb;
+							i01 = ( buffer[ p11 ] + bb - A_OFFSET ) & MOD_MASK;
+
+							bb = ( i01 >> 1 );
+							bb = ( i00 - bb ) & MOD_MASK;
+							b00 = bb;
+							a00 = ( i01 + bb - A_OFFSET ) & MOD_MASK;
+
+							bb = ( i11 >> 1 );
+							bb = ( i10 - bb ) & MOD_MASK;
+							b01 = bb;
+							a01 = ( i11 + bb - A_OFFSET ) & MOD_MASK;
+
+						}
+
+						buffer[ p00 ] = a00;
+						buffer[ p01 ] = b00;
+						buffer[ p10 ] = a01;
+						buffer[ p11 ] = b01;
+
+					}
+
+					if ( nx & p ) {
+
+						const p00 = px + j;
+						const p10 = px + oy1 + j;
+
+						let a, b;
+
+						if ( w14 ) {
+
+							const h = ( buffer[ p10 ] << 16 ) >> 16;
+							a = ( ( buffer[ p00 ] << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							b = a - h;
+
+						} else {
+
+							b = ( buffer[ p00 ] - ( buffer[ p10 ] >> 1 ) ) & MOD_MASK;
+							a = ( buffer[ p10 ] + b - A_OFFSET ) & MOD_MASK;
+
+						}
+
+						buffer[ p10 ] = b;
+						buffer[ p00 ] = a;
+
+					}
+
+				}
+
+				if ( ny & p ) {
+
+					let px = py;
+					const ex = py + ox * ( nx - p2 );
+
+					for ( ; px <= ex; px += ox2 ) {
+
+						const p00 = px + j;
+						const p01 = px + ox1 + j;
+
+						let a, b;
+
+						if ( w14 ) {
+
+							const h = ( buffer[ p01 ] << 16 ) >> 16;
+							a = ( ( buffer[ p00 ] << 16 ) >> 16 ) + ( h & 1 ) + ( h >> 1 );
+							b = a - h;
+
+						} else {
+
+							b = ( buffer[ p00 ] - ( buffer[ p01 ] >> 1 ) ) & MOD_MASK;
+							a = ( buffer[ p01 ] + b - A_OFFSET ) & MOD_MASK;
+
+						}
+
+						buffer[ p01 ] = b;
+						buffer[ p00 ] = a;
+
+					}
+
+				}
+
+				p2 = p;
+				p >>= 1;
+
+			}
 
 		}
 
@@ -807,10 +781,16 @@ class EXRLoader extends DataTextureLoader {
 
 		function predictor( source ) {
 
-			for ( let t = 1; t < source.length; t ++ ) {
+			const length = source.length;
 
-				const d = source[ t - 1 ] + source[ t ] - 128;
-				source[ t ] = d;
+			// the value before is kept in a variable, so that it is not read from the array again
+
+			let previous = source[ 0 ];
+
+			for ( let t = 1; t < length; t ++ ) {
+
+				previous = ( previous + source[ t ] - 128 ) & 255;
+				source[ t ] = previous;
 
 			}
 
@@ -818,20 +798,19 @@ class EXRLoader extends DataTextureLoader {
 
 		function interleaveScalar( source, out ) {
 
-			let t1 = 0;
-			let t2 = Math.floor( ( source.length + 1 ) / 2 );
-			let s = 0;
-			const stop = source.length - 1;
+			const length = source.length;
+			const half = ( length + 1 ) >> 1;
 
-			while ( true ) {
+			// out[ 0 ] = source[ 0 ], out[ 1 ] = source[ half ], out[ 2 ] = source[ 1 ], ...
 
-				if ( s > stop ) break;
-				out[ s ++ ] = source[ t1 ++ ];
+			for ( let i = 0, s = 0; i < length - half; i ++, s += 2 ) {
 
-				if ( s > stop ) break;
-				out[ s ++ ] = source[ t2 ++ ];
+				out[ s ] = source[ i ];
+				out[ s + 1 ] = source[ half + i ];
 
 			}
+
+			if ( length & 1 ) out[ length - 1 ] = source[ half - 1 ];
 
 		}
 
@@ -1424,7 +1403,15 @@ class EXRLoader extends DataTextureLoader {
 			const inOffset = { value: info.offset.value };
 
 			const outBuffer = new Uint16Array( info.columns * info.lines * ( info.inputChannels.length * info.type ) );
-			const bitmap = new Uint8Array( BITMAP_SIZE );
+
+			if ( pizBitmap === null ) {
+
+				pizBitmap = new Uint8Array( BITMAP_SIZE );
+				pizLut = new Uint16Array( USHORT_RANGE );
+
+			}
+
+			const bitmap = pizBitmap.fill( 0 );
 
 			// Setup channel info
 			let outBufferEnd = 0;
@@ -1464,7 +1451,7 @@ class EXRLoader extends DataTextureLoader {
 			}
 
 			// Reverse LUT
-			const lut = new Uint16Array( USHORT_RANGE );
+			const lut = pizLut;
 			const maxValue = reverseLutFromBitmap( bitmap, lut );
 
 			const length = parseUint32( inDataView, inOffset );
@@ -2094,16 +2081,6 @@ class EXRLoader extends DataTextureLoader {
 
 		}
 
-		function parseUint8Array( uInt8Array, offset ) {
-
-			const Uint8 = uInt8Array[ offset.value ];
-
-			offset.value = offset.value + INT8_SIZE;
-
-			return Uint8;
-
-		}
-
 		function parseUint8( dataView, offset ) {
 
 			const Uint8 = dataView.getUint8( offset.value );
@@ -2153,6 +2130,45 @@ class EXRLoader extends DataTextureLoader {
 		function parseFloat16( buffer, offset ) {
 
 			return DataUtils.fromHalfFloat( parseUint16( buffer, offset ) );
+
+		}
+
+		// Reads count values of a channel from the bytes at offset into array[ index ], array[ index + step ], ... as the getter does when it
+		// is called for each of them; the four getters that setupDecoder() chooses from have a loop of their own.
+
+		function readChannel( getter, viewer, offset, array, index, step, count ) {
+
+			switch ( getter ) {
+
+				case parseUint16:
+
+					for ( let x = 0; x < count; x ++, offset += INT16_SIZE, index += step ) array[ index ] = viewer.getUint16( offset, true );
+					break;
+
+				case parseFloat16:
+
+					for ( let x = 0; x < count; x ++, offset += INT16_SIZE, index += step ) array[ index ] = DataUtils.fromHalfFloat( viewer.getUint16( offset, true ) );
+					break;
+
+				case parseFloat32:
+
+					for ( let x = 0; x < count; x ++, offset += FLOAT32_SIZE, index += step ) array[ index ] = viewer.getFloat32( offset, true );
+					break;
+
+				case decodeFloat32:
+
+					for ( let x = 0; x < count; x ++, offset += FLOAT32_SIZE, index += step ) array[ index ] = DataUtils.toHalfFloat( viewer.getFloat32( offset, true ) );
+					break;
+
+				default: {
+
+					const tmpOffset = { value: offset };
+
+					for ( let x = 0; x < count; x ++, index += step ) array[ index ] = getter( viewer, tmpOffset );
+
+				}
+
+			}
 
 		}
 
@@ -2433,7 +2449,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const offset = EXRDecoder.offset;
-			const tmpOffset = { value: 0 };
 
 			for ( let tile = 0; tile < EXRDecoder.tileCount; tile ++ ) {
 
@@ -2465,15 +2480,9 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
 						const outLineOffset = ( EXRDecoder.height - ( 1 + startY + line ) ) * EXRDecoder.outLineWidth;
 
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + ( x + startX ) * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + startX * EXRDecoder.outputChannels + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
@@ -2487,7 +2496,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const offset = EXRDecoder.offset;
-			const tmpOffset = { value: 0 };
 
 			for ( let scanlineBlockIdx = 0; scanlineBlockIdx < EXRDecoder.height / EXRDecoder.blockHeight; scanlineBlockIdx ++ ) {
 
@@ -2516,14 +2524,7 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
-
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + x * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
@@ -2537,7 +2538,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const chunkOffsets = EXRDecoder.chunkOffsets;
-			const tmpOffset = { value: 0 };
 
 			for ( let chunkIdx = 0; chunkIdx < chunkOffsets.length; chunkIdx ++ ) {
 
@@ -2572,14 +2572,7 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
-
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + x * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
