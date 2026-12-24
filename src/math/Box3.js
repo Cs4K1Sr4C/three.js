@@ -94,8 +94,10 @@ class Box3 {
 
 			// read the floats directly, the accessors are slow when the application uses many kinds of typed arrays
 
-			const stride = interleaved ? attribute.data.stride : 3;
-			const offset = interleaved ? attribute.offset : 0;
+			if ( interleaved === false ) return setFromFloat32Array( this, array, attribute.count );
+
+			const stride = attribute.data.stride;
+			const offset = attribute.offset;
 
 			for ( let i = 0, il = attribute.count; i < il; i ++ ) {
 
@@ -857,6 +859,39 @@ const _center = /*@__PURE__*/ new Vector3();
 const _extents = /*@__PURE__*/ new Vector3();
 const _triangleNormal = /*@__PURE__*/ new Vector3();
 const _testAxis = /*@__PURE__*/ new Vector3();
+
+// The bounds of the points of a tightly packed Float32Array, in a function of its own: it only ever
+// sees this kind of array, so its optimized code stays fast when the application uses many kinds.
+
+function setFromFloat32Array( box, array, count ) {
+
+	let minX = Infinity, minY = Infinity, minZ = Infinity;
+	let maxX = - Infinity, maxY = - Infinity, maxZ = - Infinity;
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		const j = i * 3;
+
+		const x = array[ j ];
+		const y = array[ j + 1 ];
+		const z = array[ j + 2 ];
+
+		minX = Math.min( minX, x );
+		minY = Math.min( minY, y );
+		minZ = Math.min( minZ, z );
+
+		maxX = Math.max( maxX, x );
+		maxY = Math.max( maxY, y );
+		maxZ = Math.max( maxZ, z );
+
+	}
+
+	box.min.set( minX, minY, minZ );
+	box.max.set( maxX, maxY, maxZ );
+
+	return box;
+
+}
 
 function satForAxes( axes, v0, v1, v2, extents ) {
 
