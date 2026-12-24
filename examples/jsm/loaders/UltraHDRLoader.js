@@ -39,6 +39,35 @@ for ( let i = 0; i < 1024; i ++ ) {
 
 }
 
+/* A channel of the HDR image: it is a function of the 8 bit values of the SDR image and of the gainmap */
+function recoverChannel( sdrValue, gainmapByte, parameters ) {
+
+	const gainmapValue = gainmapByte * 0.00392156862745098; // 1/255
+
+	const logRecovery = parameters.useGammaOne
+		? gainmapValue
+		: Math.pow( gainmapValue, parameters.invGamma );
+
+	const logBoost = parameters.gainMapMin + ( parameters.gainMapMax - parameters.gainMapMin ) * logRecovery;
+
+	const hdrValue =
+		( sdrValue + parameters.offsetSDR ) *
+			( logBoost * parameters.weightFactor === 0.0
+				? 1.0
+				: Math.pow( 2, logBoost * parameters.weightFactor ) ) -
+		parameters.offsetHDR;
+
+	const linearHDRValue = Math.min(
+		Math.max( parameters.srgbToLinear( hdrValue ), 0 ),
+		65504
+	);
+
+	return parameters.isHalfFloat
+		? parameters.toHalfFloat( linearHDRValue )
+		: linearHDRValue;
+
+}
+
 /**
  * A loader for the Ultra HDR Image Format.
  *
@@ -703,39 +732,46 @@ class UltraHDRLoader extends Loader {
 				const toHalfFloat = DataUtils.toHalfFloat;
 				const srgbToLinear = this._srgbToLinear;
 
+				const parameters = {
+					gainMapMin, gainMapMax, offsetSDR, offsetHDR, invGamma, useGammaOne, weightFactor, isHalfFloat, toHalfFloat, srgbToLinear
+				};
+
+				const alpha = isHalfFloat ? 15360 : 1.0;
+
 				const hdrBuffer = isHalfFloat
-					? new Uint16Array( dataLength ).fill( 15360 )
-					: new Float32Array( dataLength ).fill( 1.0 );
+					? new Uint16Array( dataLength )
+					: new Float32Array( dataLength );
 
-				for ( let i = 0; i < dataLength; i += 4 ) {
+				if ( dataLength / 4 * 3 > 65536 ) {
 
-					for ( let c = 0; c < 3; c ++ ) {
+					/* More channels than pairs of values: the results of the 65,536 pairs are calculated once */
+					const results = isHalfFloat
+						? new Uint16Array( 65536 )
+						: new Float32Array( 65536 );
 
-						const idx = i + c;
-						const sdrValue = sdrData[ idx ];
-						const gainmapValue = gainmapData[ idx ] * 0.00392156862745098; // 1/255
+					for ( let key = 0; key < 65536; key ++ ) {
 
-						const logRecovery = useGammaOne
-							? gainmapValue
-							: Math.pow( gainmapValue, invGamma );
+						results[ key ] = recoverChannel( key >> 8, key & 255, parameters );
 
-						const logBoost = gainMapMin + ( gainMapMax - gainMapMin ) * logRecovery;
+					}
 
-						const hdrValue =
-							( sdrValue + offsetSDR ) *
-								( logBoost * weightFactor === 0.0
-									? 1.0
-									: Math.pow( 2, logBoost * weightFactor ) ) -
-							offsetHDR;
+					for ( let i = 0; i < dataLength; i += 4 ) {
 
-						const linearHDRValue = Math.min(
-							Math.max( srgbToLinear( hdrValue ), 0 ),
-							65504
-						);
+						hdrBuffer[ i ] = results[ ( sdrData[ i ] << 8 ) | gainmapData[ i ] ];
+						hdrBuffer[ i + 1 ] = results[ ( sdrData[ i + 1 ] << 8 ) | gainmapData[ i + 1 ] ];
+						hdrBuffer[ i + 2 ] = results[ ( sdrData[ i + 2 ] << 8 ) | gainmapData[ i + 2 ] ];
+						hdrBuffer[ i + 3 ] = alpha;
 
-						hdrBuffer[ idx ] = isHalfFloat
-							? toHalfFloat( linearHDRValue )
-							: linearHDRValue;
+					}
+
+				} else {
+
+					for ( let i = 0; i < dataLength; i += 4 ) {
+
+						hdrBuffer[ i ] = recoverChannel( sdrData[ i ], gainmapData[ i ], parameters );
+						hdrBuffer[ i + 1 ] = recoverChannel( sdrData[ i + 1 ], gainmapData[ i + 1 ], parameters );
+						hdrBuffer[ i + 2 ] = recoverChannel( sdrData[ i + 2 ], gainmapData[ i + 2 ], parameters );
+						hdrBuffer[ i + 3 ] = alpha;
 
 					}
 
