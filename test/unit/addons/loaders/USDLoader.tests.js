@@ -74,6 +74,84 @@ export default QUnit.module( 'Addons', () => {
 
 			} );
 
+			QUnit.test( 'keeps USDA text without block comments unchanged', ( assert ) => {
+
+				const parser = new USDAParser();
+
+				assert.strictEqual( parser._stripBlockComments( 'a * / b\n# c' ), 'a * / b\n# c', 'Text without a comment start is returned as is.' );
+				assert.strictEqual( parser._stripBlockComments( 'a = "x\nb = \'y' ), 'a = "x\nb = \'y', 'Unclosed strings are kept.' );
+				assert.strictEqual( parser._stripBlockComments( 'a = \"\"\"unclosed\n b' ), 'a = \"\"\"unclosed\n b', 'An unclosed triple-quoted string is kept.' );
+
+			} );
+
+			QUnit.test( 'strips USDA inline comments outside of strings', ( assert ) => {
+
+				const parser = new USDAParser();
+
+				assert.strictEqual( parser._stripInlineComment( '  a = 1  ' ), '  a = 1  ', 'A line without a comment is returned as is, whitespace included.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = 1  # note' ), 'a = 1', 'The comment and the whitespace before it are removed.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = 1 #' ), 'a = 1', 'An empty comment is removed.' );
+				assert.strictEqual( parser._stripInlineComment( '# only a comment' ), '', 'A comment line becomes empty.' );
+				assert.strictEqual( parser._stripInlineComment( '\t#' ), '', 'So does an indented comment marker alone.' );
+				assert.strictEqual( parser._stripInlineComment( '#' ), '', 'And a single comment marker.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = "x # y" # c' ), 'a = "x # y"', 'A # inside a double quoted string is text.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = \'x # y\' # c' ), 'a = \'x # y\'', 'A # inside a single quoted string is text.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = "x \\" # y" # c' ), 'a = "x \\" # y"', 'An escaped quote does not end the string.' );
+				assert.strictEqual( parser._stripInlineComment( 'a = "x # y' ), 'a = "x # y', 'A # inside an unclosed string is text.' );
+				assert.strictEqual( parser._stripInlineComment( '#usda 1.0' ), '#usda 1.0', 'The header is kept.' );
+				assert.strictEqual( parser._stripInlineComment( '  #usda 1.0 # x' ), '  #usda 1.0 # x', 'The whole header line is kept.' );
+
+			} );
+
+			QUnit.test( 'joins multiline USDA array values into one line', ( assert ) => {
+
+				const parser = new USDAParser();
+
+				assert.strictEqual( parser._preprocess( 'a = [1, 2]\nb = 3' ), 'a = [1, 2]\nb = 3', 'A complete array stays on its line.' );
+				assert.strictEqual( parser._preprocess( 'a = [[1, 2], [3, 4]]\nb = 3' ), 'a = [[1, 2], [3, 4]]\nb = 3', 'Nested brackets that close on the same line are balanced.' );
+				assert.strictEqual( parser._preprocess( 'a = 1]\nb = 2' ), 'a = 1]\nb = 2', 'A closing bracket without an opening one does not start a multiline value.' );
+				assert.strictEqual( parser._preprocess( 'a = [\n  1,\n  2\n]\nb = 3' ), 'a = [ 1, 2 ]\nb = 3', 'The lines of a multiline array are joined with single spaces.' );
+				assert.strictEqual( parser._preprocess( 'a = [[1, 2],\n[3, 4]]\nb = 3' ), 'a = [[1, 2], [3, 4]]\nb = 3', 'Nested brackets are balanced.' );
+				assert.strictEqual( parser._preprocess( 'a = [[1, 2], [3, 4]\n]\nb = 1' ), 'a = [[1, 2], [3, 4] ]\nb = 1', 'Several brackets on the first line are counted.' );
+				assert.strictEqual( parser._preprocess( 'p = [\n(1, 2, 3),\n(4, 5, 6)\n]\nq = 1' ), 'p = [ (1, 2, 3), (4, 5, 6) ]\nq = 1', 'Tuples on their own lines are joined.' );
+				assert.strictEqual( parser._preprocess( 'a = [\n1, # one\n2\n] # done\nb = 1' ), 'a = [ 1, 2 ]\nb = 1', 'Comments inside a multiline array are removed.' );
+				assert.strictEqual( parser._preprocess( 'n = [\n(0, 1, 0)\n] (\n    interpolation = "vertex"\n)\nc = 2' ), 'n = [ (0, 1, 0) ] (\ninterpolation = "vertex"\n)\nc = 2', 'The metadata after the closing bracket does not extend the value.' );
+				assert.strictEqual( parser._preprocess( '   x = [ \n 1 ] \n' ), 'x = [ 1 ]\n', 'Lines are trimmed.' );
+
+			} );
+
+			QUnit.test( 'parses USDA values between comments and across lines', ( assert ) => {
+
+				const text = [
+					'#usda 1.0',
+					'(',
+					'    upAxis = "Y" # up',
+					')',
+					'def Mesh "m"',
+					'{',
+					'    /* block',
+					'       comment */',
+					'    int[] faceVertexCounts = [3,',
+					'        3] # two triangles',
+					'    point3f[] points = [',
+					'        (0, 0, 0),',
+					'        (1, 0, 0),',
+					'        (0, 1, 0)',
+					'    ]',
+					'    string note = "a # b /* c */"',
+					'}',
+					''
+				].join( '\n' );
+
+				const { specsByPath } = new USDAParser().parseData( text );
+
+				assert.strictEqual( specsByPath[ '/' ].fields.upAxis, 'Y', 'The comment after a metadata value is removed.' );
+				assert.deepEqual( specsByPath[ '/m.faceVertexCounts' ].fields.default, [ 3, 3 ], 'An array that continues on the next line is parsed.' );
+				assert.deepEqual( specsByPath[ '/m.points' ].fields.default, [ 0, 0, 0, 1, 0, 0, 0, 1, 0 ], 'An array of tuples on several lines is flattened.' );
+				assert.strictEqual( specsByPath[ '/m.note' ].fields.default, 'a # b /* c */', 'Comment markers inside a string are text.' );
+
+			} );
+
 			QUnit.test( 'reads the USDC string table after its count prefix', ( assert ) => {
 
 				const parser = new USDCParser();
