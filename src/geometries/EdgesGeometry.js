@@ -3,10 +3,12 @@ import { Float32BufferAttribute } from '../core/BufferAttribute.js';
 import { DEG2RAD } from '../math/MathUtils.js';
 import { Triangle } from '../math/Triangle.js';
 import { Vector3 } from '../math/Vector3.js';
+import { EdgeTable } from './EdgeTable.js';
 
 const _v0 = /*@__PURE__*/ new Vector3();
 const _v1 = /*@__PURE__*/ new Vector3();
 const _normal = /*@__PURE__*/ new Vector3();
+const _sibling = /*@__PURE__*/ new Vector3();
 const _triangle = /*@__PURE__*/ new Triangle();
 
 /**
@@ -62,10 +64,63 @@ class EdgesGeometry extends BufferGeometry {
 
 			const indexArr = [ 0, 0, 0 ];
 			const vertKeys = [ 'a', 'b', 'c' ];
-			const hashes = new Array( 3 );
+			const ids = [ 0, 0, 0 ];
 
-			const edgeData = new Map();
-			const vertices = [];
+			// A corner of a triangle is numbered by its place in the index ( or in the positions ), and so is the edge that
+			// starts at the corner. The normals are stored at the first corner of their triangle, and 'open' is 1 for an
+			// edge that has not found its sibling ( the edge between the same vertices in the other direction ) yet.
+
+			const cornerCount = Math.ceil( indexCount / 3 ) * 3;
+			const normals = new Float64Array( cornerCount );
+			const open = new Uint8Array( cornerCount );
+
+			// Vertices that have the same rounded position get the same number, and an edge is found by the numbers of
+			// its two vertices. The number of each position of the geometry is kept once it is known.
+
+			const positionCount = positionAttr.count;
+			const numbers = new Int32Array( positionCount );
+			const table = new EdgeTable( Math.min( positionCount, cornerCount ), cornerCount / 2 );
+
+			const numberOf = ( index, v ) => {
+
+				let number = numbers[ index ];
+
+				if ( ! number ) {
+
+					number = table.vertex( Math.round( v.x * precision ), Math.round( v.y * precision ), Math.round( v.z * precision ) );
+
+					if ( index < positionCount ) numbers[ index ] = number;
+
+				}
+
+				return number;
+
+			};
+
+			// the segments, two vertices of three values each
+			let vertices = new Float32Array( 6 * 256 );
+			let vertexLength = 0;
+
+			const addSegment = ( v0, v1 ) => {
+
+				if ( vertexLength + 6 > vertices.length ) {
+
+					const grown = new Float32Array( vertices.length * 2 );
+					grown.set( vertices );
+					vertices = grown;
+
+				}
+
+				vertices[ vertexLength ] = v0.x;
+				vertices[ vertexLength + 1 ] = v0.y;
+				vertices[ vertexLength + 2 ] = v0.z;
+				vertices[ vertexLength + 3 ] = v1.x;
+				vertices[ vertexLength + 4 ] = v1.y;
+				vertices[ vertexLength + 5 ] = v1.z;
+				vertexLength += 6;
+
+			};
+
 			for ( let i = 0; i < indexCount; i += 3 ) {
 
 				if ( indexAttr ) {
@@ -86,58 +141,61 @@ class EdgesGeometry extends BufferGeometry {
 				a.fromBufferAttribute( positionAttr, indexArr[ 0 ] );
 				b.fromBufferAttribute( positionAttr, indexArr[ 1 ] );
 				c.fromBufferAttribute( positionAttr, indexArr[ 2 ] );
-				_triangle.getNormal( _normal );
 
-				// create hashes for the edge from the vertices
-				hashes[ 0 ] = `${ Math.round( a.x * precision ) },${ Math.round( a.y * precision ) },${ Math.round( a.z * precision ) }`;
-				hashes[ 1 ] = `${ Math.round( b.x * precision ) },${ Math.round( b.y * precision ) },${ Math.round( b.z * precision ) }`;
-				hashes[ 2 ] = `${ Math.round( c.x * precision ) },${ Math.round( c.y * precision ) },${ Math.round( c.z * precision ) }`;
+				// number the vertices from their rounded positions
+				ids[ 0 ] = numberOf( indexArr[ 0 ], a );
+				ids[ 1 ] = numberOf( indexArr[ 1 ], b );
+				ids[ 2 ] = numberOf( indexArr[ 2 ], c );
 
 				// skip degenerate triangles
-				if ( hashes[ 0 ] === hashes[ 1 ] || hashes[ 1 ] === hashes[ 2 ] || hashes[ 2 ] === hashes[ 0 ] ) {
+				if ( ids[ 0 ] === ids[ 1 ] || ids[ 1 ] === ids[ 2 ] || ids[ 2 ] === ids[ 0 ] ) {
 
 					continue;
 
 				}
+
+				_triangle.getNormal( _normal );
+
+				normals[ i ] = _normal.x;
+				normals[ i + 1 ] = _normal.y;
+				normals[ i + 2 ] = _normal.z;
 
 				// iterate over every edge
 				for ( let j = 0; j < 3; j ++ ) {
 
 					// get the first and next vertex making up the edge
 					const jNext = ( j + 1 ) % 3;
-					const vecHash0 = hashes[ j ];
-					const vecHash1 = hashes[ jNext ];
-					const v0 = _triangle[ vertKeys[ j ] ];
-					const v1 = _triangle[ vertKeys[ jNext ] ];
+					const forward = ids[ j ] < ids[ jNext ];
 
-					const hash = `${ vecHash0 }_${ vecHash1 }`;
-					const reverseHash = `${ vecHash1 }_${ vecHash0 }`;
+					// the edge holds the corner of each direction, plus one ( 0 if there is none )
+					const offset = table.edge( ids[ j ], ids[ jNext ] );
+					const edges = table.edges;
+					const siblingOffset = offset + ( forward ? 3 : 2 );
+					const ownOffset = offset + ( forward ? 2 : 3 );
 
-					const sibling = edgeData.get( reverseHash );
+					const sibling = edges[ siblingOffset ] - 1;
 
-					if ( sibling ) {
+					if ( sibling >= 0 && open[ sibling ] === 1 ) {
 
 						// if we found a sibling edge add it into the vertex array if
-						// it meets the angle threshold and delete the edge from the map.
-						if ( _normal.dot( sibling.normal ) <= thresholdDot ) {
+						// it meets the angle threshold and forget the edge.
+						const first = sibling - sibling % 3;
 
-							vertices.push( v0.x, v0.y, v0.z );
-							vertices.push( v1.x, v1.y, v1.z );
+						_sibling.set( normals[ first ], normals[ first + 1 ], normals[ first + 2 ] );
+
+						if ( _normal.dot( _sibling ) <= thresholdDot ) {
+
+							addSegment( _triangle[ vertKeys[ j ] ], _triangle[ vertKeys[ jNext ] ] );
 
 						}
 
-						edgeData.set( reverseHash, null );
+						open[ sibling ] = 0;
 
-					} else if ( ! edgeData.has( hash ) ) {
+					} else if ( edges[ ownOffset ] === 0 ) {
 
 						// if we've already got an edge here then skip adding a new one
-						edgeData.set( hash, {
-
-							index0: indexArr[ j ],
-							index1: indexArr[ jNext ],
-							normal: _normal.clone(),
-
-						} );
+						edges[ ownOffset ] = i + j + 1;
+						open[ i + j ] = 1;
 
 					}
 
@@ -145,23 +203,24 @@ class EdgesGeometry extends BufferGeometry {
 
 			}
 
-			// iterate over all remaining, unmatched edges and add them to the vertex array
-			for ( const edge of edgeData.values() ) {
+			// iterate over all remaining, unmatched edges ( in the order of their corners ) and add them to the vertex array
+			for ( let corner = 0; corner < cornerCount; corner ++ ) {
 
-				if ( edge ) {
+				if ( open[ corner ] === 1 ) {
 
-					const { index0, index1 } = edge;
-					_v0.fromBufferAttribute( positionAttr, index0 );
-					_v1.fromBufferAttribute( positionAttr, index1 );
+					const first = corner - corner % 3;
+					const next = first + ( corner - first + 1 ) % 3;
 
-					vertices.push( _v0.x, _v0.y, _v0.z );
-					vertices.push( _v1.x, _v1.y, _v1.z );
+					_v0.fromBufferAttribute( positionAttr, indexAttr ? indexAttr.getX( corner ) : corner );
+					_v1.fromBufferAttribute( positionAttr, indexAttr ? indexAttr.getX( next ) : next );
+
+					addSegment( _v0, _v1 );
 
 				}
 
 			}
 
-			this.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+			this.setAttribute( 'position', new Float32BufferAttribute( vertices.subarray( 0, vertexLength ), 3 ) );
 
 		}
 
