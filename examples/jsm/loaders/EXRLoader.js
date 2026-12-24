@@ -807,10 +807,16 @@ class EXRLoader extends DataTextureLoader {
 
 		function predictor( source ) {
 
-			for ( let t = 1; t < source.length; t ++ ) {
+			const length = source.length;
 
-				const d = source[ t - 1 ] + source[ t ] - 128;
-				source[ t ] = d;
+			// the value before is kept in a variable, so that it is not read from the array again
+
+			let previous = source[ 0 ];
+
+			for ( let t = 1; t < length; t ++ ) {
+
+				previous = ( previous + source[ t ] - 128 ) & 255;
+				source[ t ] = previous;
 
 			}
 
@@ -818,20 +824,19 @@ class EXRLoader extends DataTextureLoader {
 
 		function interleaveScalar( source, out ) {
 
-			let t1 = 0;
-			let t2 = Math.floor( ( source.length + 1 ) / 2 );
-			let s = 0;
-			const stop = source.length - 1;
+			const length = source.length;
+			const half = ( length + 1 ) >> 1;
 
-			while ( true ) {
+			// out[ 0 ] = source[ 0 ], out[ 1 ] = source[ half ], out[ 2 ] = source[ 1 ], ...
 
-				if ( s > stop ) break;
-				out[ s ++ ] = source[ t1 ++ ];
+			for ( let i = 0, s = 0; i < length - half; i ++, s += 2 ) {
 
-				if ( s > stop ) break;
-				out[ s ++ ] = source[ t2 ++ ];
+				out[ s ] = source[ i ];
+				out[ s + 1 ] = source[ half + i ];
 
 			}
+
+			if ( length & 1 ) out[ length - 1 ] = source[ half - 1 ];
 
 		}
 
@@ -2156,6 +2161,45 @@ class EXRLoader extends DataTextureLoader {
 
 		}
 
+		// Reads count values of a channel from the bytes at offset into array[ index ], array[ index + step ], ... as the getter does when it
+		// is called for each of them; the four getters that setupDecoder() chooses from have a loop of their own.
+
+		function readChannel( getter, viewer, offset, array, index, step, count ) {
+
+			switch ( getter ) {
+
+				case parseUint16:
+
+					for ( let x = 0; x < count; x ++, offset += INT16_SIZE, index += step ) array[ index ] = viewer.getUint16( offset, true );
+					break;
+
+				case parseFloat16:
+
+					for ( let x = 0; x < count; x ++, offset += INT16_SIZE, index += step ) array[ index ] = DataUtils.fromHalfFloat( viewer.getUint16( offset, true ) );
+					break;
+
+				case parseFloat32:
+
+					for ( let x = 0; x < count; x ++, offset += FLOAT32_SIZE, index += step ) array[ index ] = viewer.getFloat32( offset, true );
+					break;
+
+				case decodeFloat32:
+
+					for ( let x = 0; x < count; x ++, offset += FLOAT32_SIZE, index += step ) array[ index ] = DataUtils.toHalfFloat( viewer.getFloat32( offset, true ) );
+					break;
+
+				default: {
+
+					const tmpOffset = { value: offset };
+
+					for ( let x = 0; x < count; x ++, index += step ) array[ index ] = getter( viewer, tmpOffset );
+
+				}
+
+			}
+
+		}
+
 		function parseChlist( dataView, buffer, offset, size ) {
 
 			const startOffset = offset.value;
@@ -2433,7 +2477,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const offset = EXRDecoder.offset;
-			const tmpOffset = { value: 0 };
 
 			for ( let tile = 0; tile < EXRDecoder.tileCount; tile ++ ) {
 
@@ -2465,15 +2508,9 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
 						const outLineOffset = ( EXRDecoder.height - ( 1 + startY + line ) ) * EXRDecoder.outLineWidth;
 
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + ( x + startX ) * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + startX * EXRDecoder.outputChannels + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
@@ -2487,7 +2524,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const offset = EXRDecoder.offset;
-			const tmpOffset = { value: 0 };
 
 			for ( let scanlineBlockIdx = 0; scanlineBlockIdx < EXRDecoder.height / EXRDecoder.blockHeight; scanlineBlockIdx ++ ) {
 
@@ -2516,14 +2552,7 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
-
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + x * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
@@ -2537,7 +2566,6 @@ class EXRLoader extends DataTextureLoader {
 
 			const EXRDecoder = this;
 			const chunkOffsets = EXRDecoder.chunkOffsets;
-			const tmpOffset = { value: 0 };
 
 			for ( let chunkIdx = 0; chunkIdx < chunkOffsets.length; chunkIdx ++ ) {
 
@@ -2572,14 +2600,7 @@ class EXRLoader extends DataTextureLoader {
 
 						if ( cOff === undefined ) continue;
 
-						tmpOffset.value = lineOffset + lOff;
-
-						for ( let x = 0; x < EXRDecoder.columns; x ++ ) {
-
-							const outIndex = outLineOffset + x * EXRDecoder.outputChannels + cOff;
-							EXRDecoder.byteArray[ outIndex ] = EXRDecoder.getter( viewer, tmpOffset );
-
-						}
+						readChannel( EXRDecoder.getter, viewer, lineOffset + lOff, EXRDecoder.byteArray, outLineOffset + cOff, EXRDecoder.outputChannels, EXRDecoder.columns );
 
 					}
 
