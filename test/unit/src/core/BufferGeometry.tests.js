@@ -671,12 +671,19 @@ export default QUnit.module( 'Core', () => {
 			const floats = new Float32Array( 3 * 400 ).map( () => random() * 100 );
 			const positions = {
 				'float32': new BufferAttribute( floats, 3 ),
+				'float32 with a NaN': new BufferAttribute( floats.slice().fill( NaN, 301, 302 ), 3 ),
+				'float32 with infinities and -0': new BufferAttribute( floats.slice().fill( Infinity, 40, 41 ).fill( - 0, 80, 81 ).fill( - Infinity, 400, 401 ), 3 ),
+				'float32 with values left over at the end': new BufferAttribute( floats.slice( 0, 3 * 100 + 2 ), 3 ),
 				'interleaved float32': new InterleavedBufferAttribute( new InterleavedBuffer( new Float32Array( 8 * 400 ).map( () => random() * 100 ), 8 ), 3, 2 ),
 				'normalized float32': new BufferAttribute( floats, 3, true ),
 				'float64': new BufferAttribute( new Float64Array( floats ), 3 ),
 				'uint16': new Uint16BufferAttribute( new Uint16Array( 3 * 400 ).map( () => ( random() + 0.5 ) * 60000 ), 3 ),
 				'normalized int16': new Int16BufferAttribute( new Int16Array( 3 * 400 ).map( () => random() * 60000 ), 3, true )
 			};
+
+			// the positions with a NaN make the computation report an error, on purpose
+			const consoleFunction = getConsoleFunction();
+			setConsoleFunction( () => {} );
 
 			for ( const name in positions ) {
 
@@ -691,6 +698,8 @@ export default QUnit.module( 'Core', () => {
 				assert.ok( identical( [ ...min.toArray(), ...max.toArray(), ...center.toArray(), radius ], reference( positions[ name ] ) ), name + ': same box and sphere as the accessors' );
 
 			}
+
+			setConsoleFunction( consoleFunction );
 
 			// the morph targets are still taken into account, absolute and relative to the position
 			for ( const morphTargetsRelative of [ false, true ] ) {
