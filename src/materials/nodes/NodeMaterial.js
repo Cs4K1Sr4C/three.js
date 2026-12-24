@@ -1123,10 +1123,16 @@ class NodeMaterial extends Material {
 		let outgoingLightNode = this.setupOutgoingLight( builder );
 
 		let lightingModel = null;
+		let needsLighting = false;
 
-		if ( lightsNode && ( materialLightings.length > 0 || lightsNode.hasLights !== false ) ) {
+		if ( lightsNode ) {
 
 			lightingModel = this.setupLightingModel( builder ) || null;
+			needsLighting = materialLightings.length > 0 || ( lightingModel !== null ? lightingModel.isRequired( lightsNode ) : lightsNode.hasLights !== false );
+
+		}
+
+		if ( needsLighting ) {
 
 			outgoingLightNode = lightingContext( lightsNode, lightingModel, materialLightings, backdropNode, backdropAlphaNode );
 
@@ -1143,8 +1149,6 @@ class NodeMaterial extends Material {
 			emissive.assign( vec3( emissiveNode ? emissiveNode : materialEmissive ) );
 
 			// the layers of the lighting model on top of the base, like the clearcoat, cover the emissive light too ( also in a scene without lights )
-
-			if ( lightingModel === null && lightsNode ) lightingModel = this.setupLightingModel( builder ) || null;
 
 			outgoingLightNode = outgoingLightNode.add( lightingModel !== null ? lightingModel.finishEmissive( emissive, builder ) : emissive );
 

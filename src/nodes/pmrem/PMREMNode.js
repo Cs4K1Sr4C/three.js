@@ -6,7 +6,6 @@ import { NodeUpdateType } from '../core/constants.js';
 import { nodeProxy } from '../tsl/TSLBase.js';
 
 import { CubeTexture } from '../../textures/CubeTexture.js';
-import PMREMGenerator from '../../renderers/common/extras/PMREMGenerator.js';
 import { materialEnvRotation } from '../accessors/MaterialProperties.js';
 
 const _cache = new WeakMap();
@@ -17,10 +16,9 @@ const _cache = new WeakMap();
  * @private
  * @param {Texture} texture - The texture to create the PMREM for.
  * @param {Renderer} renderer - The renderer.
- * @param {PMREMGenerator} generator - The PMREM generator.
  * @return {?Texture} The PMREM.
  */
-function _getPMREMFromTexture( texture, renderer, generator ) {
+function _getPMREMFromTexture( texture, renderer ) {
 
 	const cache = _getCache( renderer );
 
@@ -31,6 +29,7 @@ function _getPMREMFromTexture( texture, renderer, generator ) {
 	if ( pmremVersion !== texture.pmremVersion ) {
 
 		const image = texture.image;
+		const generator = renderer.getPMREMGenerator();
 
 		if ( texture.isCubeTexture ) {
 
@@ -166,15 +165,6 @@ class PMREMNode extends Node {
 		this._value = value;
 
 		/**
-		 * Reference to the generated PMREM.
-		 *
-		 * @private
-		 * @type {Texture | null}
-		 * @default null
-		 */
-		this._pmrem = null;
-
-		/**
 		 * The world space sampling direction.
 		 *
 		 * @type {Node<vec3>}
@@ -187,34 +177,6 @@ class PMREMNode extends Node {
 		 * @type {Node<float>}
 		 */
 		this.levelNode = levelNode;
-
-		/**
-		 * Reference to a PMREM generator that every renderer uses. If it is `null`,
-		 * every renderer uses a generator of its own, see `_generators`.
-		 *
-		 * @private
-		 * @type {?PMREMGenerator}
-		 * @default null
-		 */
-		this._generator = null;
-
-		/**
-		 * The PMREM generators of the renderers that use this node. A generator
-		 * keeps its renderer alive, so the renderer is the key of a weak map, not
-		 * a node of the application that keeps the first renderer it has seen.
-		 *
-		 * @private
-		 * @type {WeakMap<Renderer, PMREMGenerator>}
-		 */
-		this._generators = new WeakMap();
-
-		/**
-		 * Weak references to the generators in `_generators` to dispose them with the node.
-		 *
-		 * @private
-		 * @type {Array<WeakRef<PMREMGenerator>>}
-		 */
-		this._generatorReferences = [];
 
 		const defaultTexture = new CubeTexture();
 		defaultTexture.isRenderTargetTexture = true;
@@ -256,7 +218,6 @@ class PMREMNode extends Node {
 	set value( value ) {
 
 		this._value = value;
-		this._pmrem = null;
 
 	}
 
@@ -286,53 +247,23 @@ class PMREMNode extends Node {
 
 	}
 
-	/**
-	 * Returns the PMREM generator for the given renderer. A generator renders with
-	 * the renderer it was created for, so the renderers do not share one.
-	 *
-	 * @private
-	 * @param {Renderer} renderer - The renderer.
-	 * @return {PMREMGenerator} The PMREM generator.
-	 */
-	_getGenerator( renderer ) {
-
-		if ( this._generator !== null ) return this._generator;
-
-		let generator = this._generators.get( renderer );
-
-		if ( generator === undefined ) {
-
-			generator = new PMREMGenerator( renderer );
-
-			this._generators.set( renderer, generator );
-
-			// forget the generators of the renderers that have been garbage collected
-
-			this._generatorReferences = this._generatorReferences.filter( ( reference ) => reference.deref() !== undefined );
-			this._generatorReferences.push( new WeakRef( generator ) );
-
-		}
-
-		return generator;
-
-	}
-
 	updateBefore( frame ) {
 
-		const renderer = frame.renderer;
 		const texture = this._value;
 
-		// a PMREM belongs to the renderer that has created it, a shared node uses the one of the renderer that updates it
+		let pmrem;
 
-		const pmrem = texture.isPMREMTexture === true ? texture : _getPMREMFromTexture( texture, renderer, this._getGenerator( renderer ) );
+		if ( texture.isPMREMTexture === true ) {
 
-		if ( pmrem !== null && pmrem !== this._pmrem ) {
+			pmrem = texture;
 
-			this._pmrem = pmrem;
+		} else {
 
-			this.updateFromTexture( pmrem );
+			pmrem = _getPMREMFromTexture( texture, frame.renderer );
 
 		}
+
+		if ( pmrem !== null ) this.updateFromTexture( pmrem );
 
 	}
 
@@ -363,22 +294,6 @@ class PMREMNode extends Node {
 		//
 
 		return this._texture.sample( materialEnvRotation.mul( uvNode ) ).level( roughnessToMip( levelNode, this._maxLod ) ).rgb;
-
-	}
-
-	dispose() {
-
-		super.dispose();
-
-		if ( this._generator !== null ) this._generator.dispose();
-
-		for ( const reference of this._generatorReferences ) {
-
-			const generator = reference.deref();
-
-			if ( generator !== undefined ) generator.dispose();
-
-		}
 
 	}
 
