@@ -861,7 +861,7 @@ class PLYLoader extends Loader {
 		// indices as the faces. Everything else ( custom properties, face colors and texture coordinates, unknown types,
 		// data that is too short ) goes to the generic reader, which also reports the errors.
 
-		function getTypedLayout( header ) {
+		function getTypedLayout( header, ascii ) {
 
 			if ( Object.keys( scope.customPropertyMapping ).length > 0 ) return null;
 
@@ -968,6 +968,10 @@ class PLYLoader extends Loader {
 
 				}
 
+				// the colors of a text have to be whole numbers of a byte
+
+				if ( ascii && layout.attributes[ 3 ] !== null && layout.attributes[ 3 ][ 0 ] !== 1 ) return null;
+
 			}
 
 			if ( face !== null && face.count > 0 ) {
@@ -1066,7 +1070,7 @@ class PLYLoader extends Loader {
 
 		function parseBinaryTyped( view, header, little ) {
 
-			const layout = getTypedLayout( header );
+			const layout = getTypedLayout( header, false );
 
 			if ( layout === null ) return null;
 
@@ -1129,6 +1133,69 @@ class PLYLoader extends Loader {
 				}
 
 				if ( at < 0 ) return null;
+
+			}
+
+			return createTypedGeometry( layout, attributes, index );
+
+		}
+
+		// the same for the text of the file, from its bytes
+
+		function parseASCIITyped( bytes, header ) {
+
+			const layout = getTypedLayout( header, true );
+
+			if ( layout === null ) return null;
+
+			let at = findBody( bytes );
+
+			if ( at < 0 ) return null;
+
+			let attributes = [ null, null, null, null ];
+			let index = null;
+
+			try {
+
+				for ( let i = 0; i < header.elements.length; i ++ ) {
+
+					const element = header.elements[ i ];
+					const count = element.count > 0 ? element.count : 0;
+
+					if ( element === layout.vertex ) {
+
+						// every number takes a byte at least
+
+						if ( count * element.properties.length > bytes.length - at ) return null;
+
+						attributes = createTypedAttributes( layout, count );
+
+						at = readVerticesASCII( bytes, at, count, layout, attributes );
+
+					} else if ( element === layout.face && count > 0 ) {
+
+						const result = readTrianglesASCII( bytes, at, count );
+
+						at = result.at;
+						index = result.index;
+
+					} else {
+
+						at = skipElementsASCII( bytes, at, count, element.properties );
+
+					}
+
+					// the text ends before the elements do: the generic reader keeps what it has got
+
+					if ( at < 0 ) return null;
+
+				}
+
+			} catch ( error ) {
+
+				if ( error === _fallback ) return null;
+
+				throw error;
 
 			}
 
@@ -1226,9 +1293,15 @@ class PLYLoader extends Loader {
 
 			if ( header.format === 'ascii' ) {
 
-				const text = new TextDecoder().decode( bytes );
+				geometry = parseASCIITyped( bytes, header );
 
-				geometry = parseASCII( text, header );
+				if ( geometry === null ) {
+
+					const text = new TextDecoder().decode( bytes );
+
+					geometry = parseASCII( text, header );
+
+				}
 
 			} else {
 
@@ -1499,6 +1572,453 @@ function skipElements( view, at, count, properties, little ) {
 			}
 
 			if ( at > length ) return - 1;
+
+		}
+
+	}
+
+	return at;
+
+}
+
+// The numbers of a text are read from its bytes. The spaces are those that the generic reader splits at, of the ASCII range: a byte
+// of 128 or more can be a space of Unicode, and sends the file to the generic reader ( by throwing _fallback ).
+
+const _powers = [ 1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 ];
+const _fallback = {};
+
+// the byte after the number that was read last, or -1 when the text has ended
+
+let _next = 0;
+
+function isSpace( c ) {
+
+	return c === 32 || ( c >= 9 && c <= 13 );
+
+}
+
+// the token from the byte at, as the string that the generic reader gets from its split
+
+function readToken( bytes, at, end ) {
+
+	let token = '';
+
+	for ( ; at < end && ! isSpace( bytes[ at ] ); at ++ ) {
+
+		if ( bytes[ at ] > 127 ) throw _fallback;
+
+		token += String.fromCharCode( bytes[ at ] );
+
+	}
+
+	_next = at;
+
+	return token;
+
+}
+
+// Reads the token from the byte at like parseInt(). Whole numbers of up to 15 digits, with a fraction that is cut off, are read
+// as they are, everything else by parseInt().
+
+function readInteger( bytes, at, end ) {
+
+	const start = at;
+
+	let negative = false;
+	let value = 0;
+
+	if ( bytes[ at ] === 45 || bytes[ at ] === 43 ) {
+
+		negative = bytes[ at ] === 45;
+		at ++;
+
+	}
+
+	const first = at;
+
+	for ( ; at < end && bytes[ at ] >= 48 && bytes[ at ] <= 57; at ++ ) value = value * 10 + bytes[ at ] - 48;
+
+	if ( at > first && at - first <= 15 ) {
+
+		if ( at < end && bytes[ at ] === 46 ) {
+
+			at ++;
+
+			while ( at < end && bytes[ at ] >= 48 && bytes[ at ] <= 57 ) at ++;
+
+		}
+
+		if ( at === end || isSpace( bytes[ at ] ) ) {
+
+			_next = at;
+
+			return negative ? - value : value;
+
+		}
+
+	}
+
+	return parseInt( readToken( bytes, start, end ) );
+
+}
+
+// Reads the token from the byte at like parseFloat(). Decimal numbers of up to 15 digits and a power of ten that is exact, are
+// one multiplication or division of two exact numbers, which is the number that parseFloat() finds. Everything else is read by it.
+
+function readFloat( bytes, at, end ) {
+
+	const start = at;
+
+	let negative = false;
+	let mantissa = 0;
+	let digits = 0;
+	let exponent = 0;
+	let any = false;
+
+	if ( bytes[ at ] === 45 || bytes[ at ] === 43 ) {
+
+		negative = bytes[ at ] === 45;
+		at ++;
+
+	}
+
+	for ( ; at < end && bytes[ at ] >= 48 && bytes[ at ] <= 57; at ++ ) {
+
+		mantissa = mantissa * 10 + bytes[ at ] - 48;
+		if ( mantissa !== 0 ) digits ++;
+		any = true;
+
+	}
+
+	if ( at < end && bytes[ at ] === 46 ) {
+
+		for ( at ++; at < end && bytes[ at ] >= 48 && bytes[ at ] <= 57; at ++ ) {
+
+			mantissa = mantissa * 10 + bytes[ at ] - 48;
+			if ( mantissa !== 0 ) digits ++;
+			exponent --;
+			any = true;
+
+		}
+
+	}
+
+	if ( any && at < end && ( bytes[ at ] === 101 || bytes[ at ] === 69 ) ) {
+
+		let p = at + 1;
+		let power = 0;
+		let negativePower = false;
+
+		if ( p < end && ( bytes[ p ] === 45 || bytes[ p ] === 43 ) ) {
+
+			negativePower = bytes[ p ] === 45;
+			p ++;
+
+		}
+
+		const first = p;
+
+		for ( ; p < end && p - first < 4 && bytes[ p ] >= 48 && bytes[ p ] <= 57; p ++ ) power = power * 10 + bytes[ p ] - 48;
+
+		// without digits it is no exponent
+
+		if ( p > first ) {
+
+			exponent += negativePower ? - power : power;
+			at = p;
+
+		}
+
+	}
+
+	if ( any && digits <= 15 && exponent >= - 22 && exponent <= 22 && ( at === end || isSpace( bytes[ at ] ) ) ) {
+
+		_next = at;
+
+		const value = exponent < 0 ? mantissa / _powers[ - exponent ] : mantissa * _powers[ exponent ];
+
+		return negative ? - value : value;
+
+	}
+
+	return parseFloat( readToken( bytes, start, end ) );
+
+}
+
+// the number of the next token, or -1 in _next when the text has ended
+
+function nextInteger( bytes, at, end ) {
+
+	while ( at < end && isSpace( bytes[ at ] ) ) at ++;
+
+	if ( at === end ) {
+
+		_next = - 1;
+
+		return 0;
+
+	}
+
+	return readInteger( bytes, at, end );
+
+}
+
+function nextFloat( bytes, at, end ) {
+
+	while ( at < end && isSpace( bytes[ at ] ) ) at ++;
+
+	if ( at === end ) {
+
+		_next = - 1;
+
+		return 0;
+
+	}
+
+	return readFloat( bytes, at, end );
+
+}
+
+// the byte after the next token, or -1 when the text has ended
+
+function skipToken( bytes, at, end ) {
+
+	while ( at < end && isSpace( bytes[ at ] ) ) at ++;
+
+	if ( at === end ) return - 1;
+
+	for ( ; at < end && ! isSpace( bytes[ at ] ); at ++ ) {
+
+		if ( bytes[ at ] > 127 ) throw _fallback;
+
+	}
+
+	return at;
+
+}
+
+// The first byte of the body: the first one that is no space after the first end_header that a space follows ( the generic reader
+// finds the body with a regular expression ), or -1.
+
+function findBody( bytes ) {
+
+	const end = bytes.length;
+
+	for ( let i = 0; i + 10 < end; i ++ ) {
+
+		if ( bytes[ i ] === 101 && bytes[ i + 1 ] === 110 && bytes[ i + 2 ] === 100 && bytes[ i + 3 ] === 95 && bytes[ i + 4 ] === 104 &&
+			bytes[ i + 5 ] === 101 && bytes[ i + 6 ] === 97 && bytes[ i + 7 ] === 100 && bytes[ i + 8 ] === 101 && bytes[ i + 9 ] === 114 &&
+			isSpace( bytes[ i + 10 ] ) ) {
+
+			let at = i + 10;
+
+			while ( at < end && isSpace( bytes[ at ] ) ) at ++;
+
+			// a byte of 128 or more could be a space of Unicode
+
+			if ( at < end ) return bytes[ at ] > 127 ? - 1 : at;
+
+		}
+
+	}
+
+	return - 1;
+
+}
+
+// Reads count vertices from the bytes into the attributes. Returns the byte after them, or -1 when the text ends first.
+
+function readVerticesASCII( bytes, at, count, layout, attributes ) {
+
+	const end = bytes.length;
+	const n = layout.types.length;
+
+	// where the number of every property goes
+
+	const integers = [];
+	const targets = [];
+	const steps = [];
+	const slots = [];
+	const colors = [];
+
+	for ( let p = 0; p < n; p ++ ) {
+
+		integers.push( layout.types[ p ] < 6 );
+		targets.push( null );
+		steps.push( 0 );
+		slots.push( 0 );
+		colors.push( false );
+
+	}
+
+	for ( let j = 0; j < 4; j ++ ) {
+
+		if ( attributes[ j ] === null ) continue;
+
+		const attribute = layout.attributes[ j ];
+
+		for ( let k = 0; k < attribute[ 1 ]; k ++ ) {
+
+			const p = attribute[ 2 + k ];
+
+			targets[ p ] = attributes[ j ].array;
+			steps[ p ] = attribute[ 1 ];
+			slots[ p ] = k;
+			colors[ p ] = j === 3;
+
+		}
+
+	}
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		for ( let p = 0; p < n; p ++ ) {
+
+			const value = integers[ p ] ? nextInteger( bytes, at, end ) : nextFloat( bytes, at, end );
+
+			at = _next;
+
+			if ( at < 0 ) return - 1;
+
+			if ( targets[ p ] !== null ) {
+
+				// a color that is no byte goes to the generic reader
+
+				if ( colors[ p ] && ! ( value >= 0 && value <= 255 ) ) throw _fallback;
+
+				targets[ p ][ i * steps[ p ] + slots[ p ] ] = value;
+
+			}
+
+		}
+
+	}
+
+	return at;
+
+}
+
+// Reads the vertex indices of count faces from the bytes like readTriangles().
+
+function readTrianglesASCII( bytes, at, count ) {
+
+	const end = bytes.length;
+
+	// every face takes a byte at least
+
+	if ( count > end - at ) return { at: - 1, index: null };
+
+	const attribute = new Uint32BufferAttribute( 3 * count, 1 );
+
+	let indices = attribute.array;
+	let w = 0;
+	let needs32 = false;
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		const items = nextInteger( bytes, at, end );
+
+		at = _next;
+
+		if ( at < 0 ) return { at: - 1, index: null };
+
+		if ( items === 3 || items === 4 ) {
+
+			const a = nextInteger( bytes, at, end );
+			at = _next;
+			if ( at < 0 ) return { at: - 1, index: null };
+
+			const b = nextInteger( bytes, at, end );
+			at = _next;
+			if ( at < 0 ) return { at: - 1, index: null };
+
+			const c = nextInteger( bytes, at, end );
+			at = _next;
+			if ( at < 0 ) return { at: - 1, index: null };
+
+			if ( w + 3 * ( items - 2 ) > indices.length ) {
+
+				const grown = new Uint32Array( indices.length * 2 + 6 );
+				grown.set( indices );
+				indices = grown;
+
+			}
+
+			indices[ w ++ ] = a;
+			indices[ w ++ ] = b;
+			indices[ w ++ ] = c;
+
+			if ( a >= 65535 || b >= 65535 || c >= 65535 ) needs32 = true;
+
+			if ( items === 4 ) {
+
+				const d = nextInteger( bytes, at, end );
+				at = _next;
+				if ( at < 0 ) return { at: - 1, index: null };
+
+				indices[ w ++ ] = a;
+				indices[ w ++ ] = c;
+				indices[ w ++ ] = d;
+
+				if ( d >= 65535 ) needs32 = true;
+
+			}
+
+		} else {
+
+			// the indices of the other polygons are left out
+
+			for ( let j = 0; j < items; j ++ ) {
+
+				at = skipToken( bytes, at, end );
+
+				if ( at < 0 ) return { at: - 1, index: null };
+
+			}
+
+		}
+
+	}
+
+	return { at: at, index: createIndex( attribute, indices, w, needs32 ) };
+
+}
+
+// Returns the byte after count elements that are not used, or -1 when the text ends first.
+
+function skipElementsASCII( bytes, at, count, properties ) {
+
+	const end = bytes.length;
+
+	if ( properties.length === 0 ) return at;
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		for ( let p = 0; p < properties.length; p ++ ) {
+
+			if ( properties[ p ].type === 'list' ) {
+
+				const items = nextInteger( bytes, at, end );
+
+				at = _next;
+
+				if ( at < 0 ) return - 1;
+
+				for ( let j = 0; j < items; j ++ ) {
+
+					at = skipToken( bytes, at, end );
+
+					if ( at < 0 ) return - 1;
+
+				}
+
+			} else {
+
+				at = skipToken( bytes, at, end );
+
+				if ( at < 0 ) return - 1;
+
+			}
 
 		}
 
