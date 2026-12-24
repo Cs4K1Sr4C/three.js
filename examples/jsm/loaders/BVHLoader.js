@@ -115,7 +115,7 @@ class BVHLoader extends Loader {
 	 */
 	parse( text ) {
 
-		// reads a string array (lines) from a BVH file
+		// reads the lines of a BVH file, lines.at is the start of the next one in lines.text,
 		// and outputs a skeleton structure including motion data
 
 		// returns thee root node:
@@ -131,7 +131,7 @@ class BVHLoader extends Loader {
 			}
 
 			const list = []; // collects flat array of all bones
-			const root = readNode( lines, nextLine( lines ), list );
+			readNode( lines, nextLine( lines ), list );
 
 			// read motion data
 
@@ -165,88 +165,141 @@ class BVHLoader extends Loader {
 
 			// read frame data line by line
 
-			for ( let i = 0; i < numFrames; i ++ ) {
-
-				tokens = nextLine( lines ).split( /[\s]+/ );
-				readFrameData( tokens, i * frameTime, root );
-
-			}
+			readFrames( lines, numFrames, frameTime, list );
 
 			return list;
 
 		}
 
 		/*
-			Recursively reads data from a single frame into the bone hierarchy.
-			The passed bone hierarchy has to be structured in the same order as the BVH file.
-			keyframe data is stored in bone.frames.
+			Reads the frames. The values of a frame are on one line, in the order of the channels of the bones
+			in the hierarchy. The position and the rotation of each bone are written to bone.positions
+			(3 values for each frame) and bone.rotations (4 values for each frame), the time of each frame
+			to bone.times.
 
-			- data: splitted string array (frame values), values are shift()ed so
-			this should be empty after parsing the whole hierarchy.
-			- frameTime: playback time for this keyframe.
-			- bone: the bone to read frame data from.
+			- lines: the lines of the file, the first frame is the next line that is not empty.
+			- numFrames: the number of frames.
+			- frameTime: the time between two frames.
+			- list: the flat list of all nodes, in the order of the file.
 		*/
-		function readFrameData( data, frameTime, bone ) {
+		function readFrames( lines, numFrames, frameTime, list ) {
 
-			// end sites have no motion data
+			const text = lines.text;
 
-			if ( bone.type === 'ENDSITE' ) return;
+			const bones = [];
+			const codes = [];
 
-			// add keyframe
+			// the number of values in a frame
 
-			const keyframe = {
-				time: frameTime,
-				position: new Vector3(),
-				rotation: new Quaternion()
-			};
+			let needed = 0;
 
-			bone.frames.push( keyframe );
+			for ( let i = 0; i < list.length; i ++ ) {
 
-			const quat = new Quaternion();
+				const bone = list[ i ];
 
-			const vx = new Vector3( 1, 0, 0 );
-			const vy = new Vector3( 0, 1, 0 );
-			const vz = new Vector3( 0, 0, 1 );
+				// end sites have no motion data
 
-			// parse values for each channel in node
+				if ( bone.type === 'ENDSITE' ) continue;
 
-			for ( let i = 0; i < bone.channels.length; i ++ ) {
+				const boneCodes = [];
 
-				switch ( bone.channels[ i ] ) {
+				for ( let j = 0; j < bone.channels.length; j ++ ) {
 
-					case 'Xposition':
-						keyframe.position.x = parseFloat( data.shift().trim() );
-						break;
-					case 'Yposition':
-						keyframe.position.y = parseFloat( data.shift().trim() );
-						break;
-					case 'Zposition':
-						keyframe.position.z = parseFloat( data.shift().trim() );
-						break;
-					case 'Xrotation':
-						quat.setFromAxisAngle( vx, parseFloat( data.shift().trim() ) * Math.PI / 180 );
-						keyframe.rotation.multiply( quat );
-						break;
-					case 'Yrotation':
-						quat.setFromAxisAngle( vy, parseFloat( data.shift().trim() ) * Math.PI / 180 );
-						keyframe.rotation.multiply( quat );
-						break;
-					case 'Zrotation':
-						quat.setFromAxisAngle( vz, parseFloat( data.shift().trim() ) * Math.PI / 180 );
-						keyframe.rotation.multiply( quat );
-						break;
-					default:
-						console.warn( 'THREE.BVHLoader: Invalid channel type.' );
+					const code = getChannelCode( bone.channels[ j ] );
+
+					if ( code >= 0 ) needed ++;
+
+					boneCodes.push( code );
 
 				}
 
+				bones.push( bone );
+				codes.push( boneCodes );
+
 			}
 
-			// parse child nodes
+			// the header can say more frames than there are: a frame has at least a character for each of its values
 
-			for ( let i = 0; i < bone.children.length; i ++ ) {
+			const frames = Math.max( 0, Math.min( numFrames, Math.floor( ( text.length - lines.at ) / Math.max( needed, 1 ) ) ) );
 
-				readFrameData( data, frameTime, bone.children[ i ] );
+			const times = new Float32Array( frames );
+			const values = new Float64Array( needed );
+
+			for ( let i = 0; i < bones.length; i ++ ) {
+
+				bones[ i ].times = times;
+				bones[ i ].positions = new Float32Array( frames * 3 );
+				bones[ i ].rotations = new Float32Array( frames * 4 );
+
+			}
+
+			for ( let i = 0; i < numFrames; i ++ ) {
+
+				lines.at = readValues( text, lines.at, values, needed );
+
+				times[ i ] = i * frameTime;
+
+				let k = 0;
+
+				for ( let j = 0; j < bones.length; j ++ ) {
+
+					const bone = bones[ j ];
+					const boneCodes = codes[ j ];
+
+					let x = 0, y = 0, z = 0;
+
+					_rotation.set( 0, 0, 0, 1 );
+
+					// parse values for each channel in node
+
+					for ( let c = 0; c < boneCodes.length; c ++ ) {
+
+						switch ( boneCodes[ c ] ) {
+
+							case 0:
+								x = values[ k ++ ];
+								break;
+							case 1:
+								y = values[ k ++ ];
+								break;
+							case 2:
+								z = values[ k ++ ];
+								break;
+							case 3:
+								_quat.setFromAxisAngle( _vx, values[ k ++ ] * Math.PI / 180 );
+								_rotation.multiply( _quat );
+								break;
+							case 4:
+								_quat.setFromAxisAngle( _vy, values[ k ++ ] * Math.PI / 180 );
+								_rotation.multiply( _quat );
+								break;
+							case 5:
+								_quat.setFromAxisAngle( _vz, values[ k ++ ] * Math.PI / 180 );
+								_rotation.multiply( _quat );
+								break;
+							default:
+								console.warn( 'THREE.BVHLoader: Invalid channel type.' );
+
+						}
+
+					}
+
+					// the animation system animates the position property,
+					// so we have to add the joint offset to all values
+
+					const positions = bone.positions;
+					const rotations = bone.rotations;
+
+					positions[ i * 3 ] = x + bone.offset.x;
+					positions[ i * 3 + 1 ] = y + bone.offset.y;
+					positions[ i * 3 + 2 ] = z + bone.offset.z;
+
+					rotations[ i * 4 ] = _rotation.x;
+					rotations[ i * 4 + 1 ] = _rotation.y;
+					rotations[ i * 4 + 2 ] = _rotation.z;
+					rotations[ i * 4 + 3 ] = _rotation.w;
+
+				}
 
 			}
 
@@ -263,7 +316,7 @@ class BVHLoader extends Loader {
 		*/
 		function readNode( lines, firstline, list ) {
 
-			const node = { name: '', type: '', frames: [] };
+			const node = { name: '', type: '', times: null, positions: null, rotations: null };
 			list.push( node );
 
 			// parse node type and name
@@ -406,41 +459,15 @@ class BVHLoader extends Loader {
 				if ( bone.type === 'ENDSITE' )
 					continue;
 
-				// track data
-
-				const times = [];
-				const positions = [];
-				const rotations = [];
-
-				for ( let j = 0; j < bone.frames.length; j ++ ) {
-
-					const frame = bone.frames[ j ];
-
-					times.push( frame.time );
-
-					// the animation system animates the position property,
-					// so we have to add the joint offset to all values
-
-					positions.push( frame.position.x + bone.offset.x );
-					positions.push( frame.position.y + bone.offset.y );
-					positions.push( frame.position.z + bone.offset.z );
-
-					rotations.push( frame.rotation.x );
-					rotations.push( frame.rotation.y );
-					rotations.push( frame.rotation.z );
-					rotations.push( frame.rotation.w );
-
-				}
-
 				if ( scope.animateBonePositions ) {
 
-					tracks.push( new VectorKeyframeTrack( bone.name + '.position', times, positions ) );
+					tracks.push( new VectorKeyframeTrack( bone.name + '.position', bone.times.slice(), bone.positions ) );
 
 				}
 
 				if ( scope.animateBoneRotations ) {
 
-					tracks.push( new QuaternionKeyframeTrack( bone.name + '.quaternion', times, rotations ) );
+					tracks.push( new QuaternionKeyframeTrack( bone.name + '.quaternion', bone.times.slice(), bone.rotations ) );
 
 				}
 
@@ -451,21 +478,43 @@ class BVHLoader extends Loader {
 		}
 
 		/*
-			returns the next non-empty line in lines
+			returns the next non-empty line, the lines end at a return or a line feed
 		*/
 		function nextLine( lines ) {
 
-			let line;
-			// skip empty lines
-			while ( ( line = lines.shift().trim() ).length === 0 ) { }
+			const text = lines.text;
+			const length = text.length;
 
-			return line;
+			let at = lines.at;
+
+			// skip empty lines
+			while ( at < length ) {
+
+				let end = at;
+
+				while ( end < length && text.charCodeAt( end ) !== 10 && text.charCodeAt( end ) !== 13 ) end ++;
+
+				const line = text.substring( at, end ).trim();
+
+				at = end + 1;
+
+				if ( line.length > 0 ) {
+
+					lines.at = at;
+
+					return line;
+
+				}
+
+			}
+
+			throw new TypeError( 'THREE.BVHLoader: Unexpected end of the data.' );
 
 		}
 
 		const scope = this;
 
-		const lines = text.split( /[\r\n]+/g );
+		const lines = { text: text, at: 0 };
 
 		const bones = readBvh( lines );
 
@@ -480,6 +529,161 @@ class BVHLoader extends Loader {
 		};
 
 	}
+
+}
+
+const _vx = new Vector3( 1, 0, 0 );
+const _vy = new Vector3( 0, 1, 0 );
+const _vz = new Vector3( 0, 0, 1 );
+const _quat = new Quaternion();
+const _rotation = new Quaternion();
+
+function getChannelCode( name ) {
+
+	switch ( name ) {
+
+		case 'Xposition': return 0;
+		case 'Yposition': return 1;
+		case 'Zposition': return 2;
+		case 'Xrotation': return 3;
+		case 'Yrotation': return 4;
+		case 'Zrotation': return 5;
+		default: return - 1;
+
+	}
+
+}
+
+// Reads count numbers from the next line that is not empty, as parseFloat() reads the tokens of the line split on spaces.
+// Returns the end of the line.
+
+function readValues( text, at, values, count ) {
+
+	const length = text.length;
+
+	// the spaces before the line and the empty lines
+
+	while ( at < length && isSpace( text.charCodeAt( at ) ) ) at ++;
+
+	if ( at >= length ) throw new TypeError( 'THREE.BVHLoader: Unexpected end of the data.' );
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		if ( i > 0 ) {
+
+			let c = text.charCodeAt( at );
+
+			while ( at < length && c !== 10 && c !== 13 && isSpace( c ) ) c = text.charCodeAt( ++ at );
+
+			if ( at >= length || c === 10 || c === 13 ) throw new TypeError( 'THREE.BVHLoader: Too few values in a frame.' );
+
+		}
+
+		values[ i ] = readFloat( text, at, length );
+		at = _next;
+
+	}
+
+	// the rest of the line
+
+	while ( at < length && text.charCodeAt( at ) !== 10 && text.charCodeAt( at ) !== 13 ) at ++;
+
+	return at;
+
+}
+
+function isSpace( c ) {
+
+	if ( c < 128 ) return c === 32 || ( c >= 9 && c <= 13 );
+
+	return c === 0xa0 || c === 0x1680 || ( c >= 0x2000 && c <= 0x200a ) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff;
+
+}
+
+const _powers = [ 1, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 ];
+
+// the character after the token that was read last
+
+let _next = 0;
+
+// Reads the token from the character at like parseFloat(). Decimal numbers of up to 15 digits and a power of ten that is exact, are
+// one multiplication or division of two exact numbers, which is the number that parseFloat() finds. Everything else is read by it.
+
+function readFloat( text, at, end ) {
+
+	const start = at;
+
+	let negative = false;
+	let mantissa = 0;
+	let exponent = 0;
+
+	let c = text.charCodeAt( at );
+
+	if ( c === 45 || c === 43 ) {
+
+		negative = c === 45;
+		c = text.charCodeAt( ++ at );
+
+	}
+
+	const first = at;
+
+	for ( ; c >= 48 && c <= 57; c = text.charCodeAt( ++ at ) ) mantissa = mantissa * 10 + c - 48;
+
+	let any = at > first;
+
+	if ( c === 46 ) {
+
+		const point = ++ at;
+
+		for ( c = text.charCodeAt( at ); c >= 48 && c <= 57; c = text.charCodeAt( ++ at ) ) mantissa = mantissa * 10 + c - 48;
+
+		exponent = point - at;
+		any = any || at > point;
+
+	}
+
+	if ( c === 101 || c === 69 ) {
+
+		let p = at + 1;
+		let power = 0;
+		let negativePower = false;
+
+		c = text.charCodeAt( p );
+
+		if ( c === 45 || c === 43 ) {
+
+			negativePower = c === 45;
+			c = text.charCodeAt( ++ p );
+
+		}
+
+		// an exponent without digits is 0, parseFloat() reads 1e as 1
+
+		for ( ; c >= 48 && c <= 57; c = text.charCodeAt( ++ p ) ) power = power * 10 + c - 48;
+
+		exponent += negativePower ? - power : power;
+		at = p;
+
+	}
+
+	if ( any && mantissa < 1e15 && exponent >= - 22 && exponent <= 22 && ( at >= end || c === 32 || ( c >= 9 && c <= 13 ) || ( c > 127 && isSpace( c ) ) ) ) {
+
+		_next = at;
+
+		const value = exponent < 0 ? mantissa / _powers[ - exponent ] : mantissa * _powers[ exponent ];
+
+		return negative ? - value : value;
+
+	}
+
+	// the end of the token, from where the number stopped
+
+	while ( at < end && ! isSpace( text.charCodeAt( at ) ) ) at ++;
+
+	_next = at;
+
+	return parseFloat( text.substring( start, at ) );
 
 }
 
