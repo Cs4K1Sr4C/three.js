@@ -59,6 +59,15 @@ class ExtrudeGeometry extends BufferGeometry {
 
 		const scope = this;
 
+		// With the default UV generator the vertices and the uvs of the faces are written straight into
+		// float32 arrays. A custom UV generator is called with all the vertices so far, as an array of numbers.
+
+		const worldUV = options.UVGenerator === undefined;
+
+		let positions = new Float32Array( 0 );
+		let uvCoords = new Float32Array( 0 );
+		let vertexCount = 0;
+
 		const verticesArray = [];
 		const uvArray = [];
 
@@ -71,12 +80,38 @@ class ExtrudeGeometry extends BufferGeometry {
 
 		// build geometry
 
-		this.setAttribute( 'position', new Float32BufferAttribute( verticesArray, 3 ) );
-		this.setAttribute( 'uv', new Float32BufferAttribute( uvArray, 2 ) );
+		if ( worldUV ) {
+
+			this.setAttribute( 'position', new Float32BufferAttribute( positions.subarray( 0, vertexCount * 3 ), 3 ) );
+			this.setAttribute( 'uv', new Float32BufferAttribute( uvCoords.subarray( 0, vertexCount * 2 ), 2 ) );
+
+		} else {
+
+			this.setAttribute( 'position', new Float32BufferAttribute( verticesArray, 3 ) );
+			this.setAttribute( 'uv', new Float32BufferAttribute( uvArray, 2 ) );
+
+		}
 
 		this.computeVertexNormals();
 
 		// functions
+
+		// makes room for count more vertices in the float32 arrays
+
+		function reserve( count ) {
+
+			const needed = vertexCount + count;
+
+			if ( needed * 3 > positions.length ) {
+
+				const capacity = Math.max( needed, positions.length / 3 * 2 );
+
+				positions = grow( positions, capacity * 3 );
+				uvCoords = grow( uvCoords, capacity * 2 );
+
+			}
+
+		}
 
 		function addShape( shape ) {
 
@@ -457,6 +492,10 @@ class ExtrudeGeometry extends BufferGeometry {
 
 			const bs = bevelSize + bevelOffset;
 
+			// room for the faces of the shape at once: 2 lids of flen triangles and 2 triangles for every quad of the sides
+
+			if ( worldUV ) reserve( flen * 6 + vlen * ( steps + bevelSegments * 2 ) * 6 );
+
 			// Back facing vertices
 
 			for ( let i = 0; i < vlen; i ++ ) {
@@ -573,7 +612,7 @@ class ExtrudeGeometry extends BufferGeometry {
 
 			function buildLidFaces() {
 
-				const start = verticesArray.length / 3;
+				const start = vertexCount;
 
 				if ( bevelEnabled ) {
 
@@ -623,7 +662,7 @@ class ExtrudeGeometry extends BufferGeometry {
 
 				}
 
-				scope.addGroup( start, verticesArray.length / 3 - start, 0 );
+				scope.addGroup( start, vertexCount - start, 0 );
 
 			}
 
@@ -631,7 +670,7 @@ class ExtrudeGeometry extends BufferGeometry {
 
 			function buildSideFaces() {
 
-				const start = verticesArray.length / 3;
+				const start = vertexCount;
 				let layeroffset = 0;
 				sidewalls( contour, layeroffset );
 				layeroffset += contour.length;
@@ -647,7 +686,7 @@ class ExtrudeGeometry extends BufferGeometry {
 				}
 
 
-				scope.addGroup( start, verticesArray.length / 3 - start, 1 );
+				scope.addGroup( start, vertexCount - start, 1 );
 
 
 			}
@@ -693,11 +732,38 @@ class ExtrudeGeometry extends BufferGeometry {
 
 			function f3( a, b, c ) {
 
+				if ( worldUV ) {
+
+					reserve( 3 );
+
+					// the same uvs as WorldUVGenerator.generateTopUV()
+
+					const i = vertexCount * 3, u = vertexCount * 2;
+					const pa = a * 3, pb = b * 3, pc = c * 3;
+
+					const ax = placeholder[ pa ], ay = placeholder[ pa + 1 ];
+					const bx = placeholder[ pb ], by = placeholder[ pb + 1 ];
+					const cx = placeholder[ pc ], cy = placeholder[ pc + 1 ];
+
+					positions[ i ] = ax; positions[ i + 1 ] = ay; positions[ i + 2 ] = placeholder[ pa + 2 ];
+					positions[ i + 3 ] = bx; positions[ i + 4 ] = by; positions[ i + 5 ] = placeholder[ pb + 2 ];
+					positions[ i + 6 ] = cx; positions[ i + 7 ] = cy; positions[ i + 8 ] = placeholder[ pc + 2 ];
+
+					uvCoords[ u ] = ax; uvCoords[ u + 1 ] = ay;
+					uvCoords[ u + 2 ] = bx; uvCoords[ u + 3 ] = by;
+					uvCoords[ u + 4 ] = cx; uvCoords[ u + 5 ] = cy;
+
+					vertexCount += 3;
+
+					return;
+
+				}
+
 				addVertex( a );
 				addVertex( b );
 				addVertex( c );
 
-				const nextIndex = verticesArray.length / 3;
+				const nextIndex = vertexCount;
 				const uvs = uvgen.generateTopUV( scope, verticesArray, nextIndex - 3, nextIndex - 2, nextIndex - 1 );
 
 				addUV( uvs[ 0 ] );
@@ -708,6 +774,51 @@ class ExtrudeGeometry extends BufferGeometry {
 
 			function f4( a, b, c, d ) {
 
+				if ( worldUV ) {
+
+					reserve( 6 );
+
+					// the same uvs as WorldUVGenerator.generateSideWallUV()
+
+					const i = vertexCount * 3, u = vertexCount * 2;
+					const pa = a * 3, pb = b * 3, pc = c * 3, pd = d * 3;
+
+					const ax = placeholder[ pa ], ay = placeholder[ pa + 1 ], az = placeholder[ pa + 2 ];
+					const bx = placeholder[ pb ], by = placeholder[ pb + 1 ], bz = placeholder[ pb + 2 ];
+					const cx = placeholder[ pc ], cy = placeholder[ pc + 1 ], cz = placeholder[ pc + 2 ];
+					const dx = placeholder[ pd ], dy = placeholder[ pd + 1 ], dz = placeholder[ pd + 2 ];
+
+					// the triangles are a, b, d and b, c, d
+
+					positions[ i ] = ax; positions[ i + 1 ] = ay; positions[ i + 2 ] = az;
+					positions[ i + 3 ] = bx; positions[ i + 4 ] = by; positions[ i + 5 ] = bz;
+					positions[ i + 6 ] = dx; positions[ i + 7 ] = dy; positions[ i + 8 ] = dz;
+
+					positions[ i + 9 ] = bx; positions[ i + 10 ] = by; positions[ i + 11 ] = bz;
+					positions[ i + 12 ] = cx; positions[ i + 13 ] = cy; positions[ i + 14 ] = cz;
+					positions[ i + 15 ] = dx; positions[ i + 16 ] = dy; positions[ i + 17 ] = dz;
+
+					const alongX = Math.abs( ay - by ) < Math.abs( ax - bx );
+
+					const ua = alongX ? ax : ay;
+					const ub = alongX ? bx : by;
+					const uc = alongX ? cx : cy;
+					const ud = alongX ? dx : dy;
+
+					uvCoords[ u ] = ua; uvCoords[ u + 1 ] = 1 - az;
+					uvCoords[ u + 2 ] = ub; uvCoords[ u + 3 ] = 1 - bz;
+					uvCoords[ u + 4 ] = ud; uvCoords[ u + 5 ] = 1 - dz;
+
+					uvCoords[ u + 6 ] = ub; uvCoords[ u + 7 ] = 1 - bz;
+					uvCoords[ u + 8 ] = uc; uvCoords[ u + 9 ] = 1 - cz;
+					uvCoords[ u + 10 ] = ud; uvCoords[ u + 11 ] = 1 - dz;
+
+					vertexCount += 6;
+
+					return;
+
+				}
+
 				addVertex( a );
 				addVertex( b );
 				addVertex( d );
@@ -717,7 +828,7 @@ class ExtrudeGeometry extends BufferGeometry {
 				addVertex( d );
 
 
-				const nextIndex = verticesArray.length / 3;
+				const nextIndex = vertexCount;
 				const uvs = uvgen.generateSideWallUV( scope, verticesArray, nextIndex - 6, nextIndex - 3, nextIndex - 2, nextIndex - 1 );
 
 				addUV( uvs[ 0 ] );
@@ -735,6 +846,8 @@ class ExtrudeGeometry extends BufferGeometry {
 				verticesArray.push( placeholder[ index * 3 + 0 ] );
 				verticesArray.push( placeholder[ index * 3 + 1 ] );
 				verticesArray.push( placeholder[ index * 3 + 2 ] );
+
+				vertexCount ++;
 
 			}
 
@@ -802,6 +915,17 @@ class ExtrudeGeometry extends BufferGeometry {
 		return new ExtrudeGeometry( geometryShapes, data.options );
 
 	}
+
+}
+
+// a bigger copy of a typed array
+
+function grow( array, length ) {
+
+	const grown = new array.constructor( length );
+	grown.set( array );
+
+	return grown;
 
 }
 
