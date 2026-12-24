@@ -1,6 +1,7 @@
 import { BufferGeometry } from '../core/BufferGeometry.js';
 import { Float32BufferAttribute } from '../core/BufferAttribute.js';
 import { Vector3 } from '../math/Vector3.js';
+import { EdgeTable } from './EdgeTable.js';
 
 /**
  * Can be used as a helper object to visualize a geometry as a wireframe.
@@ -50,19 +51,81 @@ class WireframeGeometry extends BufferGeometry {
 
 			// buffer
 
-			const vertices = [];
-			const edges = new Set();
+			let vertices = new Float32Array( 6 * 256 );
+			let vertexLength = 0;
 
 			// helper variables
 
 			const start = new Vector3();
 			const end = new Vector3();
 
+			const position = geometry.attributes.position;
+			const positionCount = position !== undefined ? position.count : 0;
+
+			// Vertices at the same position get the same number, and an edge is found by the numbers of its two
+			// vertices. The number of each position of the geometry is kept once it is known.
+
+			const numbers = new Int32Array( positionCount );
+			const table = new EdgeTable( positionCount, ( geometry.index !== null ? geometry.index.count : positionCount ) / 2 );
+
+			const numberOf = ( index ) => {
+
+				let number = numbers[ index ];
+
+				if ( ! number ) {
+
+					start.fromBufferAttribute( position, index );
+
+					number = table.vertex( start.x, start.y, start.z );
+
+					if ( index < positionCount ) numbers[ index ] = number;
+
+				}
+
+				return number;
+
+			};
+
+			// an edge is unique if no edge between the same two positions ( in either direction ) was seen before
+
+			const isUniqueEdge = ( index1, index2 ) => {
+
+				const offset = table.edge( numberOf( index1 ), numberOf( index2 ) );
+
+				if ( table.edges[ offset + 2 ] !== 0 ) return false;
+
+				table.edges[ offset + 2 ] = 1;
+
+				return true;
+
+			};
+
+			// adds the segment from start to end
+
+			const addSegment = () => {
+
+				if ( vertexLength + 6 > vertices.length ) {
+
+					const grown = new Float32Array( vertices.length * 2 );
+					grown.set( vertices );
+					vertices = grown;
+
+				}
+
+				vertices[ vertexLength ] = start.x;
+				vertices[ vertexLength + 1 ] = start.y;
+				vertices[ vertexLength + 2 ] = start.z;
+				vertices[ vertexLength + 3 ] = end.x;
+				vertices[ vertexLength + 4 ] = end.y;
+				vertices[ vertexLength + 5 ] = end.z;
+				vertexLength += 6;
+
+			};
+
 			if ( geometry.index !== null ) {
 
 				// indexed BufferGeometry
 
-				const position = geometry.attributes.position;
 				const indices = geometry.index;
 				let groups = geometry.groups;
 
@@ -88,13 +151,12 @@ class WireframeGeometry extends BufferGeometry {
 							const index1 = indices.getX( i + j );
 							const index2 = indices.getX( i + ( j + 1 ) % 3 );
 
-							start.fromBufferAttribute( position, index1 );
-							end.fromBufferAttribute( position, index2 );
+							if ( isUniqueEdge( index1, index2 ) === true ) {
 
-							if ( isUniqueEdge( start, end, edges ) === true ) {
+								start.fromBufferAttribute( position, index1 );
+								end.fromBufferAttribute( position, index2 );
 
-								vertices.push( start.x, start.y, start.z );
-								vertices.push( end.x, end.y, end.z );
+								addSegment();
 
 							}
 
@@ -108,8 +170,6 @@ class WireframeGeometry extends BufferGeometry {
 
 				// non-indexed BufferGeometry
 
-				const position = geometry.attributes.position;
-
 				for ( let i = 0, l = ( position.count / 3 ); i < l; i ++ ) {
 
 					for ( let j = 0; j < 3; j ++ ) {
@@ -120,13 +180,12 @@ class WireframeGeometry extends BufferGeometry {
 						const index1 = 3 * i + j;
 						const index2 = 3 * i + ( ( j + 1 ) % 3 );
 
-						start.fromBufferAttribute( position, index1 );
-						end.fromBufferAttribute( position, index2 );
+						if ( isUniqueEdge( index1, index2 ) === true ) {
 
-						if ( isUniqueEdge( start, end, edges ) === true ) {
+							start.fromBufferAttribute( position, index1 );
+							end.fromBufferAttribute( position, index2 );
 
-							vertices.push( start.x, start.y, start.z );
-							vertices.push( end.x, end.y, end.z );
+							addSegment();
 
 						}
 
@@ -138,7 +197,7 @@ class WireframeGeometry extends BufferGeometry {
 
 			// build geometry
 
-			this.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+			this.setAttribute( 'position', new Float32BufferAttribute( vertices.subarray( 0, vertexLength ), 3 ) );
 
 		}
 
@@ -155,25 +214,5 @@ class WireframeGeometry extends BufferGeometry {
 	}
 
 }
-
-function isUniqueEdge( start, end, edges ) {
-
-	const hash1 = `${start.x},${start.y},${start.z}-${end.x},${end.y},${end.z}`;
-	const hash2 = `${end.x},${end.y},${end.z}-${start.x},${start.y},${start.z}`; // coincident edge
-
-	if ( edges.has( hash1 ) === true || edges.has( hash2 ) === true ) {
-
-		return false;
-
-	} else {
-
-		edges.add( hash1 );
-		edges.add( hash2 );
-		return true;
-
-	}
-
-}
-
 
 export { WireframeGeometry };
