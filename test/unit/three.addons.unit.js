@@ -17,6 +17,7 @@ import './addons/objects/StaticGroup.tests.js';
 import './addons/objects/BVHMesh.tests.js';
 import './addons/loaders/FBXLoader.tests.js';
 import './addons/loaders/GLTFLoader.tests.js';
+import './addons/loaders/PLYLoader.tests.js';
 import './addons/loaders/HDRLoader.tests.js';
 import './addons/loaders/KSPLATLoader.tests.js';
 import './addons/loaders/GaussianSplatPLYLoader.tests.js';
