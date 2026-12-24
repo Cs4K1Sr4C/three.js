@@ -1,3 +1,4 @@
+import { Vector4 } from '../math/Vector4.js';
 import { Vector3 } from '../math/Vector3.js';
 import { Vector2 } from '../math/Vector2.js';
 import { Sphere } from '../math/Sphere.js';
@@ -18,8 +19,16 @@ const _vA = /*@__PURE__*/ new Vector3();
 const _vB = /*@__PURE__*/ new Vector3();
 const _vC = /*@__PURE__*/ new Vector3();
 
-const _tempA = /*@__PURE__*/ new Vector3();
-const _morphA = /*@__PURE__*/ new Vector3();
+const _nA = /*@__PURE__*/ new Vector3();
+const _nB = /*@__PURE__*/ new Vector3();
+const _nC = /*@__PURE__*/ new Vector3();
+
+const _uvA = /*@__PURE__*/ new Vector2();
+const _uvB = /*@__PURE__*/ new Vector2();
+const _uvC = /*@__PURE__*/ new Vector2();
+
+const _tempA = /*@__PURE__*/ new Vector4();
+const _morphA = /*@__PURE__*/ new Vector4();
 
 const _intersectionPoint = /*@__PURE__*/ new Vector3();
 const _intersectionPointWorld = /*@__PURE__*/ new Vector3();
@@ -33,11 +42,11 @@ function getPositionArray( object, geometry ) {
 
 	if ( position === undefined || position.isBufferAttribute !== true || position.itemSize !== 3 || ! ( position.array instanceof Float32Array ) ) return null;
 
-	// morph targets and skinning change the vertices that getVertexPosition() returns
+	// morph targets and skinning change the vertices that getVertexAttribute() returns
 
 	if ( geometry.morphAttributes.position && object.morphTargetInfluences ) return null;
 
-	if ( object.getVertexPosition !== Mesh.prototype.getVertexPosition ) return null;
+	if ( object.getVertexAttribute !== Mesh.prototype.getVertexAttribute ) return null;
 
 	return position.array;
 
@@ -216,27 +225,41 @@ class Mesh extends Object3D {
 	 */
 	getVertexPosition( index, target ) {
 
+		return this.getVertexAttribute( 'position', index, target );
+
+	}
+
+	/**
+	 * Returns the local-space value of the given vertex attribute at the given index,
+	 * taking into account the current animation state of both morph targets and skinning.
+	 *
+	 * @param {string} name - The attribute name.
+	 * @param {number} index - The vertex index.
+	 * @param {Vector2|Vector3|Vector4} target - The target object that is used to store the method's result.
+	 * @return {Vector2|Vector3|Vector4} The vertex attribute value in local space.
+	 */
+	getVertexAttribute( name, index, target ) {
+
 		const geometry = this.geometry;
-		const position = geometry.attributes.position;
-		const morphPosition = geometry.morphAttributes.position;
+		const attribute = geometry.attributes[ name ];
+		const morphAttribute = geometry.morphAttributes[ name ];
 		const morphTargetsRelative = geometry.morphTargetsRelative;
 
-		target.fromBufferAttribute( position, index );
+		target.fromBufferAttribute( attribute, index );
 
 		const morphInfluences = this.morphTargetInfluences;
 
-		if ( morphPosition && morphInfluences ) {
+		if ( morphAttribute && morphInfluences ) {
 
-			_morphA.set( 0, 0, 0 );
+			_morphA.setScalar( 0 );
 
-			for ( let i = 0, il = morphPosition.length; i < il; i ++ ) {
+			for ( let i = 0, il = morphAttribute.length; i < il; i ++ ) {
 
 				const influence = morphInfluences[ i ];
-				const morphAttribute = morphPosition[ i ];
 
 				if ( influence === 0 ) continue;
 
-				_tempA.fromBufferAttribute( morphAttribute, index );
+				_tempA.fromBufferAttribute( morphAttribute[ i ], index );
 
 				if ( morphTargetsRelative ) {
 
@@ -503,9 +526,9 @@ function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, n
 
 	} else {
 
-		object.getVertexPosition( a, _vA );
-		object.getVertexPosition( b, _vB );
-		object.getVertexPosition( c, _vC );
+		object.getVertexAttribute( 'position', a, _vA );
+		object.getVertexAttribute( 'position', b, _vB );
+		object.getVertexAttribute( 'position', c, _vC );
 
 	}
 
@@ -518,19 +541,40 @@ function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, n
 
 		if ( uv ) {
 
-			intersection.uv = Triangle.getInterpolatedAttribute( uv, a, b, c, barycoord, new Vector2() );
+			object.getVertexAttribute( 'uv', a, _uvA );
+			object.getVertexAttribute( 'uv', b, _uvB );
+			object.getVertexAttribute( 'uv', c, _uvC );
+
+			intersection.uv = new Vector2()
+				.addScaledVector( _uvA, barycoord.x )
+				.addScaledVector( _uvB, barycoord.y )
+				.addScaledVector( _uvC, barycoord.z );
 
 		}
 
 		if ( uv1 ) {
 
-			intersection.uv1 = Triangle.getInterpolatedAttribute( uv1, a, b, c, barycoord, new Vector2() );
+			object.getVertexAttribute( 'uv1', a, _uvA );
+			object.getVertexAttribute( 'uv1', b, _uvB );
+			object.getVertexAttribute( 'uv1', c, _uvC );
+
+			intersection.uv1 = new Vector2()
+				.addScaledVector( _uvA, barycoord.x )
+				.addScaledVector( _uvB, barycoord.y )
+				.addScaledVector( _uvC, barycoord.z );
 
 		}
 
 		if ( normal ) {
 
-			intersection.normal = Triangle.getInterpolatedAttribute( normal, a, b, c, barycoord, new Vector3() );
+			object.getVertexAttribute( 'normal', a, _nA );
+			object.getVertexAttribute( 'normal', b, _nB );
+			object.getVertexAttribute( 'normal', c, _nC );
+
+			intersection.normal = new Vector3()
+				.addScaledVector( _nA, barycoord.x )
+				.addScaledVector( _nB, barycoord.y )
+				.addScaledVector( _nC, barycoord.z );
 
 			if ( intersection.normal.dot( ray.direction ) > 0 ) {
 

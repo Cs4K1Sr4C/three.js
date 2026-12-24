@@ -139,11 +139,15 @@ export default QUnit.module( 'Nodes', () => {
 
 			}
 
-			QUnit.test( 'dispose() disposes the generator of every renderer that has used the node (webgl)', async ( assert ) => {
+			QUnit.test( 'the generator of a renderer is disposed together with the renderer (webgl)', async ( assert ) => {
 
-				const renderers = [ await getSharedRenderer( 'webgl' ), await getOtherRenderer( 'webgl' ) ];
+				const renderer = new WebGPURenderer( { antialias: false, forceWebGL: true } );
 
-				if ( renderers.includes( null ) ) {
+				try {
+
+					await renderer.init();
+
+				} catch ( error ) {
 
 					assert.ok( true, 'SKIPPED: "webgl" backend is not available in this environment.' );
 					return;
@@ -155,17 +159,18 @@ export default QUnit.module( 'Nodes', () => {
 				const camera = new OrthographicCamera( - 1, 1, 1, - 1, 0.1, 10 );
 				camera.position.z = 5;
 
-				const node = scene.children[ 0 ].material.envNode;
-				const targets = renderers.map( () => new RenderTarget( 8, 8 ) );
+				const target = new RenderTarget( 8, 8 );
 
-				// the generators are the internals of the node, count how many of them are disposed
+				// the generator is an internal of the renderer, count how many generators are disposed
 
 				const dispose = PMREMGenerator.prototype.dispose;
 				let disposed = 0;
 
 				try {
 
-					for ( let j = 0; j < renderers.length; j ++ ) renderToTarget( renderers[ j ], scene, camera, targets[ j ] );
+					renderToTarget( renderer, scene, camera, target );
+
+					assert.true( renderer._pmremGenerator !== null, 'The renderer has a generator after it converted the environment.' );
 
 					PMREMGenerator.prototype.dispose = function () {
 
@@ -175,16 +180,16 @@ export default QUnit.module( 'Nodes', () => {
 
 					};
 
-					node.dispose();
+					await renderer.dispose();
 
-					assert.strictEqual( disposed, renderers.length, 'The generator of each of the renderers is disposed.' );
+					assert.strictEqual( disposed, 1, 'The generator of the renderer is disposed with the renderer.' );
+					assert.strictEqual( renderer._pmremGenerator, null, 'The renderer does not keep the generator.' );
 
 				} finally {
 
 					PMREMGenerator.prototype.dispose = dispose;
 
-					for ( const target of targets ) target.dispose();
-
+					target.dispose();
 					environment.dispose();
 
 				}

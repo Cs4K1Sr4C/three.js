@@ -78,7 +78,7 @@ class TriangleBVH {
 
 /**
  * Returns the array of positions that a mesh is raycast with, or `null` if the vertices are not read from a plain
- * `Float32Array` or are changed by the mesh (morph targets, a changed `getVertexPosition()`).
+ * `Float32Array` or are changed by the mesh (morph targets, a changed `getVertexPosition()` or `getVertexAttribute()`).
  */
 function getPositionArray( object, geometry ) {
 
@@ -88,7 +88,7 @@ function getPositionArray( object, geometry ) {
 
 	if ( geometry.morphAttributes.position && object.morphTargetInfluences ) return null;
 
-	if ( object.getVertexPosition !== Mesh.prototype.getVertexPosition ) return null;
+	if ( object.getVertexPosition !== Mesh.prototype.getVertexPosition || object.getVertexAttribute !== Mesh.prototype.getVertexAttribute ) return null;
 
 	return position.array;
 
@@ -769,7 +769,7 @@ function checkGeometryIntersection( object, material, raycaster, ray, uv, uv1, n
  * - the geometry, its positions or its indices have been replaced or marked with `needsUpdate` after the hierarchy was
  *   built (build it again, see {@link BVHMesh#buildBVH}),
  * - the positions are not three-component `Float32Array`s, or the indices are not a `Uint16Array` or a `Uint32Array`,
- * - the mesh has a list of materials, a draw range, morph targets that are in use, or a changed `getVertexPosition()`,
+ * - the mesh has a list of materials, a draw range, morph targets that are in use, or a changed `getVertexPosition()` or `getVertexAttribute()`,
  * - or the ray is not a ray of a unit direction in the local space of the mesh (a world matrix that cannot be
  *   inverted).
  *

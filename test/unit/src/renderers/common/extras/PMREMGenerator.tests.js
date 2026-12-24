@@ -2,6 +2,7 @@ import { CubeTexture } from '../../../../../../src/textures/CubeTexture.js';
 import { DataTexture } from '../../../../../../src/textures/DataTexture.js';
 import { EquirectangularReflectionMapping, FloatType, RGBAFormat } from '../../../../../../src/constants.js';
 import PMREMGenerator from '../../../../../../src/renderers/common/extras/PMREMGenerator.js';
+import CubeMapGenerator, { getUniforms } from '../../../../../../src/renderers/common/extras/CubeMapGenerator.js';
 import { getSharedRenderer } from '../../../nodes/tsl/gpu-test-utils.js';
 
 function createEquirect( seed ) {
@@ -33,28 +34,33 @@ export default QUnit.module( 'Renderers', () => {
 
 			QUnit.test( 'the source texture is not kept after it was converted', ( assert ) => {
 
-				const generator = new PMREMGenerator( null );
-				generator._setSize( 16 );
+				// no GPU, the texture the cube is rendered with is read from the uniforms of the material
 
-				// no GPU, the texture the cube is rendered with is read from the node of the material
+				const generator = new CubeMapGenerator( null, 'PMREM' );
 
 				let used = null;
-				generator._renderCube = ( target, lod, material ) => {
+				generator.render = ( target, lod, material ) => {
 
-					used = material.fragmentNode.referenceNode.value;
+					used = getUniforms( material ).envMap.value;
 
 				};
 
 				const cube = new CubeTexture();
 
-				generator._textureToCubemap( cube );
-
-				const node = generator._cubemapMaterial.fragmentNode.referenceNode;
+				generator.fromTexture( cube, null );
 
 				assert.strictEqual( used, cube, 'The cube is rendered with the source texture' );
-				assert.notStrictEqual( node.value, cube, 'The generator does not hold the source texture after the cube was rendered' );
+				assert.notStrictEqual( getUniforms( generator._cubemapMaterial ).envMap.value, cube, 'The generator does not hold the source texture after the cube was rendered' );
+
+				const equirectangular = createEquirect( 1 );
+
+				generator.fromTexture( equirectangular, null );
+
+				assert.strictEqual( used, equirectangular, 'The equirectangular texture is rendered with the source texture' );
+				assert.notStrictEqual( getUniforms( generator._equirectMaterial ).envMap.value, equirectangular, 'The generator does not hold the equirectangular texture after it was rendered' );
 
 				generator.dispose();
+				equirectangular.dispose();
 
 			} );
 
