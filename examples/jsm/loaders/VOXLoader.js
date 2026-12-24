@@ -1,4 +1,5 @@
 import {
+	BufferAttribute,
 	BufferGeometry,
 	Color,
 	Data3DTexture,
@@ -12,7 +13,9 @@ import {
 	MeshStandardMaterial,
 	NearestFilter,
 	RedFormat,
-	SRGBColorSpace
+	SRGBColorSpace,
+	Uint16BufferAttribute,
+	Uint32BufferAttribute
 } from 'three';
 
 // Helper function to read a STRING from the data view
@@ -631,12 +634,17 @@ function buildMesh( chunk ) {
 
 	// Greedy meshing
 
-	const vertices = [];
-	const indices = [];
-	const colors = [];
+	// Each quad that is found is written down as 6 numbers: slice, u, v, width, height and the color index, negative for a face
+	// that looks to the negative side. The array doubles in size when it is full.
+	let capacity = 256;
+	let quads = new Int32Array( capacity * 6 );
+	let quadCount = 0;
 
-	const _color = new Color();
-	let hasColors = false;
+	// How many quads there are after each of the 3 directions
+	const directionEnds = [ 0, 0, 0 ];
+
+	// How far apart the voxels of the 3 axes are in the volume
+	const strides = [ 1, sx, sx * sy ];
 
 	// Process each of the 6 face directions
 	// dims: the 3 axis sizes, d: which axis is normal to the face
@@ -651,55 +659,64 @@ function buildMesh( chunk ) {
 		const dimsU = dims[ u ];
 		const dimsV = dims[ v ];
 
-		const q = [ 0, 0, 0 ];
+		const strideD = strides[ d ];
+		const strideU = strides[ u ];
+		const strideV = strides[ v ];
+
 		const mask = new Int16Array( dimsU * dimsV );
 
-		q[ d ] = 1;
+		// The inner loop of the mask goes along the axis whose voxels are closer to each other in the volume
+		const innerIsU = strideU < strideV;
+		const outerCount = innerIsU ? dimsV : dimsU;
+		const innerCount = innerIsU ? dimsU : dimsV;
+		const outerStride = innerIsU ? strideV : strideU;
+		const innerStride = innerIsU ? strideU : strideV;
+		const maskOuterStride = innerIsU ? dimsU : 1;
+		const maskInnerStride = innerIsU ? 1 : dimsU;
 
 		// Sweep through slices
 		for ( let slice = 0; slice <= dimsD; slice ++ ) {
 
 			// Build mask for this slice
-			let n = 0;
+			const first = slice * strideD;
+			const hasBehind = slice > 0;
+			const hasFront = slice < dimsD;
 
-			for ( let vv = 0; vv < dimsV; vv ++ ) {
+			for ( let outer = 0; outer < outerCount; outer ++ ) {
 
-				for ( let uu = 0; uu < dimsU; uu ++ ) {
+				let index = first + outer * outerStride;
+				let m = outer * maskOuterStride;
 
-					const pos = [ 0, 0, 0 ];
-					pos[ d ] = slice;
-					pos[ u ] = uu;
-					pos[ v ] = vv;
-
-					const x0 = pos[ 0 ], y0 = pos[ 1 ], z0 = pos[ 2 ];
+				for ( let inner = 0; inner < innerCount; inner ++ ) {
 
 					// Get voxel behind and in front of this face
-					const behind = ( slice > 0 ) ? volume[ ( x0 - q[ 0 ] ) + ( y0 - q[ 1 ] ) * sx + ( z0 - q[ 2 ] ) * sx * sy ] : 0;
-					const infront = ( slice < dimsD ) ? volume[ x0 + y0 * sx + z0 * sx * sy ] : 0;
+					const behind = hasBehind ? volume[ index - strideD ] : 0;
+					const infront = hasFront ? volume[ index ] : 0;
 
 					// Face exists if exactly one side is solid
 					if ( behind > 0 && infront === 0 ) {
 
-						mask[ n ] = behind; // positive face
+						mask[ m ] = behind; // positive face
 
 					} else if ( infront > 0 && behind === 0 ) {
 
-						mask[ n ] = - infront; // negative face
+						mask[ m ] = - infront; // negative face
 
 					} else {
 
-						mask[ n ] = 0;
+						mask[ m ] = 0;
 
 					}
 
-					n ++;
+					m += maskInnerStride;
+					index += innerStride;
 
 				}
 
 			}
 
 			// Greedy merge mask into quads
-			n = 0;
+			let n = 0;
 
 			for ( let vv = 0; vv < dimsV; vv ++ ) {
 
@@ -740,61 +757,26 @@ function buildMesh( chunk ) {
 						}
 
 						// Add quad
-						const pos = [ 0, 0, 0 ];
-						pos[ d ] = slice;
-						pos[ u ] = uu;
-						pos[ v ] = vv;
+						if ( quadCount === capacity ) {
 
-						const du = [ 0, 0, 0 ];
-						const dv = [ 0, 0, 0 ];
-						du[ u ] = w;
-						dv[ v ] = h;
+							capacity *= 2;
 
-						// Get color
-						const colorIndex = Math.abs( c );
-						const hex = palette[ colorIndex ];
-						const r = ( hex >> 0 & 0xff ) / 0xff;
-						const g = ( hex >> 8 & 0xff ) / 0xff;
-						const b = ( hex >> 16 & 0xff ) / 0xff;
-
-						if ( r > 0 || g > 0 || b > 0 ) hasColors = true;
-
-						_color.setRGB( r, g, b, SRGBColorSpace );
-
-						// Convert VOX coords to Three.js coords (Y-up)
-						// VOX: X right, Y forward, Z up -> Three.js: X right, Y up, Z back
-						const toThree = ( p ) => [
-							p[ 0 ] - sx / 2,
-							p[ 2 ] - sz / 2,
-							- p[ 1 ] + sy / 2
-						];
-
-						const v0 = toThree( pos );
-						const v1 = toThree( [ pos[ 0 ] + du[ 0 ], pos[ 1 ] + du[ 1 ], pos[ 2 ] + du[ 2 ] ] );
-						const v2 = toThree( [ pos[ 0 ] + du[ 0 ] + dv[ 0 ], pos[ 1 ] + du[ 1 ] + dv[ 1 ], pos[ 2 ] + du[ 2 ] + dv[ 2 ] ] );
-						const v3 = toThree( [ pos[ 0 ] + dv[ 0 ], pos[ 1 ] + dv[ 1 ], pos[ 2 ] + dv[ 2 ] ] );
-
-						const idx = vertices.length / 3;
-
-						// Winding order depends on face direction
-						if ( c > 0 ) {
-
-							vertices.push( ...v0, ...v1, ...v2, ...v3 );
-							indices.push( idx, idx + 1, idx + 2, idx, idx + 2, idx + 3 );
-
-						} else {
-
-							vertices.push( ...v0, ...v3, ...v2, ...v1 );
-							indices.push( idx, idx + 1, idx + 2, idx, idx + 2, idx + 3 );
+							const grown = new Int32Array( capacity * 6 );
+							grown.set( quads );
+							quads = grown;
 
 						}
 
-						colors.push(
-							_color.r, _color.g, _color.b,
-							_color.r, _color.g, _color.b,
-							_color.r, _color.g, _color.b,
-							_color.r, _color.g, _color.b
-						);
+						const offset = quadCount * 6;
+
+						quads[ offset ] = slice;
+						quads[ offset + 1 ] = uu;
+						quads[ offset + 2 ] = vv;
+						quads[ offset + 3 ] = w;
+						quads[ offset + 4 ] = h;
+						quads[ offset + 5 ] = c;
+
+						quadCount ++;
 
 						// Clear mask
 						for ( let hh = 0; hh < h; hh ++ ) {
@@ -823,18 +805,158 @@ function buildMesh( chunk ) {
 
 		}
 
+		directionEnds[ d ] = quadCount;
+
+	}
+
+	// The linear color of the palette entries that faces use, converted once for each entry
+
+	const colorTable = new Float32Array( 256 * 3 );
+	const colorUsed = new Uint8Array( 256 );
+
+	for ( let q = 0; q < quadCount; q ++ ) {
+
+		colorUsed[ Math.abs( quads[ q * 6 + 5 ] ) ] = 1;
+
+	}
+
+	const _color = new Color();
+	let hasColors = false;
+
+	for ( let colorIndex = 0; colorIndex < 256; colorIndex ++ ) {
+
+		if ( colorUsed[ colorIndex ] === 0 ) continue;
+
+		const hex = palette[ colorIndex ];
+		const r = ( hex >> 0 & 0xff ) / 0xff;
+		const g = ( hex >> 8 & 0xff ) / 0xff;
+		const b = ( hex >> 16 & 0xff ) / 0xff;
+
+		if ( r > 0 || g > 0 || b > 0 ) hasColors = true;
+
+		_color.setRGB( r, g, b, SRGBColorSpace );
+
+		colorTable[ colorIndex * 3 ] = _color.r;
+		colorTable[ colorIndex * 3 + 1 ] = _color.g;
+		colorTable[ colorIndex * 3 + 2 ] = _color.b;
+
+	}
+
+	// The 4 vertices of each quad, 3 numbers per vertex. The attributes are made from their length, which makes an array of zeros
+	// without the copy of another array, and are filled in place, in the order of the quads.
+
+	const vertexCount = quadCount * 4;
+
+	const positionAttribute = new Float32BufferAttribute( vertexCount * 3, 3 );
+	const normalAttribute = new BufferAttribute( new Float32Array( vertexCount * 3 ), 3 );
+	const colorAttribute = hasColors ? new Float32BufferAttribute( vertexCount * 3, 3 ) : null;
+
+	const positions = positionAttribute.array;
+	const normals = normalAttribute.array;
+	const colors = hasColors ? colorAttribute.array : null;
+
+	// The corners of the quad in VOX coordinates: 3 numbers each
+	const corners = new Float64Array( 12 );
+
+	// The order of the corners of a quad that faces in the positive and in the negative direction
+	const frontOrder = [ 0, 3, 6, 9 ];
+	const backOrder = [ 0, 9, 6, 3 ];
+
+	// VOX: X right, Y forward, Z up -> Three.js: X right, Y up, Z back
+	// The normal of a face that looks to the positive side of the axis d of VOX is on this axis of Three.js, with this sign
+	const normalAxes = [ 0, 2, 1 ];
+	const normalSigns = [ 1, - 1, 1 ];
+
+	const halfX = sx / 2;
+	const halfY = sy / 2;
+	const halfZ = sz / 2;
+
+	let offset = 0;
+
+	for ( let d = 0, q = 0; d < 3; d ++ ) {
+
+		const u = ( d + 1 ) % 3;
+		const v = ( d + 2 ) % 3;
+
+		const normalAxis = normalAxes[ d ];
+
+		for ( const end = directionEnds[ d ]; q < end; q ++ ) {
+
+			const slice = quads[ q * 6 ];
+			const uu = quads[ q * 6 + 1 ];
+			const vv = quads[ q * 6 + 2 ];
+			const w = quads[ q * 6 + 3 ];
+			const h = quads[ q * 6 + 4 ];
+			const c = quads[ q * 6 + 5 ];
+
+			// The corners: ( slice, uu, vv ), ( slice, uu + w, vv ), ( slice, uu + w, vv + h ), ( slice, uu, vv + h )
+			// on the axes ( d, u, v )
+			corners[ d ] = corners[ 3 + d ] = corners[ 6 + d ] = corners[ 9 + d ] = slice;
+			corners[ u ] = corners[ 9 + u ] = uu;
+			corners[ 3 + u ] = corners[ 6 + u ] = uu + w;
+			corners[ v ] = corners[ 3 + v ] = vv;
+			corners[ 6 + v ] = corners[ 9 + v ] = vv + h;
+
+			// Winding order depends on face direction
+			const order = c > 0 ? frontOrder : backOrder;
+
+			// The quad is flat and its vertices belong to no other quad, so its normal is the one of its face
+			const normalSign = c > 0 ? normalSigns[ d ] : - normalSigns[ d ];
+
+			const colorOffset = Math.abs( c ) * 3;
+
+			for ( let k = 0; k < 4; k ++ ) {
+
+				const corner = order[ k ];
+
+				// Convert VOX coords to Three.js coords (Y-up)
+				positions[ offset ] = corners[ corner ] - halfX;
+				positions[ offset + 1 ] = corners[ corner + 2 ] - halfZ;
+				positions[ offset + 2 ] = - corners[ corner + 1 ] + halfY;
+
+				normals[ offset + normalAxis ] = normalSign;
+
+				if ( hasColors ) {
+
+					colors[ offset ] = colorTable[ colorOffset ];
+					colors[ offset + 1 ] = colorTable[ colorOffset + 1 ];
+					colors[ offset + 2 ] = colorTable[ colorOffset + 2 ];
+
+				}
+
+				offset += 3;
+
+			}
+
+		}
+
+	}
+
+	// Two triangles per quad, the first and the third vertex are shared
+	const indices = vertexCount > 65535 ? new Uint32BufferAttribute( quadCount * 6, 1 ) : new Uint16BufferAttribute( quadCount * 6, 1 );
+	const indexArray = indices.array;
+
+	for ( let q = 0, i = 0, vertex = 0; q < quadCount; q ++, vertex += 4 ) {
+
+		indexArray[ i ++ ] = vertex;
+		indexArray[ i ++ ] = vertex + 1;
+		indexArray[ i ++ ] = vertex + 2;
+		indexArray[ i ++ ] = vertex;
+		indexArray[ i ++ ] = vertex + 2;
+		indexArray[ i ++ ] = vertex + 3;
+
 	}
 
 	const geometry = new BufferGeometry();
-	geometry.setAttribute( 'position', new Float32BufferAttribute( vertices, 3 ) );
+	geometry.setAttribute( 'position', positionAttribute );
 	geometry.setIndex( indices );
-	geometry.computeVertexNormals();
+	geometry.setAttribute( 'normal', normalAttribute );
 
 	const material = new MeshStandardMaterial();
 
 	if ( hasColors ) {
 
-		geometry.setAttribute( 'color', new Float32BufferAttribute( colors, 3 ) );
+		geometry.setAttribute( 'color', colorAttribute );
 		material.vertexColors = true;
 
 	}
