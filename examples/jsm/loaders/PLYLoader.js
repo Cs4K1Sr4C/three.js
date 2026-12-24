@@ -16,6 +16,14 @@ import {
 
 const _color = new Color();
 
+// the numeric types of the format by index: int8, uint8, int16, uint16, int32, uint32, float32, float64
+
+const _typeSizes = [ 1, 1, 2, 2, 4, 4, 4, 8 ];
+
+// colors that tell whether the color space conversion keeps the channels apart
+
+const _colorProbes = [[ 0, 128, 255 ], [ 255, 3, 77 ], [ 64, 200, 1 ]];
+
 /**
  * A loader for PLY the PLY format (known as the Polygon
  * File Format or the Stanford Triangle Format).
@@ -849,12 +857,295 @@ class PLYLoader extends Loader {
 
 		}
 
-		function parseBinary( data, header ) {
+		// The common layouts are read straight into typed arrays: vertex properties that are not lists, and a list of vertex
+		// indices as the faces. Everything else ( custom properties, face colors and texture coordinates, unknown types,
+		// data that is too short ) goes to the generic reader, which also reports the errors.
 
-			const buffer = createBuffer();
+		function getTypedLayout( header ) {
+
+			if ( Object.keys( scope.customPropertyMapping ).length > 0 ) return null;
+
+			const elements = header.elements;
+
+			let vertex = null;
+			let face = null;
+
+			for ( let i = 0; i < elements.length; i ++ ) {
+
+				const element = elements[ i ];
+
+				if ( element.name === 'vertex' ) {
+
+					if ( vertex !== null ) return null;
+
+					vertex = element;
+
+				} else if ( element.name === 'face' ) {
+
+					if ( face !== null ) return null;
+
+					face = element;
+
+				}
+
+				for ( let j = 0; j < element.properties.length; j ++ ) {
+
+					const property = element.properties[ j ];
+
+					if ( property.type === 'list' ) {
+
+						// the counts of the lists are integers
+
+						const countType = getTypeIndex( property.countType );
+
+						if ( countType < 0 || countType > 5 || getTypeIndex( property.itemType ) < 0 ) return null;
+
+					} else if ( getTypeIndex( property.type ) < 0 ) {
+
+						return null;
+
+					}
+
+				}
+
+			}
+
+			const layout = {
+				vertex: vertex, face: face, descriptor: null,
+				types: [], offsets: [], stride: 0, attributes: null, classes: null,
+				countType: - 1, itemType: - 1
+			};
+
+			if ( vertex !== null ) {
+
+				const properties = vertex.properties;
+				const names = properties.map( property => property.name );
+
+				for ( let i = 0; i < properties.length; i ++ ) {
+
+					// lists and names that two properties share go to the generic reader
+
+					if ( properties[ i ].type === 'list' || names.indexOf( names[ i ] ) !== i ) return null;
+
+					layout.types.push( getTypeIndex( properties[ i ].type ) );
+					layout.offsets.push( layout.stride );
+					layout.stride += _typeSizes[ layout.types[ i ] ];
+
+				}
+
+				const descriptor = getAttributeDescriptor( properties );
+				const descriptors = [ descriptor.position, descriptor.normal, descriptor.uv, descriptor.color ];
+				const itemSizes = [ 3, 3, 2, 3 ];
+
+				layout.descriptor = descriptor;
+				layout.attributes = [];
+				layout.classes = descriptors.map( descriptor => getBufferAttributeClass( descriptor.type ) );
+
+				for ( let i = 0; i < 4; i ++ ) {
+
+					if ( ! descriptors[ i ].usage ) {
+
+						layout.attributes.push( null );
+						continue;
+
+					}
+
+					// [ type, item size, the properties of the items ], the items are of one type
+
+					const attribute = [ layout.types[ names.indexOf( descriptors[ i ].names[ 0 ] ) ], itemSizes[ i ] ];
+
+					for ( let k = 0; k < itemSizes[ i ]; k ++ ) {
+
+						const index = names.indexOf( descriptors[ i ].names[ k ] );
+
+						if ( layout.types[ index ] !== attribute[ 0 ] ) return null;
+
+						attribute.push( index );
+
+					}
+
+					layout.attributes.push( attribute );
+
+				}
+
+			}
+
+			if ( face !== null && face.count > 0 ) {
+
+				const properties = face.properties;
+
+				if ( properties.length !== 1 || properties[ 0 ].type !== 'list' ) return null;
+				if ( properties[ 0 ].name !== 'vertex_indices' && properties[ 0 ].name !== 'vertex_index' ) return null;
+
+				layout.countType = getTypeIndex( properties[ 0 ].countType );
+				layout.itemType = getTypeIndex( properties[ 0 ].itemType );
+
+				if ( layout.itemType > 5 ) return null;
+
+			}
+
+			return layout;
+
+		}
+
+		// the attributes of the vertices, of the type of their first property
+
+		function createTypedAttributes( layout, count ) {
+
+			const attributes = [ null, null, null, null ];
+
+			if ( layout.vertex === null || count === 0 ) return attributes;
+
+			for ( let i = 0; i < 4; i ++ ) {
+
+				const attribute = layout.attributes[ i ];
+
+				if ( attribute !== null ) {
+
+					attributes[ i ] = new layout.classes[ i ]( count * attribute[ 1 ], attribute[ 1 ], i === 3 && ! isFloatType( layout.descriptor.color.type ) );
+
+				}
+
+			}
+
+			return attributes;
+
+		}
+
+		// the geometry as the generic reader makes it
+
+		function createTypedGeometry( layout, attributes, index ) {
+
+			const geometry = new BufferGeometry();
+
+			if ( index !== null ) geometry.setIndex( index );
+
+			if ( attributes[ 0 ] !== null ) {
+
+				geometry.setAttribute( 'position', attributes[ 0 ] );
+
+			} else {
+
+				const PositionClass = getBufferAttributeClass( layout.descriptor !== null ? layout.descriptor.position.type : 'float32' );
+				geometry.setAttribute( 'position', new PositionClass( [], 3 ) );
+
+			}
+
+			if ( attributes[ 1 ] !== null ) geometry.setAttribute( 'normal', attributes[ 1 ] );
+			if ( attributes[ 2 ] !== null ) geometry.setAttribute( 'uv', attributes[ 2 ] );
+
+			if ( attributes[ 3 ] !== null ) {
+
+				const colorType = layout.descriptor.color.type;
+				const scale = getColorScale( colorType );
+				const colors = attributes[ 3 ].array;
+
+				// the 8 bit colors of a large file go through a table instead of the conversion of every value
+
+				const table = layout.attributes[ 3 ][ 0 ] === 1 && colors.length >= 768 ? createColorTable( scale ) : null;
+
+				if ( table !== null ) {
+
+					for ( let i = 0, l = colors.length; i < l; i ++ ) colors[ i ] = table[ colors[ i ] ];
+
+				} else {
+
+					convertColors( colors, scale, isFloatType( colorType ) );
+
+				}
+
+				geometry.setAttribute( 'color', attributes[ 3 ] );
+
+			}
+
+			geometry.computeBoundingSphere();
+
+			return geometry;
+
+		}
+
+		function parseBinaryTyped( view, header, little ) {
+
+			const layout = getTypedLayout( header );
+
+			if ( layout === null ) return null;
+
+			const length = view.byteLength;
+
+			let attributes = [ null, null, null, null ];
+			let index = null;
+			let at = 0;
+
+			for ( let i = 0; i < header.elements.length; i ++ ) {
+
+				const element = header.elements[ i ];
+				const count = element.count > 0 ? element.count : 0;
+
+				if ( element === layout.vertex ) {
+
+					const stride = layout.stride;
+
+					if ( at + count * stride > length ) return null;
+
+					attributes = createTypedAttributes( layout, count );
+
+					// block by block, so that the bytes of the vertices are read from the cache
+
+					for ( let start = 0; start < count; start += 1024 ) {
+
+						const block = Math.min( 1024, count - start );
+
+						for ( let j = 0; j < 4; j ++ ) {
+
+							if ( attributes[ j ] === null ) continue;
+
+							const attribute = layout.attributes[ j ];
+
+							for ( let k = 0; k < attribute[ 1 ]; k ++ ) {
+
+								const offset = layout.offsets[ attribute[ 2 + k ] ];
+
+								readColumn( view, attribute[ 0 ], at + start * stride + offset, stride, block, little, attributes[ j ].array, start * attribute[ 1 ] + k, attribute[ 1 ] );
+
+							}
+
+						}
+
+					}
+
+					at += count * stride;
+
+				} else if ( element === layout.face && count > 0 ) {
+
+					const result = readTriangles( view, at, count, layout.countType, layout.itemType, little );
+
+					at = result.at;
+					index = result.index;
+
+				} else {
+
+					at = skipElements( view, at, count, element.properties, little );
+
+				}
+
+				if ( at < 0 ) return null;
+
+			}
+
+			return createTypedGeometry( layout, attributes, index );
+
+		}
+
+		function parseBinary( data, header ) {
 
 			const little_endian = ( header.format === 'binary_little_endian' );
 			const body = new DataView( data, header.headerLength );
+
+			const typed = parseBinaryTyped( body, header, little_endian );
+
+			if ( typed !== null ) return typed;
+
+			const buffer = createBuffer();
 			let result, loc = 0;
 
 			for ( let currentElement = 0; currentElement < header.elements.length; currentElement ++ ) {
@@ -954,6 +1245,316 @@ class PLYLoader extends Loader {
 		return geometry;
 
 	}
+
+}
+
+function getTypeIndex( type ) {
+
+	switch ( type ) {
+
+		case 'int8': case 'char': return 0;
+		case 'uint8': case 'uchar': return 1;
+		case 'int16': case 'short': return 2;
+		case 'uint16': case 'ushort': return 3;
+		case 'int32': case 'int': return 4;
+		case 'uint32': case 'uint': return 5;
+		case 'float32': case 'float': return 6;
+		case 'float64': case 'double': return 7;
+
+	}
+
+	return - 1;
+
+}
+
+function readValue( view, type, at, little ) {
+
+	switch ( type ) {
+
+		case 0: return view.getInt8( at );
+		case 1: return view.getUint8( at );
+		case 2: return view.getInt16( at, little );
+		case 3: return view.getUint16( at, little );
+		case 4: return view.getInt32( at, little );
+		case 5: return view.getUint32( at, little );
+		case 6: return view.getFloat32( at, little );
+
+	}
+
+	return view.getFloat64( at, little );
+
+}
+
+// reads one property of count elements, that are stride bytes apart, to every step-th value of out from offset
+
+function readColumn( view, type, at, stride, count, little, out, offset, step ) {
+
+	switch ( type ) {
+
+		case 0:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getInt8( at );
+			break;
+
+		case 1:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getUint8( at );
+			break;
+
+		case 2:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getInt16( at, little );
+			break;
+
+		case 3:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getUint16( at, little );
+			break;
+
+		case 4:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getInt32( at, little );
+			break;
+
+		case 5:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getUint32( at, little );
+			break;
+
+		case 6:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getFloat32( at, little );
+			break;
+
+		default:
+
+			for ( let i = 0; i < count; i ++, at += stride, offset += step ) out[ offset ] = view.getFloat64( at, little );
+
+	}
+
+}
+
+// Reads the vertex indices of count faces from the byte at. Triangles and quads make triangles ( quads along 0, 1, 2 and 0, 2, 3 ),
+// other polygons are left out. Returns the byte after the faces, or -1 when the data is too short, and the attribute of the indices.
+
+function readTriangles( view, at, count, countType, itemType, little ) {
+
+	const length = view.byteLength;
+	const countSize = _typeSizes[ countType ];
+	const itemSize = _typeSizes[ itemType ];
+
+	// the faces take this many bytes at least
+
+	if ( at + count * countSize > length ) return { at: - 1, index: null };
+
+	// 32 bit items are read as they are, the others by their type
+
+	const wide = itemType === 4 || itemType === 5;
+
+	// the attribute of the indices of a mesh that has only triangles
+
+	const attribute = new Uint32BufferAttribute( 3 * count, 1 );
+
+	let indices = attribute.array;
+	let w = 0;
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		if ( at + countSize > length ) return { at: - 1, index: null };
+
+		const items = countType === 1 ? view.getUint8( at ) : readValue( view, countType, at, little );
+
+		at += countSize;
+
+		// a negative count is an empty list
+
+		if ( items > 0 ) {
+
+			const end = at + items * itemSize;
+
+			if ( end > length ) return { at: - 1, index: null };
+
+			if ( items === 3 || items === 4 ) {
+
+				if ( w + 3 * ( items - 2 ) > indices.length ) {
+
+					const grown = new Uint32Array( indices.length * 2 + 6 );
+					grown.set( indices );
+					indices = grown;
+
+				}
+
+				const a = wide ? view.getUint32( at, little ) : readValue( view, itemType, at, little );
+				const b = wide ? view.getUint32( at + itemSize, little ) : readValue( view, itemType, at + itemSize, little );
+				const c = wide ? view.getUint32( at + 2 * itemSize, little ) : readValue( view, itemType, at + 2 * itemSize, little );
+
+				indices[ w ++ ] = a;
+				indices[ w ++ ] = b;
+				indices[ w ++ ] = c;
+
+				if ( items === 4 ) {
+
+					const d = wide ? view.getUint32( at + 3 * itemSize, little ) : readValue( view, itemType, at + 3 * itemSize, little );
+
+					indices[ w ++ ] = a;
+					indices[ w ++ ] = c;
+					indices[ w ++ ] = d;
+
+				}
+
+			}
+
+			at = end;
+
+		}
+
+	}
+
+	// 16 bits are enough for the indices when none is 65535 or more, as arrayNeedsUint32() finds them ( the signed types are signed )
+
+	const signed = itemType === 0 || itemType === 2 || itemType === 4;
+
+	let needs32 = false;
+
+	for ( let i = w - 1; i >= 0; i -- ) {
+
+		if ( ( signed ? indices[ i ] | 0 : indices[ i ] ) >= 65535 ) {
+
+			needs32 = true;
+			break;
+
+		}
+
+	}
+
+	return { at: at, index: createIndex( attribute, indices, w, needs32 ) };
+
+}
+
+// The attribute of the indices that were read: the one that they were read into when it is full and has 32 bits.
+
+function createIndex( attribute, indices, length, needs32 ) {
+
+	if ( length === 0 ) return null;
+
+	if ( needs32 && indices === attribute.array && length === indices.length ) return attribute;
+
+	const IndexClass = needs32 ? Uint32BufferAttribute : Uint16BufferAttribute;
+
+	return new IndexClass( indices.subarray( 0, length ), 1 );
+
+}
+
+// Returns the byte after count elements that are not used, or -1 when the data is too short.
+
+function skipElements( view, at, count, properties, little ) {
+
+	const length = view.byteLength;
+	const n = properties.length;
+
+	if ( n === 0 ) return at;
+
+	const sizes = [];
+	const countTypes = [];
+	const itemSizes = [];
+
+	for ( let i = 0; i < n; i ++ ) {
+
+		const property = properties[ i ];
+
+		if ( property.type === 'list' ) {
+
+			countTypes.push( getTypeIndex( property.countType ) );
+			itemSizes.push( _typeSizes[ getTypeIndex( property.itemType ) ] );
+			sizes.push( _typeSizes[ countTypes[ i ] ] );
+
+		} else {
+
+			countTypes.push( - 1 );
+			itemSizes.push( 0 );
+			sizes.push( _typeSizes[ getTypeIndex( property.type ) ] );
+
+		}
+
+	}
+
+	for ( let i = 0; i < count; i ++ ) {
+
+		for ( let p = 0; p < n; p ++ ) {
+
+			if ( countTypes[ p ] === - 1 ) {
+
+				at += sizes[ p ];
+
+			} else {
+
+				if ( at + sizes[ p ] > length ) return - 1;
+
+				const items = readValue( view, countTypes[ p ], at, little );
+
+				// a negative count is an empty list
+
+				at += sizes[ p ] + ( items > 0 ? items * itemSizes[ p ] : 0 );
+
+			}
+
+			if ( at > length ) return - 1;
+
+		}
+
+	}
+
+	return at;
+
+}
+
+// Converts the colors from sRGB to the working color space in place, and back to the type of the file.
+
+function convertColors( colors, scale, isFloat ) {
+
+	const invScale = 1 / scale;
+
+	for ( let i = 0, l = colors.length; i < l; i += 3 ) {
+
+		_color.setRGB( colors[ i ] * scale, colors[ i + 1 ] * scale, colors[ i + 2 ] * scale, SRGBColorSpace );
+
+		colors[ i ] = isFloat ? _color.r : Math.round( _color.r * invScale );
+		colors[ i + 1 ] = isFloat ? _color.g : Math.round( _color.g * invScale );
+		colors[ i + 2 ] = isFloat ? _color.b : Math.round( _color.b * invScale );
+
+	}
+
+}
+
+// The result of convertColors() for every value of an 8 bit channel, or null when the conversion mixes the channels
+// ( a working color space with other primaries ), which a table of one channel cannot describe.
+
+function createColorTable( scale ) {
+
+	const invScale = 1 / scale;
+	const values = new Float64Array( 256 );
+
+	for ( let i = 0; i < 256; i ++ ) {
+
+		_color.setRGB( i * scale, i * scale, i * scale, SRGBColorSpace );
+
+		values[ i ] = Math.round( _color.r * invScale );
+
+	}
+
+	for ( let i = 0; i < _colorProbes.length; i ++ ) {
+
+		const [ r, g, b ] = _colorProbes[ i ];
+
+		_color.setRGB( r * scale, g * scale, b * scale, SRGBColorSpace );
+
+		if ( Math.round( _color.r * invScale ) !== values[ r ] ||
+			Math.round( _color.g * invScale ) !== values[ g ] ||
+			Math.round( _color.b * invScale ) !== values[ b ] ) return null;
+
+	}
+
+	return new Uint8Array( values );
 
 }
 
