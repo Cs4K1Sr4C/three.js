@@ -399,9 +399,11 @@ class HDRLoader extends DataTextureLoader {
 
 		// the factor that turns a mantissa byte into a value, for every exponent byte ( the same expression as above )
 
-		const scaleTable = new Float64Array( 256 );
+		let scaleTable = null;
 
 		if ( useTables ) {
+
+			scaleTable = new Float64Array( 256 );
 
 			for ( let e = 0; e < 256; e ++ ) {
 
