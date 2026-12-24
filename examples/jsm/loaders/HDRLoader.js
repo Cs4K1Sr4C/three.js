@@ -318,8 +318,13 @@ class HDRLoader extends DataTextureLoader {
 
 						} else {
 
-							// a literal-run
-							scanline_buffer.set( buffer.subarray( pos, pos + count ), ptr );
+							// a literal-run ( what is left of the data if it ends early )
+							for ( let i = pos, j = ptr, end = Math.min( pos + count, buffer.byteLength ); i < end; i ++, j ++ ) {
+
+								scanline_buffer[ j ] = buffer[ i ];
+
+							}
+
 							ptr += count; pos += count;
 
 						}
@@ -386,6 +391,28 @@ class HDRLoader extends DataTextureLoader {
 			image_rgba_data = RGBE_ReadPixels_RLE( byteArray.subarray( byteArray.pos ), w, h );
 
 
+		// Tables take the place of a pow() and a toHalfFloat() for every pixel when the image has at least 16384 pixels
+		// ( filling them costs up to half a millisecond ) and the data are whole pixels, otherwise the two functions
+		// above convert the pixels one by one
+
+		const useTables = image_rgba_data.length >= 4 * 16384 && image_rgba_data.length % 4 === 0;
+
+		// the factor that turns a mantissa byte into a value, for every exponent byte ( the same expression as above )
+
+		let scaleTable = null;
+
+		if ( useTables ) {
+
+			scaleTable = new Float64Array( 256 );
+
+			for ( let e = 0; e < 256; e ++ ) {
+
+				scaleTable[ e ] = Math.pow( 2.0, e - 128.0 ) / 255.0;
+
+			}
+
+		}
+
 		let data, type;
 		let numElements;
 
@@ -396,9 +423,26 @@ class HDRLoader extends DataTextureLoader {
 				numElements = image_rgba_data.length / 4;
 				const floatArray = new Float32Array( numElements * 4 );
 
-				for ( let j = 0; j < numElements; j ++ ) {
+				if ( useTables ) {
 
-					RGBEByteToRGBFloat( image_rgba_data, j * 4, floatArray, j * 4 );
+					for ( let i = 0, l = image_rgba_data.length; i < l; i += 4 ) {
+
+						const scale = scaleTable[ image_rgba_data[ i + 3 ] ];
+
+						floatArray[ i ] = image_rgba_data[ i ] * scale;
+						floatArray[ i + 1 ] = image_rgba_data[ i + 1 ] * scale;
+						floatArray[ i + 2 ] = image_rgba_data[ i + 2 ] * scale;
+						floatArray[ i + 3 ] = 1;
+
+					}
+
+				} else {
+
+					for ( let j = 0; j < numElements; j ++ ) {
+
+						RGBEByteToRGBFloat( image_rgba_data, j * 4, floatArray, j * 4 );
+
+					}
 
 				}
 
@@ -411,9 +455,48 @@ class HDRLoader extends DataTextureLoader {
 				numElements = image_rgba_data.length / 4;
 				const halfArray = new Uint16Array( numElements * 4 );
 
-				for ( let j = 0; j < numElements; j ++ ) {
+				if ( useTables ) {
 
-					RGBEByteToRGBHalf( image_rgba_data, j * 4, halfArray, j * 4 );
+					// a table of the half float of every mantissa byte for the exponents that occur, made with the
+					// expression of RGBEByteToRGBHalf(), so that the values are the same
+
+					const halfTable = new Uint16Array( 256 * 256 );
+					const halfTableReady = new Uint8Array( 256 );
+					const one = DataUtils.toHalfFloat( 1 );
+
+					for ( let i = 0, l = image_rgba_data.length; i < l; i += 4 ) {
+
+						const e = image_rgba_data[ i + 3 ];
+						const offset = e << 8;
+
+						if ( halfTableReady[ e ] === 0 ) {
+
+							halfTableReady[ e ] = 1;
+
+							const scale = scaleTable[ e ];
+
+							for ( let m = 0; m < 256; m ++ ) {
+
+								halfTable[ offset | m ] = DataUtils.toHalfFloat( Math.min( m * scale, 65504 ) );
+
+							}
+
+						}
+
+						halfArray[ i ] = halfTable[ offset | image_rgba_data[ i ] ];
+						halfArray[ i + 1 ] = halfTable[ offset | image_rgba_data[ i + 1 ] ];
+						halfArray[ i + 2 ] = halfTable[ offset | image_rgba_data[ i + 2 ] ];
+						halfArray[ i + 3 ] = one;
+
+					}
+
+				} else {
+
+					for ( let j = 0; j < numElements; j ++ ) {
+
+						RGBEByteToRGBHalf( image_rgba_data, j * 4, halfArray, j * 4 );
+
+					}
 
 				}
 
