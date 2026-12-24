@@ -167,12 +167,14 @@ class USDAParser {
 				accumulated += ' ' + trimmed;
 
 				// Update depths
-				for ( const ch of trimmed ) {
+				for ( let j = 0; j < trimmed.length; j ++ ) {
 
-					if ( ch === '[' ) bracketDepth ++;
-					else if ( ch === ']' ) bracketDepth --;
-					else if ( ch === '(' && bracketDepth > 0 ) parenDepth ++;
-					else if ( ch === ')' && bracketDepth > 0 ) parenDepth --;
+					const code = trimmed.charCodeAt( j );
+
+					if ( code === 91 ) bracketDepth ++; // [
+					else if ( code === 93 ) bracketDepth --; // ]
+					else if ( code === 40 && bracketDepth > 0 ) parenDepth ++; // (
+					else if ( code === 41 && bracketDepth > 0 ) parenDepth --; // )
 
 				}
 
@@ -201,12 +203,8 @@ class USDAParser {
 						let openBrackets = 0;
 						let closeBrackets = 0;
 
-						for ( const ch of rhs ) {
-
-							if ( ch === '[' ) openBrackets ++;
-							else if ( ch === ']' ) closeBrackets ++;
-
-						}
+						for ( let j = rhs.indexOf( '[' ); j !== - 1; j = rhs.indexOf( '[', j + 1 ) ) openBrackets ++;
+						for ( let j = rhs.indexOf( ']' ); j !== - 1; j = rhs.indexOf( ']', j + 1 ) ) closeBrackets ++;
 
 						if ( openBrackets > closeBrackets ) {
 
@@ -234,6 +232,9 @@ class USDAParser {
 	}
 
 	_stripBlockComments( text ) {
+
+		// Nothing to remove without a comment start
+		if ( text.indexOf( '/*' ) === - 1 ) return text;
 
 		// Iteratively remove /* ... */ comments without regex backtracking.
 		// Strings are copied as is since they may contain /* (e.g. path expressions)
@@ -345,6 +346,9 @@ class USDAParser {
 	}
 
 	_stripInlineComment( line ) {
+
+		// Nothing to strip without a comment start
+		if ( line.indexOf( '#' ) === - 1 ) return line;
 
 		// Don't strip if line starts with #usda
 		if ( line.trim().startsWith( '#usda' ) ) return line;
