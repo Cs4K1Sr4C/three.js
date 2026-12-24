@@ -259,6 +259,11 @@ class MD2Loader extends Loader {
 
 		const frames = [];
 
+		// a vertex has 4 bytes, a count of more vertices than the file has bytes for fails when they are read, as before, and
+		// does not allocate them. A negative count is no vertices.
+
+		const numVertices = Math.max( 0, Math.min( header.num_vertices, data.byteLength >> 2 ) );
+
 		offset = header.offset_frames;
 
 		for ( let i = 0, l = header.num_frames; i < l; i ++ ) {
@@ -290,13 +295,13 @@ class MD2Loader extends Loader {
 
 			const frame = {
 				name: String.fromCharCode.apply( null, string ),
-				vertices: [],
-				normals: []
+				vertices: new Float32Array( numVertices * 3 ),
+				normals: new Float32Array( numVertices * 3 )
 			};
 
 			offset += 16;
 
-			for ( let j = 0; j < header.num_vertices; j ++ ) {
+			for ( let j = 0, k = 0; j < numVertices; j ++, k += 3 ) {
 
 				let x = data.getUint8( offset ++ );
 				let y = data.getUint8( offset ++ );
@@ -307,8 +312,15 @@ class MD2Loader extends Loader {
 				y = y * scale.y + translation.y;
 				z = z * scale.z + translation.z;
 
-				frame.vertices.push( x, z, y ); // convert to Y-up
-				frame.normals.push( n[ 0 ], n[ 2 ], n[ 1 ] ); // convert to Y-up
+				// convert to Y-up
+
+				frame.vertices[ k ] = x;
+				frame.vertices[ k + 1 ] = z;
+				frame.vertices[ k + 2 ] = y;
+
+				frame.normals[ k ] = n[ 0 ];
+				frame.normals[ k + 1 ] = n[ 2 ];
+				frame.normals[ k + 2 ] = n[ 1 ];
 
 			}
 
@@ -318,9 +330,9 @@ class MD2Loader extends Loader {
 
 		// static
 
-		const positions = [];
-		const normals = [];
-		const uvs = [];
+		const positions = new Float32Array( vertexIndices.length * 3 );
+		const normals = new Float32Array( vertexIndices.length * 3 );
+		const uvs = new Float32Array( vertexIndices.length * 2 );
 
 		const verticesTemp = frames[ 0 ].vertices;
 		const normalsTemp = frames[ 0 ].normals;
@@ -336,7 +348,9 @@ class MD2Loader extends Loader {
 			const y = verticesTemp[ stride + 1 ];
 			const z = verticesTemp[ stride + 2 ];
 
-			positions.push( x, y, z );
+			positions[ i * 3 ] = x;
+			positions[ i * 3 + 1 ] = y;
+			positions[ i * 3 + 2 ] = z;
 
 			//
 
@@ -344,7 +358,9 @@ class MD2Loader extends Loader {
 			const ny = normalsTemp[ stride + 1 ];
 			const nz = normalsTemp[ stride + 2 ];
 
-			normals.push( nx, ny, nz );
+			normals[ i * 3 ] = nx;
+			normals[ i * 3 + 1 ] = ny;
+			normals[ i * 3 + 2 ] = nz;
 
 			//
 
@@ -354,13 +370,16 @@ class MD2Loader extends Loader {
 			const u = uvsTemp[ stride ];
 			const v = uvsTemp[ stride + 1 ];
 
-			uvs.push( u, v );
+			uvs[ i * 2 ] = u;
+			uvs[ i * 2 + 1 ] = v;
 
 		}
 
-		geometry.setAttribute( 'position', new Float32BufferAttribute( positions, 3 ) );
-		geometry.setAttribute( 'normal', new Float32BufferAttribute( normals, 3 ) );
-		geometry.setAttribute( 'uv', new Float32BufferAttribute( uvs, 2 ) );
+		// the attributes take the buffers of the typed arrays, there is no copy
+
+		geometry.setAttribute( 'position', new Float32BufferAttribute( positions.buffer, 3 ) );
+		geometry.setAttribute( 'normal', new Float32BufferAttribute( normals.buffer, 3 ) );
+		geometry.setAttribute( 'uv', new Float32BufferAttribute( uvs.buffer, 2 ) );
 
 		// animation
 
@@ -374,7 +393,7 @@ class MD2Loader extends Loader {
 
 			if ( frame.vertices.length > 0 ) {
 
-				const positions = [];
+				const positions = new Float32Array( vertexIndices.length * 3 );
 
 				for ( let j = 0, jl = vertexIndices.length; j < jl; j ++ ) {
 
@@ -385,11 +404,13 @@ class MD2Loader extends Loader {
 					const y = frame.vertices[ stride + 1 ];
 					const z = frame.vertices[ stride + 2 ];
 
-					positions.push( x, y, z );
+					positions[ j * 3 ] = x;
+					positions[ j * 3 + 1 ] = y;
+					positions[ j * 3 + 2 ] = z;
 
 				}
 
-				const positionAttribute = new Float32BufferAttribute( positions, 3 );
+				const positionAttribute = new Float32BufferAttribute( positions.buffer, 3 );
 				positionAttribute.name = attributeName;
 
 				morphPositions.push( positionAttribute );
@@ -398,7 +419,7 @@ class MD2Loader extends Loader {
 
 			if ( frame.normals.length > 0 ) {
 
-				const normals = [];
+				const normals = new Float32Array( vertexIndices.length * 3 );
 
 				for ( let j = 0, jl = vertexIndices.length; j < jl; j ++ ) {
 
@@ -409,11 +430,13 @@ class MD2Loader extends Loader {
 					const ny = frame.normals[ stride + 1 ];
 					const nz = frame.normals[ stride + 2 ];
 
-					normals.push( nx, ny, nz );
+					normals[ j * 3 ] = nx;
+					normals[ j * 3 + 1 ] = ny;
+					normals[ j * 3 + 2 ] = nz;
 
 				}
 
-				const normalAttribute = new Float32BufferAttribute( normals, 3 );
+				const normalAttribute = new Float32BufferAttribute( normals.buffer, 3 );
 				normalAttribute.name = attributeName;
 
 				morphNormals.push( normalAttribute );
